@@ -5,7 +5,11 @@ The checkers must fail loudly, not silently pass:
   - an object/image of unknown or truncated format must FAIL;
   - a synthetic object with a mutable global or a forbidden undefined
     symbol must FAIL (both COFF and ELF variants);
-  - a synthetic clean object must PASS.
+  - a synthetic clean object must PASS;
+  - the ELF export checker must excuse the linker's version-definition
+    service symbol backed by .gnu.version_d (positive control) while
+    still rejecting unexpected exports, ABS OBJECT symbols without a
+    verdef definition, and version-named symbols of the wrong type.
 
 Objects are synthesized in-memory (no compiler needed, platform-
 independent) and written to a temporary directory outside the repository.
@@ -24,6 +28,9 @@ STB_GLOBAL = 1
 STT_NOTYPE = 0
 STT_OBJECT = 1
 STT_FUNC = 2
+SHT_DYNSYM = 11
+SHT_GNU_VERDEF = 0x6FFFFFFD
+SHN_ABS = 0xFFF1
 
 
 def build_coff64(symbols):
@@ -124,6 +131,63 @@ def build_elf64(symbols):
     return bytes(out)
 
 
+def build_elf64_dynlib(symbols, verdef_names=()):
+    """Minimal synthetic ELF64 little-endian shared object with a .dynsym
+    interface and, for every name in verdef_names, a .gnu.version_d entry.
+    symbols: list of (name, st_info, st_shndx)."""
+    shstrtab = bytearray(b"\x00")
+    def shname(s):
+        off = len(shstrtab)
+        shstrtab.extend(s.encode("ascii") + b"\x00")
+        return off
+
+    nm_dynsym = shname(".dynsym")
+    nm_dynstr = shname(".dynstr")
+    nm_verdef = shname(".gnu.version_d")
+    nm_shstr = shname(".shstrtab")
+
+    dynstr = bytearray(b"\x00")
+    def stroff(s):
+        o = len(dynstr)
+        dynstr.extend(s.encode("ascii") + b"\x00")
+        return o
+
+    dynsym = bytearray(24)  # index 0: the mandatory null symbol
+    for (name, info, shndx) in symbols:
+        dynsym += struct.pack("<IBBHQQ", stroff(name), info, 0, shndx, 0, 0)
+
+    verdef = bytearray()
+    for k, s in enumerate(verdef_names):
+        verdef += struct.pack("<HHHHIII", 1, 1, 1 + k, 1, 0, 20,
+                              28 if k + 1 < len(verdef_names) else 0)
+        verdef += struct.pack("<II", stroff(s), 0)
+
+    off = 64
+    o_dynsym, off = off, off + len(dynsym)
+    o_dynstr, off = off, off + len(dynstr)
+    o_verdef, off = off, off + len(verdef)
+    o_shstr, off = off, off + len(shstrtab)
+    e_shoff = off
+
+    def shdr(name, typ, flags, o, size, link, info, entsize):
+        return struct.pack("<IIQQQQIIQQ", name, typ, flags, 0, o, size,
+                           link, info, 8, entsize)
+
+    shdrs = struct.pack("<IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    shdrs += shdr(nm_dynsym, SHT_DYNSYM, 0x2, o_dynsym, len(dynsym), 2, 1, 24)
+    shdrs += shdr(nm_dynstr, 3, 0x2, o_dynstr, len(dynstr), 0, 0, 1)
+    shdrs += shdr(nm_verdef, SHT_GNU_VERDEF, 0x2, o_verdef, len(verdef),
+                  2, len(verdef_names), 0)
+    shdrs += shdr(nm_shstr, 3, 0, o_shstr, len(shstrtab), 0, 0, 1)
+
+    ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\x00" * 8
+    out = ident + struct.pack("<HHIQQQIHHHHHH", 3, 62, 1, 0, 0, e_shoff, 0,
+                              64, 0, 0, 64, 5, 4)
+    out += bytes(dynsym) + bytes(dynstr) + bytes(verdef) + \
+        bytes(shstrtab) + shdrs
+    return bytes(out)
+
+
 def run(script, *args):
     return subprocess.run([sys.executable, os.path.join(HERE, script)]
                           + list(args), capture_output=True, text=True)
@@ -201,6 +265,55 @@ def main():
             f.write(build_elf64([("ok_func", (STB_GLOBAL << 4) | STT_FUNC, 1)]))
         expect_ok("check_globals.py", clean_elf, "clean ELF / check_globals")
         expect_ok("check_noalloc.py", clean_elf, "clean ELF / check_noalloc")
+
+        # ELF shared-library export interface: the linker emits one dynsym
+        # entry per version definition (GLOBAL OBJECT at SHN_ABS named
+        # after the version, e.g. CRYPTOLAB_1.0). The checker must excuse
+        # exactly that service pattern when backed by .gnu.version_d and
+        # still reject anything else (positive + negative controls).
+        elf_exports = [
+            ("crypto_get_alg", (STB_GLOBAL << 4) | STT_FUNC, 13),
+            ("crypto_get_algorithms", (STB_GLOBAL << 4) | STT_FUNC, 13),
+            ("CRYPTOLAB_1.0", (STB_GLOBAL << 4) | STT_OBJECT, SHN_ABS),
+        ]
+
+        verlib = os.path.join(tmp, "libver_ok.so")
+        with open(verlib, "wb") as f:
+            f.write(build_elf64_dynlib(elf_exports, ("CRYPTOLAB_1.0",)))
+        expect_ok("check_exports.py", verlib,
+                  "ELF version-def service symbol / check_exports")
+
+        extra_lib = os.path.join(tmp, "libver_extra.so")
+        with open(extra_lib, "wb") as f:
+            f.write(build_elf64_dynlib(elf_exports + [
+                ("crypto_secret", (STB_GLOBAL << 4) | STT_FUNC, 13)],
+                ("CRYPTOLAB_1.0",)))
+        expect_fail("check_exports.py", extra_lib, "crypto_secret",
+                    "unexpected ELF export / check_exports")
+
+        abs_lib = os.path.join(tmp, "libver_abs.so")
+        with open(abs_lib, "wb") as f:
+            f.write(build_elf64_dynlib(elf_exports + [
+                ("crypto_table_abs", (STB_GLOBAL << 4) | STT_OBJECT, SHN_ABS)],
+                ("CRYPTOLAB_1.0",)))
+        expect_fail("check_exports.py", abs_lib, "crypto_table_abs",
+                    "ABS OBJECT outside verdef / check_exports")
+
+        novd_lib = os.path.join(tmp, "libver_noverdef.so")
+        with open(novd_lib, "wb") as f:
+            f.write(build_elf64_dynlib(elf_exports, ()))
+        expect_fail("check_exports.py", novd_lib, "CRYPTOLAB_1.0",
+                    "version-like symbol without verdef / check_exports")
+
+        notobj_lib = os.path.join(tmp, "libver_func.so")
+        with open(notobj_lib, "wb") as f:
+            f.write(build_elf64_dynlib([
+                ("crypto_get_alg", (STB_GLOBAL << 4) | STT_FUNC, 13),
+                ("crypto_get_algorithms", (STB_GLOBAL << 4) | STT_FUNC, 13),
+                ("CRYPTOLAB_1.0", (STB_GLOBAL << 4) | STT_FUNC, SHN_ABS)],
+                ("CRYPTOLAB_1.0",)))
+        expect_fail("check_exports.py", notobj_lib, "CRYPTOLAB_1.0",
+                    "version-named FUNC / check_exports")
 
     print("INFRA_NEGATIVE_OK")
     return 0
