@@ -9,6 +9,16 @@ Const tables land in .rdata/.rodata and are fine; on ELF, .data.rel.ro*
 metadata sections, directives, and the section symbols themselves are
 ignored.
 
+Clang ASan instrumentation (only meaningful for ELF objects here) adds, to
+every instrumented translation unit, a common-linkage i8 flag
+___asan_globals_registered (module-ctor registration marker) plus undefined
+__asan_* runtime references. That flag is linker/runtime machinery, not
+library state. It is excused only when the same object carries direct ASan
+instrumentation evidence (an undefined __asan_-prefixed symbol) and only by
+its exact name; every other symbol - ASan-prefixed or not, COMMON or not -
+is still a violation. Production objects reference no ASan runtime, so in a
+normal build the very same symbol is reported.
+
 An object of unrecognized format, a truncated file, or an empty object set
 is a hard FAIL: a silently unchecked object must never pass the audit.
 
@@ -38,6 +48,13 @@ SHN_COMMON = 0xFFF2
 STT_SECTION = 3
 STT_FILE = 4
 
+# Exact symbol names emitted by Clang ASan instrumentation (common-linkage
+# registration flags; the single-vs-double underscore spellings differ
+# across LLVM versions/targets). Never a prefix match, never a section-wide
+# exemption.
+ASAN_SERVICE_SYMBOLS = ("__asan_globals_registered",
+                        "___asan_globals_registered")
+
 
 def writable_section(name):
     if not name:
@@ -52,21 +69,22 @@ def ignored_section(name):
 
 
 def coff_writable_symbols(data):
-    """Return ("coff", hits) or (None, None) for unrecognized/truncated data.
-    hits: list of (name, section_name) for defined symbols in writable
-    sections."""
+    """Return ("coff", hits, 0) or (None, None, None) for unrecognized or
+    truncated data. hits: list of (name, section_name) for defined symbols
+    in writable sections. No ASan exemption here: Clang ASan
+    instrumentation in this project only concerns ELF objects."""
     if len(data) < 20 or data[:2] not in (b"\x4c\x01", b"\x64\x86"):
-        return None, None
+        return None, None, None
     (machine, n_sections, _ts, sym_ptr, n_syms, _opt, _chars) = struct.unpack(
         "<HHIIIHH", data[:20])
     if sym_ptr == 0 or n_syms == 0:
-        return None, None
+        return None, None, None
     str_start = sym_ptr + n_syms * 18
     if str_start + 4 > len(data):
-        return None, None
+        return None, None, None
     (str_size,) = struct.unpack("<I", data[str_start:str_start + 4])
     if str_start + str_size > len(data):
-        return None, None
+        return None, None, None
     # PE string table: offsets in symbol/section records are relative to the
     # table start, i.e. the leading 4-byte size field is part of it.
     strtab = data[str_start:str_start + str_size]
@@ -77,7 +95,7 @@ def coff_writable_symbols(data):
     for i in range(n_sections):
         off = table_off + i * 40
         if off + 40 > len(data):
-            return None, None
+            return None, None, None
         raw_name = data[off:off + 8].rstrip(b"\x00")
         if raw_name.startswith(b"/"):
             # long section name: offset into string table; the textual
@@ -94,7 +112,7 @@ def coff_writable_symbols(data):
     while i < n_syms:
         off = sym_ptr + i * 18
         if off + 18 > len(data):
-            return None, None
+            return None, None, None
         name_raw = data[off:off + 8]
         if name_raw[:4] == b"\x00\x00\x00\x00":
             (stroff,) = struct.unpack("<I", name_raw[4:8])
@@ -110,7 +128,7 @@ def coff_writable_symbols(data):
                 if cls in (IMG_SYM_CLASS_EXTERNAL, IMG_SYM_CLASS_STATIC):
                     hits.append((name, secname))
         i += aux + 1
-    return "coff", hits
+    return "coff", hits, 0
 
 
 def elf_sections(data):
@@ -170,11 +188,18 @@ def elf_symbol_name(data, str_off, str_size, st_name):
 
 
 def elf_writable_symbols(data):
-    """Return ("elf", hits) with hits = (name, section_name) for defined
-    symbols in writable sections (incl. COMMON and TLS)."""
+    """Return ("elf", hits, excused) with hits = (name, section_name) for
+    defined symbols in writable sections (incl. COMMON and TLS); excused =
+    number of skipped Clang ASan service symbols (0 otherwise), or
+    (None, None, None) for unrecognized/truncated data.
+
+    The ASan service flag is excused only when the same object carries
+    direct instrumentation evidence (an undefined __asan_-prefixed runtime
+    reference) and only by its exact name. No prefix-based or
+    section-based blanket exemptions exist."""
     _end, secs = elf_sections(data)
     if secs is None:
-        return None, None
+        return None, None, None
     ei_class = data[4]
 
     writable = set()
@@ -187,6 +212,44 @@ def elf_writable_symbols(data):
                 and not name.startswith(".data.rel.ro")):
             writable.add(name)
 
+    def sym_at(tab_off, entsize, str_off, str_size, i):
+        """Unpack symbol i; returns (name, st_info, st_shndx) or None on
+        truncation."""
+        off = tab_off + i * entsize
+        if ei_class == 2:
+            if off + 24 > len(data):
+                return None
+            (st_name, st_info, _st_other, st_shndx, _st_value,
+             _st_size) = struct.unpack_from("<IBBHQQ", data, off)
+        else:
+            if off + 16 > len(data):
+                return None
+            (st_name, _st_value, _st_size, st_info, _st_other,
+             st_shndx) = struct.unpack_from("<IIIBBH", data, off)
+        return elf_symbol_name(data, str_off, str_size, st_name), st_info, \
+            st_shndx
+
+    # Pass 1: ASan instrumentation evidence from undefined runtime
+    # references (every instrumented TU calls __asan_* runtime entry
+    # points; production objects reference none).
+    asan_ok = ()
+    for (tab_off, tab_size, entsize, link) in symtabs:
+        if entsize == 0 or link >= len(secs):
+            continue
+        str_hdr = secs[link]
+        str_off, str_size = str_hdr[4], str_hdr[5]
+        for i in range(tab_size // entsize):
+            sym = sym_at(tab_off, entsize, str_off, str_size, i)
+            if sym is None:
+                return None, None, None
+            name, _st_info, st_shndx = sym
+            if st_shndx == SHN_UNDEF and name.startswith("__asan_"):
+                asan_ok = ASAN_SERVICE_SYMBOLS
+                break
+        if asan_ok:
+            break
+
+    excused = 0
     hits = []
     for (tab_off, tab_size, entsize, link) in symtabs:
         if entsize == 0 or link >= len(secs):
@@ -195,21 +258,16 @@ def elf_writable_symbols(data):
         str_off, str_size = str_hdr[4], str_hdr[5]
         n_syms = tab_size // entsize
         for i in range(n_syms):
-            off = tab_off + i * entsize
-            if ei_class == 2:
-                if off + 24 > len(data):
-                    return None, None
-                (st_name, st_info, _st_other, st_shndx, _st_value,
-                 _st_size) = struct.unpack_from("<IBBHQQ", data, off)
-            else:
-                if off + 16 > len(data):
-                    return None, None
-                (st_name, _st_value, _st_size, st_info, _st_other,
-                 st_shndx) = struct.unpack_from("<IIIBBH", data, off)
+            sym = sym_at(tab_off, entsize, str_off, str_size, i)
+            if sym is None:
+                return None, None, None
+            name, st_info, st_shndx = sym
             stt = st_info & 0xF
             if stt in (STT_SECTION, STT_FILE):
                 continue
-            name = elf_symbol_name(data, str_off, str_size, st_name)
+            if asan_ok and name in asan_ok:
+                excused += 1
+                continue
             if st_shndx == SHN_COMMON:
                 if name:
                     hits.append((name, "(COMMON)"))
@@ -221,7 +279,7 @@ def elf_writable_symbols(data):
                 continue
             if name and not name.startswith("."):
                 hits.append((name, secname))
-    return "elf", hits
+    return "elf", hits, excused
 
 
 def library_object_files(root):
@@ -254,25 +312,33 @@ def main():
         print("CHECK_GLOBALS_FAIL=1")
         return 1
     bad = 0
+    excused_total = 0
     n_coff = n_elf = 0
     for path in paths:
         with open(path, "rb") as f:
             data = f.read()
-        fmt, hits = coff_writable_symbols(data)
+        fmt, hits, excused = coff_writable_symbols(data)
         if fmt == "coff":
             n_coff += 1
         else:
-            fmt, hits = elf_writable_symbols(data)
+            fmt, hits, excused = elf_writable_symbols(data)
             if fmt == "elf":
                 n_elf += 1
         if fmt is None:
             print("FAIL %s: unrecognized or truncated object format" % path)
             bad += 1
             continue
+        if excused:
+            print("note %s: %d Clang ASan service symbol(s) excused "
+                  "(__asan_* instrumentation evidence in this object)"
+                  % (path, excused))
+            excused_total += excused
         for (name, secname) in hits:
             print("FAIL %s: %s in %s" % (path, name, secname))
             bad += 1
     print("checked %d objects (coff %d, elf %d)" % (len(paths), n_coff, n_elf))
+    if excused_total:
+        print("excused %d ASan service symbol(s) total" % excused_total)
     if bad:
         print("CHECK_GLOBALS_FAIL=%d" % bad)
         return 1

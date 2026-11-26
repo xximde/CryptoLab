@@ -9,7 +9,12 @@ The checkers must fail loudly, not silently pass:
   - the ELF export checker must excuse the linker's version-definition
     service symbol backed by .gnu.version_d (positive control) while
     still rejecting unexpected exports, ABS OBJECT symbols without a
-    verdef definition, and version-named symbols of the wrong type.
+    verdef definition, and version-named symbols of the wrong type;
+  - the global-state checker must excuse the Clang ASan registration
+    flag only when the object itself shows __asan_* instrumentation
+    evidence (positive control), while still failing on the same
+    symbol without evidence, on other ASan-prefixed symbols, and on
+    real globals hiding next to instrumentation.
 
 Objects are synthesized in-memory (no compiler needed, platform-
 independent) and written to a temporary directory outside the repository.
@@ -31,6 +36,7 @@ STT_FUNC = 2
 SHT_DYNSYM = 11
 SHT_GNU_VERDEF = 0x6FFFFFFD
 SHN_ABS = 0xFFF1
+SHN_COMMON = 0xFFF2
 
 
 def build_coff64(symbols):
@@ -314,6 +320,55 @@ def main():
                 ("CRYPTOLAB_1.0",)))
         expect_fail("check_exports.py", notobj_lib, "CRYPTOLAB_1.0",
                     "version-named FUNC / check_exports")
+
+        # Clang ASan instrumentation: every instrumented TU carries a
+        # common-linkage ___asan_globals_registered registration flag plus
+        # undefined __asan_* runtime references. check_globals must excuse
+        # exactly that service symbol when the same object shows ASan
+        # evidence - never by prefix, never section-wide, never without
+        # evidence - and still fail on anything else.
+        asan_tu = os.path.join(tmp, "asan_tu.o")
+        with open(asan_tu, "wb") as f:
+            f.write(build_elf64([
+                ("___asan_globals_registered",
+                 (STB_GLOBAL << 4) | STT_OBJECT, SHN_COMMON),
+                ("__asan_report_load8", (STB_GLOBAL << 4) | STT_NOTYPE, 0),
+            ]))
+        expect_ok("check_globals.py", asan_tu,
+                  "ASan service symbol with evidence / check_globals")
+
+        asan_prod = os.path.join(tmp, "asan_name_prod.o")
+        with open(asan_prod, "wb") as f:
+            f.write(build_elf64([
+                ("___asan_globals_registered",
+                 (STB_GLOBAL << 4) | STT_OBJECT, SHN_COMMON),
+            ]))
+        expect_fail("check_globals.py", asan_prod,
+                    "___asan_globals_registered",
+                    "ASan service name without instrumentation evidence "
+                    "/ check_globals")
+
+        asan_dirty = os.path.join(tmp, "asan_dirty_tu.o")
+        with open(asan_dirty, "wb") as f:
+            f.write(build_elf64([
+                ("___asan_globals_registered",
+                 (STB_GLOBAL << 4) | STT_OBJECT, SHN_COMMON),
+                ("__asan_report_load8", (STB_GLOBAL << 4) | STT_NOTYPE, 0),
+                ("leaky_data", (STB_GLOBAL << 4) | STT_OBJECT, 2),
+            ]))
+        expect_fail("check_globals.py", asan_dirty, "leaky_data",
+                    "ASan evidence must not excuse other globals "
+                    "/ check_globals")
+
+        asan_prefix = os.path.join(tmp, "asan_prefix_tu.o")
+        with open(asan_prefix, "wb") as f:
+            f.write(build_elf64([
+                ("__asan_evil_state", (STB_GLOBAL << 4) | STT_OBJECT,
+                 SHN_COMMON),
+                ("__asan_report_load8", (STB_GLOBAL << 4) | STT_NOTYPE, 0),
+            ]))
+        expect_fail("check_globals.py", asan_prefix, "__asan_evil_state",
+                    "ASan-prefixed non-service symbol / check_globals")
 
     print("INFRA_NEGATIVE_OK")
     return 0
