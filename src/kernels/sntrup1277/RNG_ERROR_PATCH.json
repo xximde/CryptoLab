@@ -1,0 +1,45 @@
+{
+  "patch_id": "P2.1-sntrup1277-rng-error-propagation",
+  "created_utc": "2026-11-26",
+  "status": "approved and applied; awaiting re-CT-audit",
+  "approval": "User approved the minimal kernel patch for sntrup1277 RNG error propagation (P2.1). The patch was NOT part of the original extraction; it is tracked here separately from EXTRACTION_MANIFEST.json, which stays untouched and still pins the pre-patch SHA-256 of every file.",
+  "scope": "Contract change only: randombytes and the sntrup1277 factored-core keypair/enc entry points now return int so that a system-RNG failure propagates from the library RNG bridge to the public API (CRYPTO_ERR_RANDOM). Cryptographic math, parameters, random-value distributions, RNG stream consumption (call sites and byte counts) and all data formats are unchanged. crypto_kem_dec remains deterministic and void.",
+  "motivation": "Unpatched libntruprime 20260717 core used void randombytes(...) and void keypair/enc, making an RNG failure architecturally unobservable (blocker B1 of the P2 report). With this patch the fixed-parameter core gains exactly one failure class (RNG failure, returned as -1) and every reachable randombytes call site checks the result.",
+  "files": [
+    {
+      "path": "src-libntruprime/glue/randombytes.h",
+      "original_sha256": "d69fbba6fe0a4cac1e831f4bd217a093af73e9bb18fd1d08c388e03770163a2a",
+      "patched_sha256": "6716e7ad9819f508e1648e7ea48ecf138232d8d1beae05690415e87846a30c19",
+      "change": "randombytes declaration void -> int (0 on success, nonzero on failure; buffer contents unspecified on failure)."
+    },
+    {
+      "path": "src-libntruprime/crypto_kem/sntrup1277/factored/kem.c",
+      "original_sha256": "7eb02377e975863604ef7224bdf898b90efc351b69e07ddc3fa6fa24653b9da0",
+      "patched_sha256": "425f0a06e4595dd6ed96f5a0e2f691cca4dffa7ff7d516321624a6d5facc4f2c",
+      "change": "Short_random and Small_random return int with a checked randombytes call; crypto_kem_keypair checks Small_random (inside the inv3 retry loop), Short_random and the final rho randombytes fill, returns -1 on failure; crypto_kem_enc checks Short_random; crypto_kem_dec unchanged. All three randombytes call sites of the core are checked. keypair/enc may leave partially written output on failure; the library adapter zeroizes."
+    },
+    {
+      "path": "src-libntruprime/c0/kem/sntrup1277/factored/crypto_kem.h",
+      "original_sha256": "b45f9a3cd8a56a046d940633d183f6f31c46648c897cecaac8802f309c61f582",
+      "patched_sha256": "f12f3a7c893fc305abfdfbe15f3af6938cdac49a3c0ab2566999ab979eccd894",
+      "change": "extern declarations of crypto_kem_keypair/crypto_kem_enc void -> int; crypto_kem_dec stays void."
+    },
+    {
+      "path": "src-libntruprime/glue/nip_kem.h",
+      "original_sha256": "815d22be07c48f0ed1e2da2a5f7190508731831f0859c2a7234c680fae4a73ec",
+      "patched_sha256": "03a3cffbd93b2f7c0797a0e29a629474062a54633c4aa3d27ff80dcc34c1f8e0",
+      "change": "extern declarations of crypto_kem_sntrup1277_nip_kem_keypair/_enc void -> int; _dec stays void."
+    },
+    {
+      "path": "adapter-nip.c",
+      "original_sha256": "edefba40604702e42669795bf0587e961e6e88266db3569c1a40710ab0e43b12",
+      "patched_sha256": "eaa29f6f4671218b2f68328b85627c3292b0615547ef5a73ceff388acce89ed0",
+      "change": "ref_keypair/ref_enc forward the core result instead of returning 0 unconditionally; ref_dec unchanged (deterministic, returns 0)."
+    }
+  ],
+  "unchanged": [
+    "src/crypto_kem_sntrup1277.h (ref_* entry points were already int)",
+    "all round-3 reference-core files under src/ (header only, not compiled)",
+    "all other files listed in src/kernels/EXTRACTION_MANIFEST.json"
+  ]
+}

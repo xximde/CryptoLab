@@ -1,0 +1,7 @@
+CRYPTOLAB_1.0 {
+    global:
+        crypto_get_alg;
+        crypto_get_algorithms;
+    local:
+        *;
+};

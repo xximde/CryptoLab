@@ -1,0 +1,20 @@
+The Streamlined NTRU Prime sntrup1277 reference implementation under src/, the
+official KAT files under kats/, and the NIST round-3 submission package as a
+whole (ntruprime-20201007, https://ntruprime.cr.yp.to/nist.html) by Daniel J.
+Bernstein, Chitchanok Chuengsatiansup, Tanja Lange, and Christine van
+Vredenaal, were submitted to NIST as public-domain software (the files carry
+no copyright or license restrictions).
+
+The PQClean sntrup1277/clean implementation under tests/pqclean/ (including
+its LICENSE file) is public domain; tests/pqclean/sha2.{c,h} are based on the
+public-domain supercop crypto_hash/sha512/ref implementation by D. J.
+Bernstein as packaged by PQClean.
+
+tests/nist-rng/ contains NIST-developed software (Bassham AES-256-CTR DRBG,
+rng.h and the rng.c-derived rng_portable.c) provided by NIST as a public
+service; the full NIST notice is preserved at the top of rng_portable.c.
+
+The remaining glue and test-support files in this directory (tests/sha512.c,
+tests/sha512.h, tests/kat_fds.c, tests/sha512_adapter.c, tests/test_*.c,
+tests/pqclean/randombytes.h, Makefile) are supporting code written for this
+standalone build and are placed in the public domain.

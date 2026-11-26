@@ -1,0 +1,210 @@
+"""Negative controls for the static property checkers (check_globals,
+check_noalloc, check_exports).
+
+The checkers must fail loudly, not silently pass:
+  - an object/image of unknown or truncated format must FAIL;
+  - a synthetic object with a mutable global or a forbidden undefined
+    symbol must FAIL (both COFF and ELF variants);
+  - a synthetic clean object must PASS.
+
+Objects are synthesized in-memory (no compiler needed, platform-
+independent) and written to a temporary directory outside the repository.
+Exit 0 = all controls behaved as expected.
+"""
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+IMG_SYM_CLASS_EXTERNAL = 2
+STB_GLOBAL = 1
+STT_NOTYPE = 0
+STT_OBJECT = 1
+STT_FUNC = 2
+
+
+def build_coff64(symbols):
+    """Minimal synthetic PE COFF x64 object.
+    symbols: list of (name, section_index_1based, storage_class)."""
+    n_sections = 2
+    text = b"\x90\x90\x90\x90"
+    dat = b"\x11" * 8
+    sym_ptr = 20 + n_sections * 40 + len(text) + len(dat)
+
+    strings = bytearray(b"\x00\x00\x00\x00")
+    str_offset = {}
+
+    def intern(s):
+        if len(s) <= 7:
+            return None
+        if s not in str_offset:
+            str_offset[s] = len(strings)
+            strings.extend(s.encode("ascii") + b"\x00")
+        return str_offset[s]
+
+    records = bytearray()
+    for (name, sec, cls) in symbols:
+        so = intern(name)
+        if so is None:
+            field = name.encode("ascii") + b"\x00" * (8 - len(name))
+        else:
+            field = b"\x00\x00\x00\x00" + struct.pack("<I", so)
+        records += field + struct.pack("<IhHBB", 0, sec, 0, cls, 0)
+
+    strtab = bytes(strings)
+    strtab = struct.pack("<I", len(strtab)) + strtab[4:]
+    out = bytearray()
+    out += struct.pack("<HHIIIHH", 0x8664, n_sections, 0, sym_ptr,
+                       len(symbols), 0, 0)
+    out += struct.pack("<8sIIIIIIHHI", b".text", 0, 0, len(text),
+                       20 + n_sections * 40, 0, 0, 0, 0, 0x60000020)
+    out += struct.pack("<8sIIIIIIHHI", b".data", 0, 0, len(dat),
+                       20 + n_sections * 40 + len(text), 0, 0, 0, 0,
+                       0xC0400040)
+    out += text + dat
+    out += records + strtab
+    return bytes(out)
+
+
+def build_elf64(symbols):
+    """Minimal synthetic ELF64 little-endian relocatable object.
+    symbols: list of (name, st_info, st_shndx)."""
+    shstrtab = bytearray(b"\x00")
+    def shname(s):
+        off = len(shstrtab)
+        shstrtab.extend(s.encode("ascii") + b"\x00")
+        return off
+
+    n_text, n_data, n_shstr, n_str, n_sym = 1, 2, 3, 4, 5
+    # Reserve all section-name offsets up front: the section header table is
+    # built with these, so shstrtab must have its final size before the
+    # file layout is computed.
+    nm_text = shname(".text")
+    nm_data = shname(".data")
+    nm_shstr = shname(".shstrtab")
+    nm_str = shname(".strtab")
+    nm_sym = shname(".symtab")
+    text = b"\x90\x90\x90\x90"
+    dat = b"\x11" * 8
+
+    strtab = bytearray(b"\x00")
+    sym_records = bytearray(24)  # index 0: the mandatory null symbol
+    for (name, info, shndx) in symbols:
+        stroff = len(strtab)
+        strtab.extend(name.encode("ascii") + b"\x00")
+        sym_records += struct.pack("<IBBHQQ", stroff, info, 0, shndx, 0, 0)
+
+    off = 64
+    o_text, off = off, off + len(text)
+    o_data, off = off, off + len(dat)
+    o_shstr, off = off, off + len(shstrtab)
+    o_str, off = off, off + len(strtab)
+    off = (off + 7) & ~7
+    o_sym, off = off, off + len(sym_records)
+    e_shoff = off
+
+    def shdr(name, typ, flags, o, size, link, entsize):
+        return struct.pack("<IIQQQQIIQQ", name, typ, flags, 0, o, size,
+                           link, 0, 8, entsize)
+
+    shdrs = struct.pack("<IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+    shdrs += shdr(nm_text, 1, 0x6, o_text, len(text), 0, 0)
+    shdrs += shdr(nm_data, 1, 0x3, o_data, len(dat), 0, 0)
+    shdrs += shdr(nm_shstr, 3, 0, o_shstr, len(shstrtab), 0, 0)
+    shdrs += shdr(nm_str, 3, 0, o_str, len(strtab), 0, 0)
+    shdrs += shdr(nm_sym, 2, 0, o_sym, len(sym_records), n_str, 24)
+
+    ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\x00" * 8
+    out = ident + struct.pack("<HHIQQQIHHHHHH", 1, 62, 1, 0, 0, e_shoff, 0,
+                              64, 0, 0, 64, 6, n_shstr)
+    out += text + dat + bytes(shstrtab) + bytes(strtab) + b"\x00" * (o_sym - (o_str + len(strtab))) + sym_records + shdrs
+    return bytes(out)
+
+
+def run(script, *args):
+    return subprocess.run([sys.executable, os.path.join(HERE, script)]
+                          + list(args), capture_output=True, text=True)
+
+
+def expect_fail(script, path, needle, what):
+    r = run(script, path)
+    assert r.returncode == 1, \
+        "%s: expected FAIL (exit 1), got exit %d\n%s%s" % (
+            what, r.returncode, r.stdout, r.stderr)
+    assert needle in r.stdout, \
+        "%s: expected %r in output, got:\n%s" % (what, needle, r.stdout)
+
+
+def expect_ok(script, path, what):
+    r = run(script, path)
+    assert r.returncode == 0, \
+        "%s: expected PASS (exit 0), got exit %d\n%s%s" % (
+            what, r.returncode, r.stdout, r.stderr)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="cryptolab_infra_neg_") as tmp:
+        blob = os.path.join(tmp, "junk.o")
+        with open(blob, "wb") as f:
+            f.write(b"JUNKJUNKJUNK-not-an-object-file")
+
+        # Unknown format: every checker must refuse silently-passing.
+        expect_fail("check_globals.py", blob, "unrecognized",
+                    "unknown format / check_globals")
+        expect_fail("check_noalloc.py", blob, "unrecognized",
+                    "unknown format / check_noalloc")
+        r = run("check_exports.py", blob)
+        assert r.returncode != 0, \
+            "unknown format / check_exports: silently passed"
+
+        dirty_coff = os.path.join(tmp, "dirty_coff.obj")
+        with open(dirty_coff, "wb") as f:
+            f.write(build_coff64([
+                ("leaky_data", 2, IMG_SYM_CLASS_EXTERNAL),
+                ("malloc", 0, IMG_SYM_CLASS_EXTERNAL),
+            ]))
+        expect_fail("check_globals.py", dirty_coff, "leaky_data",
+                    "dirty COFF / check_globals")
+        expect_fail("check_noalloc.py", dirty_coff, "malloc",
+                    "dirty COFF / check_noalloc")
+
+        dirty_elf = os.path.join(tmp, "dirty_elf.o")
+        with open(dirty_elf, "wb") as f:
+            f.write(build_elf64([
+                ("leaky_data", (STB_GLOBAL << 4) | STT_OBJECT, 2),
+                ("malloc", (STB_GLOBAL << 4) | STT_NOTYPE, 0),
+            ]))
+        expect_fail("check_globals.py", dirty_elf, "leaky_data",
+                    "dirty ELF / check_globals")
+        expect_fail("check_noalloc.py", dirty_elf, "malloc",
+                    "dirty ELF / check_noalloc")
+
+        common_elf = os.path.join(tmp, "common_elf.o")
+        with open(common_elf, "wb") as f:
+            f.write(build_elf64([
+                ("tentative_var", (STB_GLOBAL << 4) | STT_OBJECT, 0xFFF2),
+            ]))
+        expect_fail("check_globals.py", common_elf, "tentative_var",
+                    "COMMON symbol / check_globals")
+
+        clean_coff = os.path.join(tmp, "clean_coff.obj")
+        with open(clean_coff, "wb") as f:
+            f.write(build_coff64([("ok_func", 1, IMG_SYM_CLASS_EXTERNAL)]))
+        expect_ok("check_globals.py", clean_coff, "clean COFF / check_globals")
+        expect_ok("check_noalloc.py", clean_coff, "clean COFF / check_noalloc")
+
+        clean_elf = os.path.join(tmp, "clean_elf.o")
+        with open(clean_elf, "wb") as f:
+            f.write(build_elf64([("ok_func", (STB_GLOBAL << 4) | STT_FUNC, 1)]))
+        expect_ok("check_globals.py", clean_elf, "clean ELF / check_globals")
+        expect_ok("check_noalloc.py", clean_elf, "clean ELF / check_noalloc")
+
+    print("INFRA_NEGATIVE_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
