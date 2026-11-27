@@ -9,6 +9,20 @@
 
 #include <string.h>
 
+/* Optimizer-proof zeroization: volatile byte stores are observable side
+ * effects (C17 5.1.2.3) and cannot be elided even when the buffer is
+ * provably dead afterwards, unlike memset(). Used on every system-RNG
+ * failure so the whole output buffer is always scrubbed. Confirmed to
+ * survive -O2/-O3 by disassembling the optimized object. */
+static void crypto_rng_scrub(uint8_t *out, size_t n)
+{
+    size_t i;
+    for (i = 0; i < n; i++)
+    {
+        ((volatile uint8_t *) out)[i] = 0;
+    }
+}
+
 #ifdef CRYPTO_TEST_RNG
 /*
  * Test-only state (never compiled into the production library).
@@ -146,9 +160,11 @@ int crypto_randombytes(uint8_t *out, size_t n)
     st = BCryptGenRandom(NULL, out, (ULONG) n, BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     if (!BCRYPT_SUCCESS(st))
     {
-        /* On failure the whole output buffer is scrubbed (F-14): the caller
-         * never observes partially filled system RNG output. */
-        memset(out, 0, n);
+        /* On failure the whole output buffer is scrubbed (F-14, P5.1):
+         * the caller never observes partially filled system RNG output.
+         * crypto_rng_scrub uses volatile stores and cannot be optimized
+         * away. */
+        crypto_rng_scrub(out, n);
         return -1;
     }
     return 0;
@@ -199,16 +215,17 @@ int crypto_randombytes(uint8_t *out, size_t n)
             {
                 continue;
             }
-            /* On failure the whole output buffer is scrubbed (F-14), not
-             * just the prefix actually filled by getrandom(). */
-            memset(out, 0, n);
+            /* On failure the whole output buffer is scrubbed (F-14, P5.1),
+             * not just the prefix actually filled by getrandom(); volatile
+             * stores cannot be optimized away. */
+            crypto_rng_scrub(out, n);
             return -1;
         }
         if (r <= 0)
         {
-            /* On failure the whole output buffer is scrubbed (F-14), not
-             * just the prefix actually filled by getrandom(). */
-            memset(out, 0, n);
+            /* On failure the whole output buffer is scrubbed (F-14, P5.1),
+             * not just the prefix actually filled by getrandom(). */
+            crypto_rng_scrub(out, n);
             return -1;
         }
         filled += (size_t) r;

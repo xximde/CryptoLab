@@ -19,6 +19,19 @@ typedef int8 small;
 typedef int16 Fq;
 /* always represented as -(q-1)/2...(q-1)/2 */
 
+/* P5.2 approved patch (nested scrubbing): out ends as the inverse of a
+   secret-derived input polynomial (keygen f), and f/g/v/r hold secret-derived
+   states of the extended Euclidean iteration, so all five are zeroized by
+   volatile byte stores after the result has been encoded for the caller.
+   Volatile accesses are observable side effects (C17 5.1.2.3), so the
+   optimizer cannot remove them. Arithmetic and the output bytes are
+   unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 /* works for -7000000 < x < 7000000 if q in 4591, 4621, 5167, 6343, 7177, 7879 */
 static Fq Fq_freeze(int32 x)
 {
@@ -175,4 +188,9 @@ void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsi
 
   crypto_encode_pxint16(outbytes,out);
   outbytes[2*p] = crypto_int16_nonzero_mask(delta);
+  scrub(out,sizeof out);
+  scrub(f,sizeof f);
+  scrub(g,sizeof g);
+  scrub(v,sizeof v);
+  scrub(r,sizeof r);
 }

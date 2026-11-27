@@ -71,12 +71,31 @@ static void Rq_recip3(Fq *out,const small *in)
 
 #define Hash_bytes 32
 
+/* P5.1 approved patch (secret scrubbing): every secret or secret-derived
+   local buffer of Hash, Short_random, Small_random, Hide, crypto_kem_keypair,
+   crypto_kem_enc and crypto_kem_dec is zeroized by volatile byte stores on
+   every exit, including RNG-failure returns and the keypair inv3 retry
+   loop. Volatile accesses are observable side effects (C17 5.1.2.3), so
+   the optimizer cannot remove them (confirmed by disassembly at -O2/-O3).
+   Arithmetic, parameters, random-value distributions, RNG consumption and
+   all data formats are unchanged; crypto_kem_dec remains deterministic
+   and void. Tracked in SECRET_SCRUB_PATCH.json. */
+
+/* (Parameter names avoid p/q/w, which are macros in params.h.) */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 static void Hash(unsigned char *out,const unsigned char *in,int inlen)
 {
   unsigned char h[64];
   int i;
   crypto_hash_sha512(h,in,inlen);
   for (i = 0;i < 32;++i) out[i] = h[i];
+  /* h is secret-derived whenever the caller hashes r_enc/x (enc, dec). */
+  scrub(h,sizeof h);
 }
 
 /* ----- higher-level randomness */
@@ -92,13 +111,14 @@ static int Short_random(small *out)
   uint32 L[ppadsort];
   int i;
 
-  if (randombytes((unsigned char *) L,4*p)) return -1;
+  if (randombytes((unsigned char *) L,4*p)) { scrub(L,sizeof L); return -1; }
   crypto_decode_pxint32(L,(unsigned char *) L);
   for (i = 0;i < w;++i) L[i] = L[i]&(uint32)-2;
   for (i = w;i < p;++i) L[i] = (L[i]&(uint32)-3)|1;
   for (i = p;i < ppadsort;++i) L[i] = 0xffffffff;
   crypto_sort_uint32(L,ppadsort);
   for (i = 0;i < p;++i) out[i] = (L[i]&3)-1;
+  scrub(L,sizeof L);
   return 0;
 }
 
@@ -107,9 +127,10 @@ static int Small_random(small *out)
   uint32 L[p];
   int i;
 
-  if (randombytes((unsigned char *) L,sizeof L)) return -1;
+  if (randombytes((unsigned char *) L,sizeof L)) { scrub(L,sizeof L); return -1; }
   crypto_decode_pxint32(L,(unsigned char *) L);
   for (i = 0;i < p;++i) out[i] = (((L[i]&0x3fffffff)*3)>>30)-1;
+  scrub(L,sizeof L);
   return 0;
 }
 
@@ -139,6 +160,8 @@ static void Hide(unsigned char *x,unsigned char *c,unsigned char *r_enc,const In
   for (i = 0;i < Hash_bytes;++i) x[1+Hash_bytes+i] = cache[i];
   x[0] = 2;
   Hash(c+Ciphertexts_bytes,x,1+Hash_bytes*2);
+  /* h = pk*r is secret-derived; scrub on both caller paths. */
+  scrub(h,sizeof h);
 }
 
 #include "crypto_kem.h"
@@ -149,7 +172,7 @@ int crypto_kem_keypair(unsigned char *pk,unsigned char *sk)
 {
   small g[p];
   for (;;) {
-    if (Small_random(g)) return -1;
+    if (Small_random(g)) { scrub(g,sizeof g); return -1; }
     {
       small v[p+1];
       small vp;
@@ -158,20 +181,30 @@ int crypto_kem_keypair(unsigned char *pk,unsigned char *sk)
       crypto_declassify(&vp,sizeof vp);
       if (vp == 0) {
         Small_encode(sk+Small_bytes,v);
+        scrub(v,sizeof v);
+        scrub(&vp,sizeof vp);
         break;
       }
+      /* Retry iteration: v/vp must still be scrubbed now - the next
+         iteration may exit via Small_random failure before inv3 rewrites
+         the slot. */
+      scrub(v,sizeof v);
+      scrub(&vp,sizeof vp);
     }
   }
   {
     small f[p];
-    if (Short_random(f)) return -1;
+    if (Short_random(f)) { scrub(g,sizeof g); scrub(f,sizeof f); return -1; }
     Small_encode(sk,f);
     {
       Fq h[p+1];
       Rq_recip3(h,f); /* always works */
       Rq_mult_small(h,g);
       Rq_encode(pk,h);
+      scrub(h,sizeof h);
     }
+    scrub(f,sizeof f);
+    scrub(g,sizeof g);
   }
   {
     int i;
@@ -197,7 +230,7 @@ int crypto_kem_enc(unsigned char *c,unsigned char *k,const unsigned char *pk)
   }
   {
     Inputs r;
-    if (Short_random(r)) return -1;
+    if (Short_random(r)) { scrub(r,sizeof r); return -1; }
     {
       unsigned char r_enc[Small_bytes+1];
       unsigned char x[1+Hash_bytes+Ciphertexts_bytes+Confirm_bytes];
@@ -205,6 +238,9 @@ int crypto_kem_enc(unsigned char *c,unsigned char *k,const unsigned char *pk)
       for (i = 0;i < Ciphertexts_bytes+Confirm_bytes;++i) x[1+Hash_bytes+i] = c[i];
       x[0] = 1;
       Hash(k,x,sizeof x);
+      scrub(r,sizeof r);
+      scrub(r_enc,sizeof r_enc);
+      scrub(x,sizeof x);
     }
   }
   return 0;
@@ -225,6 +261,7 @@ void crypto_kem_dec(unsigned char *k,const unsigned char *c,const unsigned char 
       Small_decode(f,sk);
       Rq_mult_small(d,f);
       Rq_mult3(d,d);
+      scrub(f,sizeof f);
     }
     {
       small e[p];
@@ -232,6 +269,9 @@ void crypto_kem_dec(unsigned char *k,const unsigned char *c,const unsigned char 
       R3_fromRq(e,d);
       Small_decode(v,sk+Small_bytes);
       R3_mult(r,e,v);
+      scrub(e,sizeof e);
+      scrub(v,sizeof v);
+      scrub(d,sizeof d);
     }
     crypto_core_wforce((unsigned char *) r,(unsigned char *) r,0,0);
   }
@@ -248,5 +288,9 @@ void crypto_kem_dec(unsigned char *k,const unsigned char *c,const unsigned char 
     for (i = 0;i < Ciphertexts_bytes+Confirm_bytes;++i) x[1+Hash_bytes+i] = c[i];
     x[0] = 1+mask;
     Hash(k,x,sizeof x);
+    scrub(r,sizeof r);
+    scrub(r_enc,sizeof r_enc);
+    scrub(cnew,sizeof cnew);
+    scrub(x,sizeof x);
   }
 }

@@ -1,15 +1,20 @@
 """Verify SHA-256 of every transferred kernel file.
 
-Two manifests are checked:
+The extraction manifest plus an ordered chain of patch manifests are
+checked:
 
 1. EXTRACTION_MANIFEST.json (original P2 transfer, untouched): every file it
-   lists must still hash to sha256_production -- except the files carrying
-   the P2.1 approved sntrup RNG error-propagation patch, which are skipped
-   here (their pre-patch hashes remain pinned by the patch manifest below).
+   lists must still hash to sha256_production -- except files carrying an
+   approved kernel patch, which are skipped here (their pre-patch hashes
+   remain pinned by the patch manifests below).
 
-2. RNG_ERROR_PATCH.json (P2.1 patch record): for every patched file the
-   recorded original_sha256 must match the pre-patch value in the extraction
-   manifest (provenance) and the file on disk must hash to patched_sha256.
+2. Patch manifests, in application order (currently RNG_ERROR_PATCH.json =
+   P2.1 RNG error propagation, then SECRET_SCRUB_PATCH.json = P5.1 secret
+   scrubbing, then EXTENDED_SCRUB_PATCH.json = P5.2 nested translation-unit
+   scrubbing): for every patched file the recorded original_sha256 must
+   match the expected hash at that point of the chain (provenance), and the
+   file on disk must hash to the patched_sha256 of the LAST manifest that
+   touches it.
 
 If an optional P1 extraction source directory is provided (second argument
 or the CRYPTOLAB_P1_KERNELS environment variable), every still-original file
@@ -27,7 +32,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.dirname(HERE)
 MANIFEST = "src/kernels/EXTRACTION_MANIFEST.json"
-PATCH_MANIFEST = "src/kernels/sntrup1277/RNG_ERROR_PATCH.json"
+PATCH_MANIFESTS = [
+    "src/kernels/sntrup1277/RNG_ERROR_PATCH.json",
+    "src/kernels/sntrup1277/SECRET_SCRUB_PATCH.json",
+    "src/kernels/sntrup1277/EXTENDED_SCRUB_PATCH.json",
+]
 MARKER = "src/kernels/"
 
 
@@ -51,36 +60,43 @@ def main():
     p1_src = (sys.argv[2] if len(sys.argv) > 2
               else os.environ.get("CRYPTOLAB_P1_KERNELS"))
     manifest = os.path.join(repo, MANIFEST)
-    patch_manifest = os.path.join(repo, PATCH_MANIFEST)
     src_tree = os.path.join(repo, "src", "kernels")
 
     m = json.load(open(manifest, encoding="utf-8"))
-    patch = json.load(open(patch_manifest, encoding="utf-8"))
 
     orig = {manifest_rel_path(e["production_path"]): e for e in m["files"]}
     if None in orig:
         print("UNEXPECTED PATH in extraction manifest")
         return 1
 
+    # Patch chain: expected[rel] tracks the hash each file must have had
+    # when the next patch touched it; the last manifest to touch a file
+    # fixes what must be on disk now.
+    expected = {rel: e["sha256_production"] for rel, e in orig.items()}
     patched = {}
     bad = 0
-    for f in patch["files"]:
-        rel = "sntrup1277/" + f["path"].replace("\\", "/")
-        patched[rel] = f
-        if rel not in orig:
-            print("PATCHED FILE NOT IN EXTRACTION MANIFEST", rel)
-            bad += 1
-            continue
-        if f["original_sha256"] != orig[rel]["sha256_production"]:
-            print("PATCH PROVENANCE MISMATCH (original_sha256)", rel)
-            bad += 1
+    for pm_rel in PATCH_MANIFESTS:
+        patch = json.load(open(os.path.join(repo, pm_rel), encoding="utf-8"))
+        for f in patch["files"]:
+            rel = "sntrup1277/" + f["path"].replace("\\", "/")
+            if rel not in orig:
+                print("PATCHED FILE NOT IN EXTRACTION MANIFEST", rel)
+                bad += 1
+                continue
+            if f["original_sha256"] != expected[rel]:
+                print("PATCH PROVENANCE MISMATCH (original_sha256)", rel,
+                      "in", pm_rel)
+                bad += 1
+            expected[rel] = f["patched_sha256"]
+            patched[rel] = f
+
+    for rel in patched:
         repo_path = os.path.join(src_tree, rel)
         if not os.path.isfile(repo_path):
             print("MISSING", repo_path)
             bad += 1
             continue
-        got = sha256(repo_path)
-        if got != f["patched_sha256"]:
+        if sha256(repo_path) != expected[rel]:
             print("PATCHED HASH MISMATCH", repo_path)
             bad += 1
 

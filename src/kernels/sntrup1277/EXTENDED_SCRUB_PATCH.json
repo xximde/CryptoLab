@@ -1,0 +1,64 @@
+{
+  "patch_id": "P5.2-sntrup1277-nested-scrub",
+  "created_utc": "2026-11-27",
+  "status": "approved and applied; awaiting re-CT-audit (jointly with P2.1 and P5.1)",
+  "approval": "Owner approved extending the P5/P5.1 scrub scope to secret and secret-derived temporary buffers in the nested sntrup1277 translation units (task P5.2), after a final read-only verification of P5 and a re-check of the complete sntrup1277 call graph (all 20 kernel functions reachable from crypto_kem_keypair/enc/dec; secret-array locals exist only in the eight files listed below).",
+  "scope": "Zeroization of temporary secret and secret-derived local buffers in nested translation units only. Every exit of the patched crypto_core/crypto_hash/crypto_hashblocks/crypto_encode functions now scrubs its secret-derived locals via a static volatile-byte-store helper. Outputs are scrubbed only after they have been written or encoded for the caller. Cryptographic math, parameters, random-value distributions, RNG stream consumption, key/ciphertext/shared-secret formats and implicit rejection are unchanged. No secret-dependent branching or memory access was added. No allocations, no mutable globals, no TLS, no dependencies, no new externally visible symbols (scrub is static in each translation unit). The P5.1-patched kem.c, the P2.1 RNG error propagation, the adapter and every other kernel (mlkem1024, mldsa87) are untouched by this patch.",
+  "files": [
+    {
+      "path": "src-libntruprime/crypto_hash/sha512/ref/hash.c",
+      "original_sha256": "5418e8ce4ae81edc5a5ac25cf0926ae4044ad094f8989d7d803d4e307b2e37f3",
+      "patched_sha256": "a8cb7f9acfeff983bcd2a0a5a580f26fe98d808fa967b50a3df23b2bad64742b",
+      "change": "static scrub helper added; crypto_hash scrubs h[64] (the full digest) and padded[256] (the final padded input block) after the output bytes are copied to out. Both are secret-derived whenever the hashed input is secret-derived, which is the case for every Hash call in kem.c on the enc and dec paths."
+    },
+    {
+      "path": "src-libntruprime/crypto_hashblocks/sha512/compact/blocks.c",
+      "original_sha256": "e9c187d3961837e96437e9751fde88944cfbf59b80c1b2caa58b6f39f7b26115",
+      "patched_sha256": "9d1afc9d8c436ae451ad171b8d21d2b9e5dd29c271aa5ed525eb723503e01289",
+      "change": "static scrub helper added; crypto_hashblocks scrubs w[16], state[8] and r[8] before each return of inlen. All three hold secret-derived message/state data on the enc and dec paths."
+    },
+    {
+      "path": "src-libntruprime/crypto_core/multsntrup1277/compact/mult.c",
+      "original_sha256": "ffa20f48eeb8b9e3607d29b2a7b1c1f99025a55d61db6b66f3f688d76fe8ad29",
+      "patched_sha256": "84beeb2c5b95221850d9f5693a5f56804a467c5473bf278ab798510def22a92a",
+      "change": "static scrub helper added; crypto_core scrubs f[p], f32[p], fg[2p-1] and h[p] after crypto_encode_pxint16(outbytes,h) has transferred the product. Call sites: keypair (secret multiplicand g over secret-derived 1/(3f)), Hide in enc and dec (secret multiplier r over public pk), dec (public ciphertext over secret f)."
+    },
+    {
+      "path": "src-libntruprime/crypto_core/invsntrup1277/portable/recip.c",
+      "original_sha256": "f8e5b12b2208daa9957ea775fb064a19d5673850333a96d1a331698c2fd117e0",
+      "patched_sha256": "949ba887c123dd56e031a04515e2eb11fd727e62475c4e2965d4cb8c3724722e",
+      "change": "static scrub helper added; crypto_core scrubs out[p], f/g/v/r[ppad] after crypto_encode_pxint16(outbytes,out) and the success byte are written. Call site: keypair only (inverse of the secret Short_random polynomial f)."
+    },
+    {
+      "path": "src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c",
+      "original_sha256": "1b504b98ac380e6655de1a57bfb6cf8f8f4ba45a0d1f16bb7dea01b31daf94ca",
+      "patched_sha256": "a6332b7683d23db0bb991f588ac715de24cc6645f57dbdf1ac9f8a7ef1dc7378",
+      "change": "static scrub helper added; crypto_core scrubs the eight bit vectors f0/f1/g0/g1/v0/v1/r0/r1 after out[0..p] has been written for the caller. Call site: keypair only (inverse mod 3 of the secret Small_random polynomial g), including every inv3 retry iteration."
+    },
+    {
+      "path": "src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c",
+      "original_sha256": "65b374d0a494191ed6b8971f3d9358a5e7296ef1de0c61656385d3190998d2b0",
+      "patched_sha256": "4488ffaaa67a4d0f4ede90ccc4c5c9a3955ecbecfd1b64ad50d6f0cace5f541a",
+      "change": "static scrub helper added; crypto_core scrubs f[p], g[p] and fg[2p-1] after the caller-visible output h (aliased to outbytes) has been fully written. Call site: dec R3_mult over secret-derived e and the secret key component v."
+    },
+    {
+      "path": "src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c",
+      "original_sha256": "30e2a82be30a2b4a2e866049a7454533a16e11dd68108a3fb37e0362cc112cae",
+      "patched_sha256": "b27cb546f9d83d8d3e2095595ffe7fcdf9fc7f4c909c894dbfb24931fdf19748",
+      "change": "static scrub helper added; crypto_core scrubs f[p] after crypto_encode_pxint16(outbytes,f) has transferred the result. Call site: dec Rq_mult3 scaling the secret-derived product of the ciphertext and the secret f."
+    },
+    {
+      "path": "src-libntruprime/crypto_encode/1277x2627round/ref/encode.c",
+      "original_sha256": "b8afbc5113836b1c04849c748826c57b848b33fa0a3a18e7e9fada659d217776",
+      "patched_sha256": "3a12ce534e6132ef8ff8c04cebb6674689df854dfccabf1d30445c06173d7ad8",
+      "change": "static scrub helper added; crypto_encode scrubs x[p] after crypto_encode_1277x2627(out,x) has written the encoded result. Call site: Hide Round_and_encode over pk*r in enc and dec (secret-derived)."
+    }
+  ],
+  "unchanged": [
+    "every other file of SECRET_SCRUB_PATCH.json, RNG_ERROR_PATCH.json and EXTRACTION_MANIFEST.json",
+    "crypto_sort (uint32/useint32, int32/portable4), wforcesntrup1277/simpler, weightsntrup1277/ref, crypto_verify/1847/ref, all codecs (in-place or scalar only; verified in the call-graph re-check)",
+    "mlkem1024 and mldsa87 kernels (byte-identical to the P1 extraction)"
+  ],
+  "residual_limitations": "Not covered, and not coverable with portable C17: scalar temporaries and loop variables derived from secret data, register-resident values, compiler-generated stack spills, and any further ephemeral copies the optimizer may create. The volatile byte stores guarantee that the patched arrays are actually written with zeros in the emitted machine code, but they cannot enumerate or erase other copies. These residuals are pre-existing upstream behavior, unchanged by this patch and by P5.1.",
+  "provenance_chain": "original_sha256 equals sha256_production in EXTRACTION_MANIFEST.json for every file (P2.1 and P5.1 did not touch these files, so the extraction state is the direct ancestor), which also equals sha256_final there. Files patched by P2.1/P5.1 (kem.c, randombytes.h, c0 headers, adapter-nip.c) remain pinned by their own manifests."
+}

@@ -11,6 +11,18 @@
 #include "crypto_int16.h"
 typedef crypto_int16 Fq;
 
+/* P5.2 approved patch (nested scrubbing): f decodes a secret-derived input
+   (dec multiplies the ciphertext by the secret f before this 3* scaling),
+   so it is zeroized by volatile byte stores after the encoded result has
+   been written for the caller. Volatile accesses are observable side
+   effects (C17 5.1.2.3), so the optimizer cannot remove them. Arithmetic
+   and the output bytes are unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 /* out = 3*in in Rq */
 void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
 {
@@ -28,4 +40,5 @@ void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsi
     f[i] = x;
   }
   crypto_encode_pxint16(outbytes,f);
+  scrub(f,sizeof f);
 }

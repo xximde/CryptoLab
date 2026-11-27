@@ -8,9 +8,10 @@
  * No DRBG is implemented; no weak fallback exists. Argument validation
  * (n == 0, out == NULL) happens before any RNG work, including test-mode
  * dispatch. On any system-level failure the function returns -1 and the
- * whole output buffer is scrubbed to zero (both the Windows and the Linux
- * path), so a caller never observes partially filled system RNG output. It
- * never calls abort()/exit() and uses no global or thread-local state.
+ * whole output buffer is scrubbed to zero with volatile byte stores
+ * (optimizer-proof; both the Windows and the Linux path), so a caller
+ * never observes partially filled system RNG output. It never calls
+ * abort()/exit() and uses no global or thread-local state.
  *
  * CRYPTO_TEST_RNG (test builds only):
  *   - crypto_test_rng_fail_next() makes exactly one subsequent call fail

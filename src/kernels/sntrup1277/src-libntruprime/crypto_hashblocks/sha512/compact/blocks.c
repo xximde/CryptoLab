@@ -61,6 +61,20 @@ static void expand(uint64 *w)
 #define Sigma0(x) (ROTR(x,28) ^ ROTR(x,34) ^ ROTR(x,39))
 #define Sigma1(x) (ROTR(x,14) ^ ROTR(x,18) ^ ROTR(x,41))
 
+/* P5.2 approved patch (nested scrubbing): w ends holding the last processed
+   128-byte input block and state/r end as chaining state; whenever the
+   hashed input is secret-derived (the sntrup1277 enc/dec Hash calls over
+   r_enc/x) all three are secret-derived, so all three are zeroized by
+   volatile byte stores on every exit. Volatile accesses are observable side
+   effects (C17 5.1.2.3), so the optimizer cannot remove them. Arithmetic
+   and the output state are unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
+
 #define F(r0,r1,r2,r3,r4,r5,r6,r7,w,k) \
   r7 += Sigma1(r4) + Ch(r4,r5,r6) + k + w; \
   r3 += r7; \
@@ -214,5 +228,8 @@ int crypto_hashblocks(unsigned char *statebytes,const unsigned char *in,long lon
   for (i = 0;i < 8;++i)
     store_bigendian(statebytes+8*i,state[i]);
 
+  scrub(w,sizeof w);
+  scrub(state,sizeof state);
+  scrub(r,sizeof r);
   return inlen;
 }

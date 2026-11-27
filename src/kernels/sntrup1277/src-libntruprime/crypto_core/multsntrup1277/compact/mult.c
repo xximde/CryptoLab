@@ -13,6 +13,20 @@ typedef int8 small;
 typedef int16 Fq;
 /* always represented as -(q-1)/2...(q-1)/2 */
 
+/* P5.2 approved patch (nested scrubbing): fg and h always end as products
+   with a secret multiplier (r in enc/Hide, g in keypair, f in dec), and f/
+   f32 end secret-derived whenever the multiplicand is (keypair); all four
+   are zeroized by volatile byte stores on every exit. Volatile accesses are
+   observable side effects (C17 5.1.2.3), so the optimizer cannot remove
+   them. Arithmetic and the output bytes are unchanged. Tracked in
+   EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
+
 /* works for -7000000 < x < 7000000 if q in 4591, 4621, 5167, 6343, 7177, 7879 */
 static Fq Fq_freeze(int32 x)
 {
@@ -45,4 +59,8 @@ void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsi
   for (i = 0; i < p; ++i) h[i] = Fq_freeze(fg[i]);
 
   crypto_encode_pxint16(outbytes,h);
+  scrub(f,sizeof f);
+  scrub(f32,sizeof f32);
+  scrub(fg,sizeof fg);
+  scrub(h,sizeof h);
 }

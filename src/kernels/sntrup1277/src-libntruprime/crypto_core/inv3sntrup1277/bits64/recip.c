@@ -16,6 +16,19 @@
 #define bitvec_len (ppad64>>6)
 typedef uint64 bitvec[bitvec_len];
 
+/* P5.2 approved patch (nested scrubbing): out ends as the inverse mod 3 of
+   the secret input polynomial (keygen g), and the f/g/v/r bit vectors hold
+   secret-derived states of the extended Euclidean iteration, so all eight
+   are zeroized by volatile byte stores after the result has been written
+   for the caller. Volatile accesses are observable side effects
+   (C17 5.1.2.3), so the optimizer cannot remove them. Arithmetic and the
+   output bytes are unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 static inline int8 bitvec_bot(bitvec v)
 {
   return crypto_uint64_bottombit_01(v[0]);
@@ -154,4 +167,12 @@ void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsi
   }
 
   out[p] = crypto_int16_nonzero_mask(delta);
-} 
+  scrub(f0,sizeof f0);
+  scrub(f1,sizeof f1);
+  scrub(g0,sizeof g0);
+  scrub(g1,sizeof g1);
+  scrub(v0,sizeof v0);
+  scrub(v1,sizeof v1);
+  scrub(r0,sizeof r0);
+  scrub(r1,sizeof r1);
+}

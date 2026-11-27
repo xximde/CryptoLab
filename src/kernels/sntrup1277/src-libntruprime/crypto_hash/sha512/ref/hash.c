@@ -22,6 +22,19 @@ static const unsigned char iv[64] = {
 
 typedef unsigned long long uint64;
 
+/* P5.2 approved patch (nested scrubbing): h ends as the full digest and
+   padded holds the final input block; whenever the hashed input is
+   secret-derived (the sntrup1277 enc/dec Hash calls over r_enc/x) both are
+   secret-derived, so both are zeroized by volatile byte stores on every
+   exit. Volatile accesses are observable side effects (C17 5.1.2.3), so the
+   optimizer cannot remove them. Arithmetic and the output bytes are
+   unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 void crypto_hash(unsigned char *out,const unsigned char *in,long long inlen)
 {
   unsigned char h[64];
@@ -66,4 +79,6 @@ void crypto_hash(unsigned char *out,const unsigned char *in,long long inlen)
   }
 
   for (i = 0;i < 64;++i) out[i] = h[i];
+  scrub(h,sizeof h);
+  scrub(padded,sizeof padded);
 }

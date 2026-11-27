@@ -21,11 +21,16 @@ supports additional primitive categories.
   fallback, no `abort()`/`exit()`. On a system-RNG failure the whole output
   buffer is scrubbed before the error is returned.
 - The kernels are byte-identical extractions of audited implementations,
-  with one approved exception: the sntrup1277 core carries the P2.1
-  RNG-error-propagation patch (contract-only change, crypto math untouched).
-  See `EXTRACTION_MANIFEST.json` (original transfer), the per-kernel
-  `LICENSE` files, and `src/kernels/sntrup1277/RNG_ERROR_PATCH.json` for
-  provenance and the patch's SHA-256 records.
+  with two approved exceptions carried by the sntrup1277 core: the P2.1
+  RNG-error-propagation patch (contract-only change) and the P5.1/P5.2
+  secret-scrubbing patches (volatile zeroization of temporary secret-derived
+  stack buffers in kem.c and in the eight nested translation units; crypto
+  math untouched, differential test 65/65 after the patches). See
+  `EXTRACTION_MANIFEST.json` (original transfer), the per-kernel
+  `LICENSE` files, `src/kernels/sntrup1277/RNG_ERROR_PATCH.json`,
+  `src/kernels/sntrup1277/SECRET_SCRUB_PATCH.json` and
+  `src/kernels/sntrup1277/EXTENDED_SCRUB_PATCH.json` for provenance and the
+  patches' SHA-256 records.
 - The shared library exports exactly two symbols: `crypto_get_alg` and
   `crypto_get_algorithms`.
 
@@ -70,7 +75,8 @@ Semantics worth knowing:
 - On `CRYPTO_ERR_RANDOM` (and other failures) all output buffers of the
   failed operation are zeroed before the error is returned; the OS RNG
   wrapper itself additionally scrubs the entire requested buffer on any
-  system-level RNG failure (Windows and Linux paths alike).
+  system-level RNG failure with volatile stores (optimizer-proof; Windows
+  and Linux paths alike).
 - Overlap policy: `encaps` rejects ct/ss overlapping each other or pk;
   `decaps` rejects ss overlapping ct or sk; `sign` rejects sig overlapping
   msg or sk. Adjacent (touching, non-overlapping) buffers are accepted.
@@ -184,7 +190,8 @@ Actually exercised in this environment; nothing else is claimed:
   (functional, threads, KAT/ACVP, provenance, no-alloc/globals/exports,
   infra negative controls).
 - GCC 16.2.0, `CRYPTO_TEST_RNG=ON`: differential equivalence vs the P1
-  FINAL-built objects, 65/65 digests; RNG fault injection incl. every
+  FINAL-built objects, 65/65 digests (re-verified after the P5.1 scrub
+  patch); RNG fault injection incl. every
   reachable sntrup1277 RNG call site (and the inv3 retry-loop site). In
   this configuration `test_rng_fail`/`test_differential` replace the
   production-library object checks, 9/9.
@@ -225,11 +232,16 @@ loop per the same design), but was NOT exercised in this environment.
 - The deterministic RNG stream behind `CRYPTO_TEST_RNG` is a counter-based
   test helper, NOT a secure RNG; production builds must be compiled without
   that option (test hooks do not exist in that configuration).
-- The sntrup1277 core is patched (P2.1, see above); the dynamic re-CT-audit
-  of the patched core is pending — until it completes, treat sntrup1277 as
-  pending re-audit, see `audits/CT-AUDIT-P2.1.md`.
+- The sntrup1277 core carries the P2.1 RNG-error patch and the P5.1/P5.2
+  secret-scrubbing patches (see above); the dynamic re-CT-audit of the
+  patched core is pending — until it completes, treat sntrup1277 as
+  pending re-audit, see `audits/CT-AUDIT-P2.1.md` (§1.6 documents the P5.1
+  delta, §1.7 the P5.2 nested-translation-unit delta).
 - Temporary secret material in kernel stack frames is inventoried in
   `audits/SECRET-TEMP-INVENTORY-P3.1.md`; mlkem/mldsa scrub their
-  intermediates, the sntrup core currently does not (zeroization plan
-  included in the same document; kernels deliberately left unpatched for
-  now).
+  intermediates by construction (FIPS 203 §3.3), and the sntrup core now
+  scrubs all secret-derived stack buffers in kem.c and in the eight nested
+  translation units via the P5.1/P5.2 patches (volatile stores,
+  optimizer-confirmed at -O2/-O3 for GCC and Clang). Register/scalar/spill
+  residues that portable C cannot address remain a documented standard
+  limitation (see `EXTENDED_SCRUB_PATCH.json`, `residual_limitations`).

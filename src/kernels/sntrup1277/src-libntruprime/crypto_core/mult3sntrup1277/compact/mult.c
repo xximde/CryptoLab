@@ -9,6 +9,19 @@
 #define int16 crypto_int16
 typedef int8 small;
 
+/* P5.2 approved patch (nested scrubbing): f and g decode secret inputs
+   (dec R3_mult over secret-derived e and the secret key component v) and
+   fg holds their products, so all three are zeroized by volatile byte
+   stores after the frozen result has been written to the caller's output
+   buffer. Volatile accesses are observable side effects (C17 5.1.2.3), so
+   the optimizer cannot remove them. Arithmetic and the output bytes are
+   unchanged. Tracked in EXTENDED_SCRUB_PATCH.json. */
+static void scrub(void *s,unsigned long long len)
+{
+  volatile unsigned char *v = s;
+  while (len--) *v++ = 0;
+}
+
 /* works for -16384 <= x < 16384 */
 static small F3_freeze(int16 x)
 {
@@ -40,4 +53,7 @@ void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsi
   for (i = p; i < p + p - 1; ++i) fg[i - p] += fg[i];
   for (i = p; i < p + p - 1; ++i) fg[i - p + 1] += fg[i];
   for (i = 0; i < p; ++i) h[i] = F3_freeze(fg[i]);
+  scrub(f,sizeof f);
+  scrub(g,sizeof g);
+  scrub(fg,sizeof fg);
 }
