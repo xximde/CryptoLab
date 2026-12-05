@@ -20,6 +20,7 @@
 #include "foundation/wrappers/blake2/cf_blake2.h"
 #include "foundation/wrappers/blake3/cf_blake3.h"
 #include "foundation/wrappers/hacl/cf_hacl.h"
+#include "foundation/wrappers/rapidhash/cf_rapidhash.h"
 #include "foundation/wrappers/rng/cf_rng.h"
 #include "foundation/wrappers/siphash/cf_siphash.h"
 #include "foundation/wrappers/xkcp/cf_xkcp.h"
@@ -1036,6 +1037,21 @@ static const crypto_algorithm crypto_registry[] = {
             .ctx_update = cf_xxh3_128_ctx_update,
             .ctx_finalize = cf_xxh3_128_ctx_finalize,
             .ctx_clear = cf_xxh3_128_ctx_clear,
+        },
+    },
+    {
+        /* RD-9: rapidhash v3 has no streaming interface upstream, so this
+         * descriptor carries no context at all and every ctx_* pointer stays
+         * NULL; test_crypto rejects the opposite combination. */
+        .name = "rapidhash",
+        .type = CRYPTO_ALG_FAST_HASH,
+        .fast_hash = {
+            .output_size = CF_RAPIDHASH_OUT_SIZE,
+            .context_size = 0u,
+            .context_alignment = 0u,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_SEEDED,
+            .hash = cf_rapidhash_hash,
+            .hash_seeded = cf_rapidhash_hash_seeded,
         },
     },
 #endif

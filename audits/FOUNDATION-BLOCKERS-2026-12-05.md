@@ -273,7 +273,8 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 |---|---|---|
 | HACL* (hash/XOF one-shot, HMAC, HKDF, ChaCha20/Poly1305/AEAD) | exit-нейтрализация, отказ от alloc-streaming, shim Memzero0 | READY (defines + own shim, без патчей) |
 | XKCP (cSHAKE/KMAC/TurboSHAKE/KT128/KT256, streaming) | собственный `config.h` | READY (без патчей) |
-| BLAKE2, rapidhash | — | READY |
+| BLAKE2 | — | READY |
+| rapidhash (RD-9: rapidhash) | — | **импортировано 2026-12-05**, см. заметку под таблицей |
 | xxHash (RD-2: xxh32, xxh64, xxh3-64, xxh3-128) | — | **импортировано 2026-12-05**, см. заметку под таблицей |
 | BLAKE3 | shim вместо `blake3_dispatch.c` | READY (own shim) |
 | BearSSL (AES, AES-GCM, AES-CTR) | ECB только через внутренний API | READY |
@@ -285,6 +286,29 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 | AES-GCM-SIV, AEGIS-256 | табличный AES vs D-4 | **развилка A/B/C, работа не ведётся** |
 | libsodium | объём патча dispatch/misuse | отложен |
 | SHA-512/224, SHA-512/256, crc32c | источника нет | **открыт, возможен BLOCKED** |
+
+## Заметка: rapidhash импортирован (2026-12-05, RD-9)
+
+Импорт: `src/foundation/upstream/rapidhash/{rapidhash.h,LICENSE}` — байт-в-байт
+из `rapidhash-v3.tar.gz` (bundle SHA-256
+`b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`, корень
+архива `rapidhash-bc4b4baa48a15ff52ff4725e1ccdcda62815221c`, тег rapidhash_v3).
+Пункт 9 выше предполагал непрефиксованные внешние символы `rapidhash*` —
+замер этого коммита показывает обратное: `RAPIDHASH_INLINE` это
+`static RAPIDHASH_ALWAYS_INLINE`, `RAPIDHASH_CONSTEXPR` это `static const`,
+поэтому компонент не добавляет в архив ни одного глобала (nm по объекту
+перечисляет только `cf_rapidhash_hash` и `cf_rapidhash_hash_seeded`). D-7
+нейминг не требуется. Intrinsics отсутствуют целиком, а не только под
+`_MSC_VER`: в файле нет ни одного `__asm`, `_mm*`, `__AVX*`, target-атрибута или
+запроса CPU; под `_MSC_VER` лежит только `#include <intrin.h>` для `_umul128`.
+Файл компилируется внутри wrapper-TU без единого предупреждения при
+`-std=c17 -O2 -Wall -Wextra -pedantic-errors` на GCC 16.2 и clang 23.1.5,
+поэтому компонент header-only и отдельного upstream-объекта нет.
+`-DRAPIDHASH_FAST` / `-DRAPIDHASH_COMPACT` в сборке не передаются: заголовок сам
+определяет их через `#ifndef` (`:82-97`), а явное определение на командной строке
+даёт redefinition-диагностику. Быстродействие на больших входах отличается от
+`RAPIDHASH_UNROLLED` только формой кода (замер: идентичные дайджесты), а
+`RAPIDHASH_PROTECTED` меняет результат — векторы его ловят.
 
 ## Заметка: xxHash импортирован (2026-12-05, RD-2)
 

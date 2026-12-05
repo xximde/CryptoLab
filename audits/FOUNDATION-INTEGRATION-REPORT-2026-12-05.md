@@ -14,28 +14,34 @@ BLOCKED.
 Foundation-слой CryptoLab собран, собирается и проходит полный набор
 собственных проверок на Windows/MinGW в восьми конфигурациях матрицы.
 
-- Импортировано 9 upstream-компонентов: 106 файла кода, 44 598 строк
+- Импортировано 10 upstream-компонентов: 107 файлов кода, 45 172 строки
   (раздел 33). Каждый закреплён манифестом `FOUNDATION_MANIFEST.json` с
   ревизией, лицензией и SHA-256 каждого файла; патчей к исходному коду
   upstream — 0 (раздел 9).
-- Собственный код: 35 wrapper-файлов (8 189 строк), 2 файла common (220),
-  публичный API и реестр (2 282), тесты (9 326), гейты (3 820) — раздел 34.
-- В реестре 54 записи: 3 существующие PQ-записи и 51 новый Foundation ID.
+- Собственный код: 37 wrapper-файлов (8 294 строки), 2 файла common (220),
+  публичный API и реестр (2 298), тесты (9 677), гейты (3 820) — раздел 34.
+- В реестре 55 записей: 3 существующие PQ-записи и 52 новых Foundation ID.
   Ни одного неутверждённого алгоритма, ни одной классической асимметрии кроме
   AES/AES-GCM (D-4) и ни одного нового экспортируемого символа (D-10).
-- 11 тестовых наборов Foundation + 4 PQ + 1 тред-набор + 11 гейтов = 27
-  тестов CTest. Замерено 2026-12-05: GCC-default 26/26 и Clang-Release 26/26,
-  конфигурация стека (stack-usage) 26/26 — единственный FAIL во всех трёх это
+- 28 тестов CTest в `build-foundation` (перечислено 2026-12-05): 12 наборов
+  Foundation (`test_cf_util` + 11 `test_foundation_*`), oracle-набор
+  `test_oracle_monocypher`, `test_crypto`, 2 PQ-KAT (`test_kat_mlkem`,
+  `test_kat_mldsa`), `test_threads` и 11 гейтов. В сборках без
+  Monocypher-оракула — 27. Замерено 2026-12-05
+  после импорта rapidhash: GCC-default 27/28, GCC Release 27/28,
+  Clang Release 27/28, Clang UBSan 27/28, Clang ASan 27/28,
+  `CRYPTO_STACK_USAGE=ON` 27/28; GCC Debug 26/27, Clang Debug 26/27,
+  `CRYPTO_TEST_RNG=ON` 26/27. Единственный FAIL везде один и тот же —
   `check_portability` с 1140 находками в `src/kernels/sntrup1277/…/cryptoint`,
-  то есть открытое решение владельца, а не следствие импорта xxHash (раздел 32).
-  UBSan и ASan прогнаны только для `test_foundation_xxhash` и `test_crypto`;
-  полная матрица из восьми конфигураций пересчитывается на стадии 5.
+  то есть открытое решение владельца; ни импорт xxHash, ни импорт rapidhash
+  находки не добавляют (разделы 32, 35.2). `build-off` (PQ-only) — 13/14, тот же
+  единственный FAIL.
 - Локальные upstream-блокеры закрыты (отчёт
   `audits/FOUNDATION-BLOCKERS-2026-12-05.md`), внешние блокеры вынесены в
   раздел 32 как решения владельца.
 - Foundation НЕ объявляется завершённым: часть утверждённых ID остаётся
-  BLOCKED (sha512-224/256, crc32c, xchacha20*, aes-*-gcm-siv, aegis256) или не
-  начата (rapidhash, crc32, crc64-xz — стадия 3), выбор источника SipHash
+  BLOCKED (sha512-224/256, xchacha20*, aes-*-gcm-siv, aegis256) или не
+  начата (crc32, crc32c, crc64-xz — стадия 3 по RD-7 и RD-8), выбор источника SipHash
   открыт, а обязательные проверки CT и
   дифференциального оракула для Foundation не выполнены (разделы 20, 21).
   Итоговый статус — PARTIAL.
@@ -73,13 +79,14 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | ascon | ascon-c | 9 | 561 | 2 | ascon |
 | siphash | veorq/SipHash | 2 | 207 | 3 | blake |
 | xxhash | Cyan4973/xxHash 0.8.4 | 2 | 7 570 | 2 | xxhash |
-| **итого** | 9 компонентов | **106** | **44 598** | **35** | 9 наборов + rng |
+| rapidhash | Nicoshev/rapidhash v3 | 1 | 574 | 2 | rapidhash |
+| **итого** | 10 компонентов | **107** | **45 172** | **37** | 10 наборов + rng |
 
 Собственный слой: `src/foundation/common/` (2 файла: `cf_util.c`, плюс
 заголовки), `src/foundation/wrappers/<component>/`, обёртка системного RNG
-`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 181 файл,
-под `tests/foundation/` 38 файлов (11 наборов тестов + 26 файлов данных KAT
-и генераторов таблиц).
+`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 186 файлов,
+под `tests/foundation/` 41 файл (13 наборов тестов вместе с oracle + 28 файлов
+dанных KAT и генераторов таблиц).
 
 Группы интеграции и их параллельность — `audits/FOUNDATION-GROUPS-2026-12-05.md`.
 
@@ -87,7 +94,7 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 
 ## 4. Полный список registry ID
 
-Из `src/crypto.c`, по факту сборки (50 записей, тип берётся из дескриптора):
+Из `src/crypto.c`, по факту сборки (55 записей, тип берётся из дескриптора):
 
 - KEM/sign (PQ, без изменений): `kem_ml1024`, `sign_ml87`, `kem_sntrup1277`
 - RNG: `system-rng`
@@ -103,9 +110,10 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 - Cipher: `aes-128`, `aes-192`, `aes-256`, `chacha20`
 - AEAD: `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `chacha20-poly1305`,
   `ascon-aead128`
-- Fast hash: `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` (добавлены 2026-12-05, RD-2)
+- Fast hash: `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` (добавлены 2026-12-05, RD-2),
+  `rapidhash` (добавлен 2026-12-05, RD-9)
 
-Итого 51 Foundation ID из утверждённого списка §5.1–5.7; ни один не
+Итого 52 Foundation ID из утверждённого списка §5.1–5.7; ни один не
 добавлен по собственной инициативе.
 
 ---
@@ -115,11 +123,12 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | Позиция | Причина | Статус |
 |---|---|---|
 | `sha512-224`, `sha512-256` | наличие инстанса в выбранной ревизии HACL* не подтверждено | BLOCKED |
-| `crc32c` | источник не утверждён владельцем | BLOCKED |
+| `crc32`, `crc32c`, `crc64-xz` | источники и способ фиксации таблицы утверждены RD-7 и RD-8; реализация относится к стадии 3 | NOT STARTED |
 | `xchacha20`, `xchacha20-poly1305` | кандидат — libsodium, выбор не утверждён | BLOCKED |
 | `aes-128/192/256-gcm-siv` | upstream-кандидат имеет блокеры (см. FOUNDATION-BLOCKERS §8.1) | BLOCKED |
 | `aegis256` | источник не утверждён | BLOCKED |
 | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` | закрыто RD-2 и исправленной D-8: файл остаётся байт-идентичным, скалярная форма выбирается `-DXXH_VECTOR=XXH_SCALAR` | INTEGRATED (2026-12-05) |
+| `rapidhash` | закрыто RD-9: импорт именно тега `rapidhash_v3` (`bc4b4baa48a15f…`), HEAD не используется; семантика, включая длину > 112 байт, зафиксирована 245 векторами (раздел 35.2) | INTEGRATED (2026-12-05) |
 | SipHash как отдельный выбор источника | используется veorq/SipHash; альтернатива не утверждена | LANDED (источник зафиксирован) |
 | классическая асимметрия (RSA/ECDSA/Ed25519) | вне области решения | NOT APPLICABLE |
 | FrodoKEM, HQC, Falcon, другие PQ | прямой запрет §25 | NOT APPLICABLE |
@@ -604,7 +613,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
   `verify_sha256`);
 - ни один из 14 диффов не относится к PQ;
 - `src/crypto.c` вырос массивом реестра: 3 PQ-записи остались на своих местах
-  и с теми же дескрипторами, добавлена 51 Foundation-запись;
+  и с теми же дескрипторами, добавлена 52 Foundation-записи;
 - `src/random.c` изменён в объёме, который не меняет поведение PQ-ядер
   (системный RNG как запись реестра + тот же OS-путь);
 - три PQ-suite (`test_crypto`, `test_kat_mlkem`, `test_kat_mldsa`) и
@@ -658,30 +667,46 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 Ничего из этого не реализовано по собственной инициативе:
 
-1. `sha512-224`, `sha512-256` — подтверждение наличия инстансов в выбранной
-   ревизии HACL* или другой upstream.
-2. `crc32c` — выбор источника.
-3. `xchacha20`, `xchacha20-poly1305` — подтверждение libsodium как источника
-   (продвинутый вариант — реализовать XChaCha через уже импортированный
-   HACL* ChaCha20 и собственный HS17-обёртывающий слой).
-4. SipHash — оставить veorq/SipHash или взять другой источник.
+1. ~~`sha512-224`, `sha512-256` — подтверждение наличия инстансов~~ — закрыто
+   RD-3: обе позиции исключены из планируемого состава; обновление
+   спецификаций, реестров, матриц и документации — стадия 4.
+2. ~~`crc32c` — выбор источника~~ — закрыто RD-7: таблица получается
+   собственным детерминированным генератором с фиксацией параметров и
+   SHA-256 результата; реализация — стадия 3.
+3. `xchacha20`, `xchacha20-poly1305` — RD-6 утверждает исследование
+   изолированного импорта из libsodium (без `sodium_init()`, без скрытой
+   глобальной инициализации, без runtime-dispatch); если изолированный импорт
+   невозможен — варианты представляются владельцу. Собственная реализация не
+   разрешена.
+4. SipHash — оставить veorq/SipHash или взять другой источник. Открыто,
+   RD-решения нет.
 5. ~~`xxh32`, `xxh64` — guarded-SIMD против байт-идентичности (конфликт D-7/D-8)~~ —
    закрыто 2026-12-05: RD-2 утверждает импорт, исправленная D-8 требует портативный
    скалярный путь в активной конфигурации, а не правку upstream-файла;
    `-DXXH_VECTOR=XXH_SCALAR` даёт именно это. Остаётся открытый лицензионный
    вопрос о происхождении KAT-чисел (FOUNDATION-BLOCKERS, заметка про xxHash).
-6. `aes-*-gcm-siv` — кандидату line/aes-gcm-siv нужен отдельный аудит
-   блокеров; альтернатива — реализация на уже импортированных AES+GCM.
-7. `aegis256` — выбор источника.
-8. Monocypher (D-3) — разрешение на загрузку исходника как тестовой
-   зависимости.
-9. Разрешение на commit/push (сейчас не запрошено и не выполнено).
+6. `aes-*-gcm-siv` — RD-4 утверждает исследование upstream (переносимый
+   скалярный путь, отсутствие secret-dependent table lookups, RFC 8452,
+   проверяемое происхождение); вариант «реализовать на уже импортированных
+   AES+GCM» RD-4 запрещает. Не найдено — исключить оба.
+7. `aegis256` — RD-5 утверждает исследование существующих переносимых
+   constant-time реализаций; собственной реализации нет; уточнение владельца:
+   NIST SP 800-232 относится к Ascon, а не к AEGIS.
+8. ~~Monocypher (D-3) — разрешение на загрузку исходника~~ — закрыто RD-1:
+   импорт выполнен как тестовый oracle (`tests/oracle/monocypher/`,
+   `ORACLE_MANIFEST.json`, коммит `e6f7224`), в поставляемую библиотеку
+   символы не попадают.
+9. `rapidhash` — закрыто RD-9 (2026-12-05): импорт тега `rapidhash_v3`, HEAD
+   не используется, семантика зафиксирована векторами (раздел 35.2).
+10. Push — по-прежнему запрещён и не выполнялся. Коммиты разрешены RD-12 и
+   выполнены: `1efa11b` (baseline), `27f35f9` (RD-14), `9297797` (гейт D-8),
+   `e6f7224` (RD-1), `e0bd1db` (RD-2).
 
 ---
 
 ## 33. Количество импортированных строк
 
-`.c` + `.h` под `src/foundation/upstream/`: **44 598 строк в 106 файлах**
+`.c` + `.h` под `src/foundation/upstream/`: **45 172 строки в 107 файлах**
 (пересчитано 2026-12-05 физическими строками; License-файлы и манифесты не
 входят в подсчёт кода).
 
@@ -706,17 +731,17 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 | Слой | файлов | строк |
 |---|---|---|
-Пересчёт 2026-12-05 физическими строками; `tests/foundation/*.c` — это 11
-Foundation-наборов плюс oracle Monocypher.
+Пересчёт 2026-12-05 после импорта rapidhash физическими строками;
+`tests/foundation/*.c` — это 12 Foundation-наборов плюс oracle Monocypher.
 
 | Слой | файлов | строк |
 |---|---|---|
-| `src/foundation/wrappers/**` | 35 | 8 189 |
+| `src/foundation/wrappers/**` | 37 | 8 294 |
 | `src/foundation/common/**` | 2 | 220 |
-| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 282 |
-| `tests/foundation/*.c` | 12 | 9 326 |
+| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 298 |
+| `tests/foundation/*.c` | 13 | 9 677 |
 | `tests/*.py` (гейты) | 9 | 3 820 |
-| **итого собственного кода** | **66** | **23 837** |
+| **итого собственного кода** | **69** | **24 309** |
 
 ---
 
@@ -752,6 +777,83 @@ Foundation-наборов плюс oracle Monocypher.
   `tests/test_crypto.c`, `tests/verify_foundation.py`;
 - счётчики разделов 1, 3, 33 и 34 пересчитаны скриптом по живым файлам, а не
   увеличены арифметически.
+
+### 35.2 Импорт rapidhash v3 (RD-9, 2026-12-05)
+
+- новые файлы (8): `src/foundation/upstream/rapidhash/FOUNDATION_MANIFEST.json`,
+  `LICENSE`, `rapidhash.h`; `src/foundation/wrappers/rapidhash/cf_rapidhash.c`,
+  `cf_rapidhash.h`; `tests/foundation/data/rapidhash/gen_rapidhash_vectors.py`,
+  `cf_rapidhash_vectors.h`; `tests/foundation/test_rapidhash.c`;
+- изменённые файлы (7): `CMakeLists.txt`, `README.md`, `THIRD_PARTY_NOTICES.md`,
+  `audits/FOUNDATION-BLOCKERS-2026-12-05.md`, этот отчёт, `src/crypto.c`,
+  `tests/test_crypto.c`.
+
+Пин и происхождение (RD-9 требует именно v3, не HEAD): тег `rapidhash_v3`,
+коммит `bc4b4baa48a15ff52ff4725e1ccdcda62815221c`, bundle
+`rapidhash-v3.tar.gz` (119 356 байт, SHA-256
+`b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`), корень
+архива `rapidhash-bc4b4baa…`. `verify_foundation.py --provenance` пересчитывает
+файлы из bundle: «PROVENANCE rapidhash: bundle verified, 2 upstream file(s)
+match», `provenance problems: 0`. Импортированы `rapidhash.h` (21 391 байт,
+574 строки, SHA-256 `807874ee…`) и `LICENSE` (1 056 байт, `66bd6460…`); и то и
+другое байт-в-байт. `secret.h`, `old_version/rapidhashV1.h`, `bench/`,
+`collisions/` не импортированы.
+
+D-8 (исправленная): в файле нет ни одного токена `__asm`, `_mm*`, `__AVX*`,
+`immintrin`, `arm_neon`, `altivec`, `target("` и ни одного запроса CPU —
+замер grep'ом по импортированному файлу даёт 0; `<intrin.h>` и `_umul128`
+стоят под `#if defined(_MSC_VER)` и ветка отбрасывается препроцессором.
+Заголовок компилируется внутри wrapper-TU без предупреждений при
+`-std=c17 -O2 -Wall -Wextra -pedantic-errors` на GCC 16.2 и clang 23.1.5,
+поэтому отдельного upstream-объекта нет. `compile_commands.json` в
+`build-foundation` и `build-m-clang-rel` не содержит ни одного `RAPIDHASH_*`
+определения: активная конфигурация — ветка дефолтов заголовка
+(FAST + COMPACT). `check_portability` после импорта: 116 транслируемых
+единиц, 96 объектов, 31 разрешённый барьер, 1140 находок — ровно то же число
+и те же файлы, что до импорта; rapidhash добавляет 0 находок и 0 барьеров.
+
+D-7: не требуется. `RAPIDHASH_INLINE` = `static RAPIDHASH_ALWAYS_INLINE`,
+`RAPIDHASH_CONSTEXPR` = `static const`, поэтому `nm --extern-only
+--defined-only` по `cf_rapidhash.c.obj` перечисляет только
+`cf_rapidhash_hash` и `cf_rapidhash_hash_seeded`; `cf_` уже в
+`allowed_prefixes`, новая запись в `tests/static_link_baseline.json` не нужна.
+
+D-0: в заголовке нет токенов `malloc`/`calloc`/`realloc`/`free(`/`aligned`
+(замер: 0). Единственная библиотечная зависимость — `memcpy`.
+
+Векторы (RD-9: «семантика результатов, включая сообщения длиннее 112 байт,
+зафиксирована в тестовых векторах»). Upstream-корпуса KAT нет — ни в
+`rapidhash.h`, ни в README, ни в `bench/`, ни в `collisions/` не встречается
+ни одного ожидаемого значения (проверено поиском по всем членам bundle),
+поэтому векторы порождены собственным генератором
+`gen_rapidhash_vectors.py` — чистой целочисленной реализацией
+`rapidhash_internal` по импортированному заголовку. Corpus: 49 длин × 5 сидов
+= 245 строк, SHA-256 файла `b77886d5a755059867459abc0fb56b65b4809d9d94eab2d5798f7bfd79b02e50`.
+Независимость проверки: те же 245 пар посчитаны импортированным заголовком в
+четырёх конфигурациях — GCC с `__int128`, GCC с определённым
+`__SIZEOF_INT128__` (то есть 32-битная декомпозиция умножения), clang с
+`__int128`, clang с fallback; расхождений 0, и все четыре совпадают с Python.
+Границы в наборе: 112/113 (вход в блок-цикл, хвост читается через границу
+блока), 224/225 и 336/337 (границы выхода цикла), до 2367 байт.
+Замер против HEAD (`1ae7842f…`, файл 21 261 байт / 568 строк, SHA-256
+`de0a6acd…`): дайджесты совпадают на всём корпусе, включая >112 байт;
+отличия HEAD — `#pragma once`, guard-обёртки вокруг аккумуляторов и
+перестроенный unrolled-блок. Пин v3 остаётся требованием происхождения, а не поведенческим;
+это записано в `license`-поле манифеста, а не подано как различие результатов.
+
+Тест `test_foundation_rapidhash`: 654 проверки, секции descriptor, anchors,
+known-answer table (245 строк), 112-byte boundary, bounds, negative cases,
+aliasing. Проходит во всех восьми деревьях проверки: GCC default
+(`build-foundation`), GCC Release, GCC Debug, Clang Release, Clang Debug,
+Clang UBSan, Clang ASan и GCC stack-usage — в каждом 654/654. `bounds` проверяет инвариант ширины чтения поведенчески (байты вокруг
+сообщения меняются, дайджест стоит) на 39 длинах, потому что harness-класс не
+может аллоцировать, и точных по размеру кучных буферов ASan не даёт.
+Stack-usage по `cf_rapidhash.c.su` в `build-m-su`: `cf_rapidhash_hash` 112
+байт, `cf_rapidhash_hash_seeded` 128 байт, обе `static`; гейт `stack_analysis`
+в этом дереве проходит.
+
+Что не проверено: независимого аудита upstream нет; внешних KAT нет; CT-аудит
+для класса N не проводился; Linux-конфигурация не собиралась.
 
 ---
 
@@ -834,7 +936,10 @@ NOT RUN — проверка не выполнялась; NOT APPLICABLE — п�
 | aes-*-gcm-siv | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | aegis256 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | xxh32, xxh64, xxh3-64, xxh3-128 | xxHash | c87183a77d67f7… (v0.8.4) | `src/foundation/wrappers/xxhash/cf_xxhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
-| crc32c | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
+| rapidhash | Nicoshev/rapidhash | bc4b4baa48a15f… (tag rapidhash_v3) | `src/foundation/wrappers/rapidhash/cf_rapidhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
+| crc32 | libcrc (генератор таблицы, RD-7) | `7719e2112a9a…` — на момент замера не импортирован | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
+| crc32c | собственный детерминированный генератор (RD-7) | — | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
+| crc64-xz | таблица XZ (RD-8) | `4ff438ec456a…` (5.8.5), таблица без инфраструктуры XZ | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
 | system-rng | собственный код | — | `src/random.c` | PASS | PASS | NOT APPLICABLE | LANDED |
 | kem_ml1024 | P1 FINAL | c27bb9afef9257… (список 559 файлов) | `src/kernels/mlkem1024` | PASS | PASS | INHERITED² | LANDED (без изменений) |
 | sign_ml87 | P1 FINAL | тот же пин | `src/kernels/mldsa87` | PASS | PASS | INHERITED² | LANDED (без изменений) |
@@ -855,10 +960,11 @@ wrapper-слое и отсутствие не-портящейся ветки в
 ## Итог
 
 Foundation собран, воспроизводится и проходит собственные проверки; реализован
-51 утверждённый ID из реестра. Заблокированы решениями владельца 9
-идентификаторов в 7 строках матрицы (sha512-224, sha512-256, crc32c,
+52 утверждённый ID из реестра. Заблокированы решениями владельца 8
+идентификаторов в 6 строках матрицы (sha512-224, sha512-256,
 xchacha20, xchacha20-poly1305, aes-128/192/256-gcm-siv, aegis256); ещё
-3 позиции (rapidhash, crc32, crc64-xz) не начаты и относятся к стадии 3.
+3 позиции (crc32, crc32c, crc64-xz) не начаты и относятся к стадии 3 по RD-7
+и RD-8.
 Две обязательные категории проверок (CT, дифференциальный oracle для
 Foundation) не выполнены. По критерию §24 статус — **PARTIAL**:
 завершённым Foundation объявлять нельзя.

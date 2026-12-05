@@ -142,10 +142,11 @@ identifiers. The set built in this tree, by registry type:
 | `pbkdf` | `argon2id` (Raw derive, PHC encode and PHC verify) |
 | `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block) |
 | `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128` |
-| `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decision RD-2) |
+| `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128`, `rapidhash` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decisions RD-2 and RD-9); `rapidhash` is one-shot only, because the pinned upstream revision has no streaming interface |
 
-Still pending: `rapidhash` (RD-9), `crc32` (RD-7) and `crc64-xz` (RD-8) are
-owed by the approved decisions and not imported yet, and `sha512-224`,
+Still pending: `crc32` (RD-7) and `crc64-xz` (RD-8) are owed by the approved
+decisions and not imported yet, `rapidhash` (RD-9) landed on 2026-12-05, and
+`sha512-224`,
 `sha512-256`, `crc32c`, `xchacha20`, `xchacha20-poly1305`,
 `aes-128/192/256-gcm-siv` and `aegis256` are BLOCKED until the owner rules (the
 rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5).
@@ -322,7 +323,24 @@ Actually exercised in this environment; nothing else is claimed:
   held 23 tests -- GCC Debug/Release 23/23, Clang Debug/Release 23/23, Clang
   UBSan 23/23, Clang ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC
   `CRYPTO_TEST_RNG=ON` 23/23.
-- After the xxHash import the suite is 27 tests. Re-measured on 2026-12-05 in
+- After the rapidhash import (owner decision RD-9) the suite is 28 tests.
+  Re-measured on 2026-12-05: GCC default 27/28, GCC Release 27/28, Clang Release
+  27/28, Clang UBSan 27/28, Clang ASan 27/28 and GCC `CRYPTO_STACK_USAGE=ON`
+  27/28; GCC Debug 26/27 and Clang Debug 26/27 and `CRYPTO_TEST_RNG=ON` 26/27,
+  those three trees not building the Monocypher oracle. Every one of those
+  single failures is `check_portability` with the same 1140 sntrup1277 findings;
+  rapidhash adds no finding (the header has no assembler, intrinsic, target
+  attribute or CPU query, and `compile_commands.json` records no `RAPIDHASH_*`
+  definition for the unit that includes it). `test_foundation_rapidhash` passes
+  with 654 checks in all eight trees (GCC default, GCC Release, GCC Debug, Clang
+  Release, Clang Debug, Clang UBSan, Clang ASan, GCC `CRYPTO_STACK_USAGE=ON`);
+  the stack-usage record for the wrapper is 112 bytes for `cf_rapidhash_hash`
+  and 128 bytes for `cf_rapidhash_hash_seeded`. The
+  Foundation registry is 52 IDs (55 with the three PQ entries), the import is 10
+  components / 107 upstream code files / 45 172 lines, and
+  `nm --extern-only --defined-only` on the wrapper object lists exactly
+  `cf_rapidhash_hash` and `cf_rapidhash_hash_seeded`.
+- After the xxHash import the suite was 27 tests. Re-measured on 2026-12-05 in
   this environment: GCC (default build type) 26/26 and Clang Release 26/26 with
   `check_portability` excluded, which is the only failure and reports the 1140
   pre-existing live-assembler findings inside
@@ -330,8 +348,8 @@ Actually exercised in this environment; nothing else is claimed:
   `audits/D8-PORTABILITY-GATE-2026-12-05.md`); xxHash adds no finding there.
   The Clang UBSan and Clang ASan trees were rebuilt with the new component and
   pass `test_foundation_xxhash` (586 checks) and `test_crypto`; their full
-  27-test runs belong to the stage-5 matrix. 51 Foundation registry IDs,
-  9 upstream components pinned by
+  27-test runs belong to the stage-5 matrix. 51 Foundation registry IDs at that
+  point, 9 upstream components pinned by
   `src/foundation/upstream/*/FOUNDATION_MANIFEST.json`. No constant-time audit
   has been run for this layer; see
   `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §20, §21 and §32.

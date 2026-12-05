@@ -427,6 +427,20 @@ if(CRYPTO_FOUNDATION)
         DEFINES XXH_NAMESPACE=CFLAB_ XXH_VECTOR=XXH_SCALAR
                 XXH_FORCE_MEMORY_ACCESS=0 XXH_NO_STDLIB=1)
 
+    # Group H (owner decision RD-9): rapidhash v3, pinned at the tag revision
+    # rather than the repository HEAD. The component is header-only -- the
+    # upstream release contains no .c file -- so there is no upstream object
+    # target: the imported header is included by the own wrapper and compiled
+    # with the strict Foundation flags, which it survives clean on both
+    # compilers. Nothing is defined on the command line: rapidhash.h's own
+    # guards install the default RAPIDHASH_FAST / RAPIDHASH_COMPACT pair, and
+    # passing either macro would make the header redefine it. No D-7
+    # namespacing is needed because every upstream definition has internal
+    # linkage, so the component adds no symbol to the archive at all (see
+    # src/foundation/upstream/rapidhash/FOUNDATION_MANIFEST.json).
+    crypto_foundation_component(rapidhash
+        OWN_SOURCES src/foundation/wrappers/rapidhash/cf_rapidhash.c)
+
     # Component test suites include their wrapper headers for the context-size
     # and limit macros, which are wrapper-side and not part of the public
     # header; the Argon2 suite additionally reads the upstream headers it
@@ -443,6 +457,7 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xkcp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/hacl
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xxhash
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rapidhash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/src)
 
@@ -453,7 +468,8 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/blake
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/hacl
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xxhash)
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xxhash
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/rapidhash)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -654,7 +670,7 @@ if(CRYPTO_BUILD_TESTS)
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
         # private entry point.
-        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash)
+        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash)
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)

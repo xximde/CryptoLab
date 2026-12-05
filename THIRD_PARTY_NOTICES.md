@@ -46,12 +46,12 @@ Rows below carry two states, and the table itself does not distinguish them: an
 the gates; a **planned** one only has an approved provenance intent. As of
 2026-12-05:
 
-- imported and linked into `libcrypto` (9 components, 106 code files,
-  44 598 lines): HACL*, XKCP, BearSSL, BLAKE2, BLAKE3, SipHash, Ascon, Argon2,
-  xxHash;
+- imported and linked into `libcrypto` (10 components, 107 code files,
+  45 172 lines): HACL*, XKCP, BearSSL, BLAKE2, BLAKE3, SipHash, Ascon, Argon2,
+  xxHash, rapidhash;
 - imported for testing only, never linked (D-3): Monocypher, under
   `tests/oracle/monocypher/` with `ORACLE_MANIFEST.json`;
-- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV, rapidhash, libcrc,
+- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV, libcrc,
   xz / liblzma.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
@@ -68,7 +68,7 @@ the gates; a **planned** one only has an approved provenance intent. As of
 | AEGIS | https://github.com/jedisct1/libaegis | `f26dfc4abaf3` | MIT | aegis256 |
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
 | xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
-| rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a1` (tag rapidhash_v3) | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |
+| rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a15ff52ff4725e1ccdcda62815221c` (tag rapidhash_v3), **imported**: `rapidhash-v3.tar.gz`, 119356 bytes, SHA-256 `b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`; 2 files byte-identical, `--provenance` re-derived from the bundle. RD-9 pins this tag and forbids substituting the repository HEAD, which is a different file | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |
 | libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a` | MIT | crc32, crc32c |
 | xz / liblzma | https://github.com/tukaani-project/xz | `4ff438ec456a` (5.8.5) | 0BSD (liblzma) | crc64-xz |
 | Argon2 | https://github.com/P-H-C/phc-winner-argon2 | `f57e61e19229e23c4445b85494dbf7c07de721cb` | CC0 OR Apache-2.0 (dual) | argon2id (Raw + PHC encode/verify, D-12) |
