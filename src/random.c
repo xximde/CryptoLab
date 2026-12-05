@@ -111,6 +111,15 @@ static int crypto_randombytes_test(uint8_t *out, size_t n)
     crypto_rng_calls++;
     if (crypto_rng_take_fault())
     {
+        /*
+         * The injected fault must be indistinguishable from a real system
+         * failure at the API boundary, and that boundary promises a zeroed
+         * destination (include/crypto.h, CRYPTO_ERR_RANDOM). Without this
+         * scrub the fault path would be the only failure route that leaves
+         * caller memory untouched, so the zeroization tests would describe
+         * the test stand instead of the library.
+         */
+        crypto_rng_scrub(out, n);
         return -1;
     }
     if (crypto_rng_pattern_mode)

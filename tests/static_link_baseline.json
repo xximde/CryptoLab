@@ -1,0 +1,30 @@
+{
+  "baseline_version": 1,
+  "generated_utc": "2026-12-05T00:00:00Z",
+  "note": "Namespace allowances for defined globals that carry no CryptoLab prefix. Recorded from the live object set with tests/check_static_link.py, not copied from documentation. Each pattern must match at least one symbol or the gate fails, so entries cannot outlive the code they excuse. Adding an entry requires the owner's approval of the namespacing mechanism (D-7: upstream mechanism, then compile definition, then a documented minimal patch).",
+  "allowed_prefixes": ["crypto_", "cf_"],
+  "namespaces": [
+    {
+      "pattern": "^mlkem_",
+      "component": "mlkem-native (PQ kernel, src/kernels/mlkem1024)",
+      "mechanism": "upstream",
+      "reason": "MLK_CONFIG_NAMESPACE_PREFIX=mlkem, asserted at compile time in src/adapters/sizes.h. 25 defined globals. Renaming upstream kernel symbols is forbidden by D-7 (PQ kernels are not refactored) and D-5 isolates them from Foundation.",
+      "measured": "2026-12-05, build-clang object set"
+    },
+    {
+      "pattern": "^mld",
+      "component": "mldsa-native (PQ kernel, src/kernels/mldsa87)",
+      "mechanism": "upstream",
+      "reason": "MLD_CONFIG_NAMESPACE_PREFIX=mld, asserted at compile time in src/adapters/sizes.h. 91 defined globals across poly/polyvec/sign/packing/fips202. Renaming forbidden by D-7.",
+      "measured": "2026-12-05, build-clang object set"
+    },
+    {
+      "pattern": "^br_",
+      "component": "BearSSL (Foundation, src/foundation/upstream/bearssl)",
+      "mechanism": "upstream",
+      "when_built": "src/foundation/upstream/bearssl/",
+      "reason": "BearSSL namespaces its whole API with a fixed br_ prefix; that is D-7 mechanism (a), so no rename layer is added. 31 defined globals from the bitsliced aes_ct64 symcipher, the gcm/ghash AEAD glue and the codec helpers used by aes-128/192/256-gcm. Only the wrapper's cf_bearssl_* entry points are reachable through the registry (D-10). A host that also links a system BearSSL would collide here, which is why the object set is re-measured whenever the file list changes.",
+      "measured": "2026-12-05, build-found object set"
+    }
+  ]
+}

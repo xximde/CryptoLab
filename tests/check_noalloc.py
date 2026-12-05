@@ -1,7 +1,32 @@
-"""Static check: the library must not allocate memory, spawn threads, or
-abort/exit. Scans every library object file (PE COFF x86/x64 or ELF 32/64,
-either endianness) for undefined external symbols referencing
-allocation/exit machinery.
+"""Static check: allocation and runtime-machinery discipline.
+
+Scope of each rule (owner decision, recorded in README "Guarantees and
+constraints"):
+
+  * The no-dynamic-allocation rule protects CryptoLab's OWN components: the
+    public wrapper/API (src/crypto.c), the adapters (src/adapters/), the OS
+    RNG bridge (src/random.c), the Foundation own layer (src/foundation/common/,
+    src/foundation/wrappers/) and the test harness (tests/). Imported
+    upstream code (src/kernels/, src/foundation/upstream/) is permitted to
+    allocate internally, so an allocator reference in such an object is NOTE,
+    not FAIL.
+  * The non-allocation rules (threads, abort/exit/signal/setjmp, dynamic
+    loading) protect the shipped library as a whole, own and imported alike.
+    They are not applied to test-harness objects: the harness is not shipped
+    and test_threads.c spawns threads by design.
+  * The mutable-global-state ban lives in check_globals.py and keeps its
+    original scope (library objects only); this decision does not touch it.
+
+Objects are classified by where their source lives, because that is what the
+contract binds: paths below UPSTREAM_ROOTS (src/kernels/, and the imported
+trees under src/foundation/upstream/) are imported upstream code except for
+the CryptoLab-written glue files listed in
+OWN_KERNEL_GLUE; paths below tests/ and objects of test_* targets are the
+harness; everything else is own code. Classification is path-first so a
+renamed or newly added target can never quietly drop out of the audited
+surface — an object that cannot be attributed to a known group is held to the
+strictest reading. Every object file below a build target directory is
+enumerated for the same reason.
 
 An object of unrecognized format, a truncated file, or an empty object set
 is a hard FAIL: a silently unchecked object must never pass the audit.
@@ -12,16 +37,32 @@ import os
 import struct
 import sys
 
-FORBIDDEN = {
+ALLOC_FORBIDDEN = {
     "malloc", "calloc", "realloc", "free", "aligned_alloc", "reallocarray",
     "posix_memalign", "memalign", "_aligned_malloc", "_aligned_free",
     "strdup", "wcsdup", "mmap", "munmap", "mprotect", "sbrk",
+}
+
+RUNTIME_FORBIDDEN = {
     "pthread_create", "pthread_mutex_lock", "pthread_mutex_init",
     "CreateThread", "_beginthreadex", "OpenThread",
     "abort", "exit", "_exit", "quick_exit", "terminate", "signal",
     "setjmp", "longjmp",
     "dlopen", "dlsym", "LoadLibraryA", "LoadLibraryW", "GetProcAddress",
 }
+
+# Unattributable objects are held to the strictest reading.
+FORBIDDEN = ALLOC_FORBIDDEN | RUNTIME_FORBIDDEN
+
+# Source roots holding code imported from upstream projects. Allocation there
+# is permitted; the runtime rules below still bind it.
+UPSTREAM_ROOTS = ("src/kernels/", "src/foundation/upstream/")
+
+# CryptoLab-written glue that lives inside an upstream target.
+OWN_KERNEL_GLUE = ("adapter-nip.c",)
+
+# Targets CMake creates for itself; they are not part of the library surface.
+NON_LIBRARY_TARGETS = ("cmTC_", "CompilerId")
 
 IMG_SYM_UNDEFINED = 0
 IMG_SYM_CLASS_EXTERNAL = 2
@@ -33,20 +74,37 @@ STT_SECTION = 3
 STT_FILE = 4
 
 
+def classify_object(target_dir, obj_path):
+    """own / kernel / harness for one object file, from its source path."""
+    rel = os.path.relpath(obj_path, target_dir).replace(os.sep, "/")
+    stem = os.path.splitext(rel)[0]
+    if rel.startswith(UPSTREAM_ROOTS) and not stem.endswith(OWN_KERNEL_GLUE):
+        return "kernel"
+    base = os.path.basename(target_dir)
+    target = base[:-4] if base.endswith(".dir") else base
+    if rel.startswith("tests/") or target.startswith("test_"):
+        return "harness"
+    return "own"
+
+
 def library_object_files(root):
-    """All .o/.obj under the given root that belong to library targets
-    (crypto_core.dir / crypto_kernel_*.dir), excluding test executables.
+    """(path, class) pairs for every object built below the given root.
     Objects live anywhere below the target directory (Ninja mirrors the
-    source-tree layout), not necessarily at its top level."""
+    source-tree layout), not necessarily at its top level. CMake's own
+    housekeeping binaries are skipped; everything else is audited.
+    """
     out = []
     for dirpath, _dirs, _files in os.walk(root):
         base = os.path.basename(dirpath)
-        if not (base == "crypto_core.dir" or base.startswith("crypto_kernel_")):
+        target = base[:-4] if base.endswith(".dir") else base
+        if not base.endswith(".dir") or target.startswith(NON_LIBRARY_TARGETS):
             continue
         for sub, _subdirs, subfiles in os.walk(dirpath):
             for f in subfiles:
-                if f.endswith((".o", ".obj")):
-                    out.append(os.path.join(sub, f))
+                if not f.endswith((".o", ".obj")):
+                    continue
+                p = os.path.join(sub, f)
+                out.append((p, classify_object(dirpath, p)))
     return sorted(set(out))
 
 
@@ -188,6 +246,15 @@ def elf_undefined_symbols(data):
     return "elf", undef
 
 
+RULES = {
+    # class: (symbols that fail, symbols that are only reported)
+    "own": (FORBIDDEN, set()),
+    "kernel": (RUNTIME_FORBIDDEN, ALLOC_FORBIDDEN),  # imported upstream code
+    "harness": (ALLOC_FORBIDDEN, set()),
+    "strict": (FORBIDDEN, set()),
+}
+
+
 def main():
     if len(sys.argv) < 2:
         print("usage: check_noalloc.py <CMakeFiles-root or object files...>")
@@ -197,14 +264,17 @@ def main():
         if os.path.isdir(arg):
             paths.extend(library_object_files(arg))
         else:
-            paths.append(arg)
+            # An explicitly named object cannot be attributed to a target.
+            paths.append((arg, "strict"))
     if not paths:
         print("FAIL no library objects found (nothing was checked)")
         print("CHECK_NOALLOC_FAIL=1")
         return 1
     bad = 0
     n_coff = n_elf = 0
-    for path in paths:
+    per_class = {}
+    for path, cls in paths:
+        per_class[cls] = per_class.get(cls, 0) + 1
         with open(path, "rb") as f:
             data = f.read()
         fmt, syms = coff_undefined_symbols(data)
@@ -218,11 +288,19 @@ def main():
             print("FAIL %s: unrecognized or truncated object format" % path)
             bad += 1
             continue
-        hit = sorted(syms & FORBIDDEN)
+        forbidden, permitted = RULES[cls]
+        hit = sorted(syms & forbidden)
         if hit:
-            print("FAIL %s: %s" % (path, ", ".join(hit)))
+            print("FAIL %s [%s]: %s" % (path, cls, ", ".join(hit)))
             bad += 1
-    print("checked %d objects (coff %d, elf %d)" % (len(paths), n_coff, n_elf))
+            continue
+        note = sorted(syms & permitted)
+        if note:
+            print("NOTE %s [upstream]: allocation permitted by "
+                  "contract: %s" % (path, ", ".join(note)))
+    print("checked %d objects (coff %d, elf %d): %s" % (
+        len(paths), n_coff, n_elf,
+        ", ".join("%s %d" % (k, per_class[k]) for k in sorted(per_class))))
     if bad:
         print("CHECK_NOALLOC_FAIL=%d" % bad)
         return 1

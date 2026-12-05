@@ -1,0 +1,43 @@
+--- a/Hacl_MAC_Poly1305.c
++++ b/Hacl_MAC_Poly1305.c
+@@ -483,9 +483,12 @@
+     }
+     else
+     {
+-      k_0 =
+-        KRML_EABORT(FStar_Pervasives_Native_option___uint8_t_,
+-          "unreachable (pattern matches are exhaustive in F*)");
++      /* CryptoLab P-B9: KaRaMeL expression-position
++         fail-stop. The scrutinee is the exhaustive
++         option tag, so this branch is dead; the enclosing
++         function returns a state pointer and CryptoLab
++         never calls this allocation-based API. */
++      return NULL;
+     }
+     if (k_0.tag == Hacl_Streaming_Types_None)
+     {
+@@ -512,17 +515,13 @@
+       Hacl_MAC_Poly1305_poly1305_init(block_state1, key);
+       return p;
+     }
+-    KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-      __FILE__,
+-      __LINE__,
+-      "unreachable (pattern matches are exhaustive in F*)");
+-    KRML_HOST_EXIT(255U);
+-  }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++    /* CryptoLab P-B9: KaRaMeL fail-stop (exit) replaced by a documented return; see
++       FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++    return NULL;
++  }
++  /* CryptoLab P-B9: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_MAC_Poly1305_reset(Hacl_MAC_Poly1305_state_t *state, uint8_t *key)

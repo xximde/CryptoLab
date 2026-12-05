@@ -28,10 +28,15 @@
 
 static int fails;
 
-#define CHECK(cond, tag)                                    \
-    do {                                                    \
-        printf("%s %s\n", (cond) ? "PASS" : "FAIL", tag);   \
-        if (!(cond)) fails++;                               \
+/*
+ * CHECK evaluates COND exactly once: the conditions carry side effects (an
+ * RNG call consumes an injected fault), so a twice-expanded COND is wrong.
+ */
+#define CHECK(cond, tag) \
+    do {\
+        int check_ok_ = !!(cond);\
+        printf("%s %s\n", check_ok_ ? "PASS" : "FAIL", tag);\
+        if (!check_ok_) fails++;\
     } while (0)
 
 #define ML1024_PK 1568
@@ -72,6 +77,10 @@ int main(void) {
     s = &md->sign;
 
     /* ---- ML-KEM-1024 ---- */
+    /* Poison every output before a faulted call: an assertion on a buffer
+     * that was never written would pass even if nothing were zeroized. */
+    memset(pk, 0xFF, sizeof pk);
+    memset(sk, 0xFF, sizeof sk);
     crypto_test_rng_fail_next();
     rc = k->keygen(pk, sk);
     CHECK(rc == CRYPTO_ERR_RANDOM, "ml1024 keygen RNG failure");
@@ -80,6 +89,8 @@ int main(void) {
 
     rc = k->keygen(pk, sk);
     CHECK(rc == CRYPTO_OK, "ml1024 keygen recovers");
+    memset(ct, 0xFF, sizeof ct);
+    memset(ss, 0xFF, sizeof ss);
     crypto_test_rng_fail_next();
     rc = k->encaps(ct, ss, pk);
     CHECK(rc == CRYPTO_ERR_RANDOM, "ml1024 encaps RNG failure");
@@ -94,6 +105,8 @@ int main(void) {
     CHECK(rc == CRYPTO_OK, "ml1024 decaps needs no RNG");
 
     /* ---- ML-DSA-87 ---- */
+    memset(dpk, 0xFF, sizeof dpk);
+    memset(dsk, 0xFF, sizeof dsk);
     crypto_test_rng_fail_next();
     rc = s->keygen(dpk, dsk);
     CHECK(rc == CRYPTO_ERR_RANDOM, "ml87 keygen RNG failure");
@@ -103,6 +116,7 @@ int main(void) {
     CHECK(rc == CRYPTO_OK, "ml87 keygen recovers");
 
     memset(msg, 0x33, 128);
+    memset(dsig, 0xFF, sizeof dsig);
     crypto_test_rng_fail_next();
     rc = s->sign(dsig, msg, 128, dsk);
     CHECK(rc == CRYPTO_ERR_RANDOM, "ml87 sign RNG failure");
@@ -143,6 +157,8 @@ int main(void) {
     /* Failure injected at every reachable keygen call site. */
     for (site = 1; site <= 3; site++) {
         char tag[96];
+        memset(snpk, 0xFF, sizeof snpk);
+        memset(snsks, 0xFF, sizeof snsks);
         crypto_test_rng_set_seed(0xB100DF00DULL);
         crypto_test_rng_fail_after((unsigned long long) site);
         rc = sn->kem.keygen(snpk, snsks);
@@ -156,6 +172,8 @@ int main(void) {
     }
 
     crypto_test_rng_set_seed(0xB100DF00DULL);
+    memset(snct, 0xFF, sizeof snct);
+    memset(snss, 0xFF, sizeof snss);
     crypto_test_rng_fail_next();
     rc = sn->kem.encaps(snct, snss, snpk);
     CHECK(rc == CRYPTO_ERR_RANDOM, "sntrup encaps RNG failure (Short_random)");
@@ -170,6 +188,8 @@ int main(void) {
      * Small_random call site is hit again; the fault armed for the 2nd call
      * therefore fires INSIDE the loop (second iteration). */
     crypto_test_rng_set_pattern(0xAA);
+    memset(snpk, 0xFF, sizeof snpk);
+    memset(snsks, 0xFF, sizeof snsks);
     crypto_test_rng_fail_after(2);
     rc = sn->kem.keygen(snpk, snsks);
     CHECK(rc == CRYPTO_ERR_RANDOM,

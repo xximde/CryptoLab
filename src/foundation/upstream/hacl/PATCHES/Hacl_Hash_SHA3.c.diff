@@ -1,0 +1,106 @@
+--- a/Hacl_Hash_SHA3.c
++++ b/Hacl_Hash_SHA3.c
+@@ -171,8 +171,9 @@
+       }
+     default:
+       {
+-        KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-        KRML_HOST_EXIT(253U);
++        /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++           FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++        return 0U;
+       }
+   }
+ }
+@@ -199,8 +200,9 @@
+       }
+     default:
+       {
+-        KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-        KRML_HOST_EXIT(253U);
++        /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++           FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++        return 0U;
+       }
+   }
+ }
+@@ -543,7 +545,15 @@
+ 
+ Hacl_Hash_SHA3_state_t *Hacl_Hash_SHA3_malloc(Spec_Hash_Definitions_hash_alg a)
+ {
+-  KRML_CHECK_SIZE(sizeof (uint8_t), block_len(a));
++  /* CryptoLab P-B8: the KaRaMeL overflow guard used to fail-stop here.
++     block_len() is bounded by the algorithm tag (at most 168 bytes) and this streaming API is never called by CryptoLab.
++     With size_elt == sizeof (uint8_t) the predicate sz > SIZE_MAX is unsatisfiable,
++     so the guard can never fire; it is kept verbatim with a documented return. */
++  _KRML_CHECK_SIZE_PRAGMA /* as upstream's macro did */
++  if (((size_t)(block_len(a))) > ((size_t)(SIZE_MAX / sizeof (uint8_t))))
++  {
++    return NULL;
++  }
+   uint8_t *buf = (uint8_t *)KRML_HOST_CALLOC(block_len(a), sizeof (uint8_t));
+   if (buf == NULL)
+   {
+@@ -603,16 +613,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_Hash_SHA3_free(Hacl_Hash_SHA3_state_t *state)
+@@ -633,7 +642,15 @@
+   uint8_t *buf0 = scrut0.buf;
+   uint64_t total_len0 = scrut0.total_len;
+   Spec_Hash_Definitions_hash_alg i = block_state0.fst;
+-  KRML_CHECK_SIZE(sizeof (uint8_t), block_len(i));
++  /* CryptoLab P-B8: the KaRaMeL overflow guard used to fail-stop here.
++     block_len() is bounded by the algorithm tag (at most 168 bytes) and this streaming API is never called by CryptoLab.
++     With size_elt == sizeof (uint8_t) the predicate sz > SIZE_MAX is unsatisfiable,
++     so the guard can never fire; it is kept verbatim with a documented return. */
++  _KRML_CHECK_SIZE_PRAGMA /* as upstream's macro did */
++  if (((size_t)(block_len(i))) > ((size_t)(SIZE_MAX / sizeof (uint8_t))))
++  {
++    return NULL;
++  }
+   uint8_t *buf = (uint8_t *)KRML_HOST_CALLOC(block_len(i), sizeof (uint8_t));
+   if (buf == NULL)
+   {
+@@ -694,16 +711,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B8: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_Hash_SHA3_reset(Hacl_Hash_SHA3_state_t *state)

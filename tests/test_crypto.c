@@ -14,11 +14,32 @@
 
 static int fails;
 
-#define CHECK(cond, tag)                                    \
-    do {                                                    \
-        printf("%s %s\n", (cond) ? "PASS" : "FAIL", tag);   \
-        if (!(cond)) fails++;                               \
+/*
+ * CHECK evaluates COND exactly once: the conditions carry side effects (an
+ * RNG call consumes an injected fault), so a twice-expanded COND is wrong.
+ */
+#define CHECK(cond, tag) \
+    do {\
+        int check_ok_ = !!(cond);\
+        printf("%s %s\n", check_ok_ ? "PASS" : "FAIL", tag);\
+        if (!check_ok_) fails++;\
     } while (0)
+
+/*
+ * Registry size: the three post-quantum algorithms are always built. Each
+ * Foundation wave adds its own entries, and the count is asserted exactly,
+ * never as a lower bound (bumping it is part of landing a group).
+ */
+#define CRYPTO_PQ_ALGS 3u
+#ifdef CRYPTO_FOUNDATION
+#define CRYPTO_FOUNDATION_ALGS 47u /* rng, 8 blake/siphash, ascon, argon2id,
+   aes x3, aes-gcm x3, xkcp x8 (cshake/turboshake/kt x2, kmac x2), hacl x22
+   (sha2 x4, sha3 x4, shake x2, hmac x7, poly1305, hkdf x3, chacha20,
+   chacha20-poly1305) */
+#else
+#define CRYPTO_FOUNDATION_ALGS 0u
+#endif
+#define EXPECTED_REGISTRY_COUNT (CRYPTO_PQ_ALGS + CRYPTO_FOUNDATION_ALGS)
 
 #define ML1024_PK 1568
 #define ML1024_SK 3168
@@ -47,13 +68,166 @@ static uint8_t ml_adj_ks[ML1024_PK + ML1024_SK];
 static uint8_t sn_adj[SN_PK + SN_CT + SN_SS];
 static uint8_t sn_adj_ks[SN_PK + SN_SK];
 
+/* Capability bits are the contract for which members a caller may use
+ * (include/crypto.h: the library never calls a NULL member, the caller tests
+ * the bit). A descriptor that declares an operation it does not carry, or
+ * carries one it does not declare, is a registry bug, so both directions are
+ * checked here rather than left to the wrappers. Returns NULL when the entry
+ * is consistent, otherwise a short reason. */
+static char cap_why[192];
+
+static const char *cap_bit(uint32_t caps, uint32_t bit, int present,
+                           const char *what) {
+    if (((caps & bit) != 0u) == (present != 0)) return NULL;
+    snprintf(cap_why, sizeof cap_why, "%s: capability %s, operation %s", what,
+             (caps & bit) != 0u ? "declared" : "undeclared",
+             present != 0 ? "present" : "absent");
+    return cap_why;
+}
+
+/* Testing a member against NULL is the only portable way to ask whether an
+ * operation is carried; converting the pointer to void * is not C17. */
+#define CB(bit, op) cap_bit(caps, (bit), (op) != NULL, #bit " / " #op)
+
+static const char *capability_consistency(const crypto_algorithm *a) {
+    uint32_t caps;
+    const char *why;
+
+    switch (a->type) {
+    case CRYPTO_ALG_HASH:
+        caps = a->hash.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->hash.hash)) != NULL) return why;
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if (a->hash.ctx_init == NULL || a->hash.ctx_update == NULL ||
+                a->hash.ctx_finalize == NULL || a->hash.context_size == 0u)
+                return "hash streaming incomplete";
+        } else if (a->hash.ctx_init != NULL || a->hash.ctx_update != NULL ||
+                   a->hash.ctx_finalize != NULL) {
+            return "hash streaming ops without capability";
+        }
+        return CB(CRYPTO_CAP_RESET, a->hash.ctx_reset);
+    case CRYPTO_ALG_XOF:
+        caps = a->xof.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->xof.xof)) != NULL) return why;
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if ((a->xof.ctx_init == NULL && a->xof.ctx_init_params == NULL) ||
+                a->xof.absorb == NULL || a->xof.squeeze == NULL ||
+                a->xof.context_size == 0u)
+                return "xof streaming incomplete";
+        } else if (a->xof.absorb != NULL || a->xof.squeeze != NULL) {
+            return "xof streaming ops without capability";
+        }
+        if ((why = CB(CRYPTO_CAP_RESET, a->xof.ctx_reset)) != NULL) return why;
+        return CB(CRYPTO_CAP_CUSTOM, a->xof.ctx_init_params);
+    case CRYPTO_ALG_MAC:
+        caps = a->mac.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->mac.generate)) != NULL) return why;
+        if ((a->mac.generate != NULL) != (a->mac.verify != NULL))
+            return "mac generate/verify disagree";
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if (a->mac.ctx_init == NULL || a->mac.ctx_update == NULL ||
+                a->mac.ctx_generate == NULL || a->mac.context_size == 0u)
+                return "mac streaming incomplete";
+        } else if (a->mac.ctx_init != NULL || a->mac.ctx_update != NULL ||
+                   a->mac.ctx_generate != NULL) {
+            return "mac streaming ops without capability";
+        }
+        if ((a->mac.generate_ext != NULL) != (a->mac.verify_ext != NULL))
+            return "mac ext pair disagrees";
+        return CB(CRYPTO_CAP_CUSTOM, a->mac.generate_ext);
+    case CRYPTO_ALG_KDF:
+        caps = a->kdf.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->kdf.derive)) != NULL) return why;
+        if ((a->kdf.extract != NULL) != (a->kdf.expand != NULL))
+            return "kdf extract/expand pair disagrees";
+        if (a->kdf.extract != NULL && (caps & CRYPTO_CAP_ONESHOT) == 0u)
+            return "kdf staged ops without capability";
+        return NULL;
+    case CRYPTO_ALG_PBKDF:
+        caps = a->pbkdf.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->pbkdf.derive)) != NULL) return why;
+        if ((a->pbkdf.encode != NULL) != (a->pbkdf.verify_string != NULL))
+            return "pbkdf phc pair disagrees";
+        return CB(CRYPTO_CAP_PHC, a->pbkdf.encode);
+    case CRYPTO_ALG_CIPHER:
+        caps = a->cipher.capabilities;
+        if ((a->cipher.block_encrypt != NULL) !=
+            (a->cipher.block_decrypt != NULL))
+            return "cipher block pair disagrees";
+        if ((a->cipher.block_encrypt != NULL) != (a->cipher.block_size != 0u))
+            return "cipher block ops and block_size disagree";
+        if ((why = cap_bit(caps, CRYPTO_CAP_ONESHOT,
+                           a->cipher.block_encrypt != NULL ||
+                           a->cipher.xor != NULL,
+                           "CRYPTO_CAP_ONESHOT / a->cipher.block_encrypt "
+                           "or a->cipher.xor")) != NULL)
+            return why;
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if (a->cipher.ctx_init == NULL || a->cipher.ctx_xor == NULL ||
+                a->cipher.context_size == 0u)
+                return "cipher streaming incomplete";
+        } else if (a->cipher.ctx_init != NULL || a->cipher.ctx_xor != NULL) {
+            return "cipher streaming ops without capability";
+        }
+        return NULL;
+    case CRYPTO_ALG_AEAD:
+        caps = a->aead.capabilities;
+        if ((a->aead.encrypt_detached != NULL) !=
+            (a->aead.decrypt_detached != NULL))
+            return "aead detached pair disagrees";
+        if ((a->aead.encrypt_combined != NULL) !=
+            (a->aead.decrypt_combined != NULL))
+            return "aead combined pair disagrees";
+        if ((why = CB(CRYPTO_CAP_DETACHED, a->aead.encrypt_detached)) != NULL) return why;
+        return CB(CRYPTO_CAP_COMBINED, a->aead.encrypt_combined);
+    case CRYPTO_ALG_FAST_HASH:
+        caps = a->fast_hash.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->fast_hash.hash)) != NULL) return why;
+        if ((why = CB(CRYPTO_CAP_SEEDED, a->fast_hash.hash_seeded)) != NULL) return why;
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if (a->fast_hash.ctx_init == NULL ||
+                a->fast_hash.ctx_update == NULL ||
+                a->fast_hash.ctx_finalize == NULL ||
+                a->fast_hash.context_size == 0u)
+                return "fast-hash streaming incomplete";
+        } else if (a->fast_hash.ctx_init != NULL ||
+                   a->fast_hash.ctx_update != NULL ||
+                   a->fast_hash.ctx_finalize != NULL) {
+            return "fast-hash streaming ops without capability";
+        }
+        return NULL;
+    case CRYPTO_ALG_CHECKSUM:
+        caps = a->checksum.capabilities;
+        if ((why = CB(CRYPTO_CAP_ONESHOT, a->checksum.checksum)) != NULL) return why;
+        if ((caps & CRYPTO_CAP_STREAMING) != 0u) {
+            if (a->checksum.ctx_init == NULL ||
+                a->checksum.ctx_update == NULL ||
+                a->checksum.ctx_finalize == NULL ||
+                a->checksum.context_size == 0u)
+                return "checksum streaming incomplete";
+        } else if (a->checksum.ctx_init != NULL ||
+                   a->checksum.ctx_update != NULL ||
+                   a->checksum.ctx_finalize != NULL) {
+            return "checksum streaming ops without capability";
+        }
+        return NULL;
+    case CRYPTO_ALG_RNG:
+        if (a->rng.random == NULL) return "rng has no random";
+        if (a->rng.max_request_size == 0u) return "rng max_request_size unset";
+        return NULL;
+    default:
+        return NULL; /* KEM and SIGN are covered by the checks above */
+    }
+}
+
 static void registry_tests(void) {
     const crypto_algorithm *algs = NULL, *a;
+    const char *why;
     size_t count = 0, i;
 
     algs = crypto_get_algorithms(&count);
     CHECK(algs != NULL, "get_algorithms non-NULL");
-    CHECK(count == 3, "registry count 3");
+    CHECK(count == EXPECTED_REGISTRY_COUNT, "registry count as configured");
     CHECK(crypto_get_algorithms(NULL) != NULL, "get_algorithms NULL count");
 
     CHECK(crypto_get_alg("kem_ml1024") != NULL, "lookup kem_ml1024");
@@ -62,24 +236,37 @@ static void registry_tests(void) {
     CHECK(crypto_get_alg("kem_ml768") == NULL, "unknown algorithm");
     CHECK(crypto_get_alg("") == NULL, "empty name");
     CHECK(crypto_get_alg(NULL) == NULL, "NULL name");
+#ifdef CRYPTO_FOUNDATION
+    CHECK(crypto_get_alg("system-rng") != NULL, "lookup system-rng");
+#endif
 
     for (i = 0; i < count; i++) {
         a = &algs[i];
         CHECK(a->name != NULL && a->name[0] != '\0', "registry name non-empty");
-        CHECK(a->type == CRYPTO_ALG_KEM || a->type == CRYPTO_ALG_SIGN,
-              "registry type valid");
-        CHECK(a->public_key_size > 0 && a->secret_key_size > 0,
-              "registry key sizes nonzero");
+        CHECK(a->type <= CRYPTO_ALG_RNG, "registry type valid");
+        if (a->type == CRYPTO_ALG_KEM || a->type == CRYPTO_ALG_SIGN) {
+            CHECK(a->public_key_size > 0 && a->secret_key_size > 0,
+                  "registry pq key sizes nonzero");
+        } else {
+            CHECK(a->public_key_size == 0 && a->secret_key_size == 0,
+                  "registry foundation key sizes unused");
+        }
         if (a->type == CRYPTO_ALG_KEM) {
             CHECK(a->kem.ciphertext_size > 0 && a->kem.shared_secret_size > 0 &&
                   a->kem.keygen && a->kem.encaps && a->kem.decaps,
                   "registry kem descriptor complete");
-        } else {
+        } else if (a->type == CRYPTO_ALG_SIGN) {
             CHECK(a->sign.signature_size > 0 &&
                   a->sign.keygen && a->sign.sign && a->sign.verify,
                   "registry sign descriptor complete");
+        } else if (a->type == CRYPTO_ALG_RNG) {
+            CHECK(a->rng.max_request_size > 0 && a->rng.random != NULL,
+                  "registry rng descriptor complete");
         }
         CHECK(crypto_get_alg(a->name) == a, "registry entry self-consistent");
+        why = capability_consistency(a);
+        CHECK(why == NULL, "registry capabilities match carried ops");
+        if (why != NULL) printf("       %s: %s\n", a->name, why);
     }
 }
 

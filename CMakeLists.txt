@@ -17,14 +17,45 @@ option(CRYPTO_TEST_RNG "Compile the library RNG with test hooks (fault injection
 option(CRYPTO_SANITIZE_ADDRESS "Build library and tests with AddressSanitizer" OFF)
 option(CRYPTO_SANITIZE_UNDEFINED "Build library and tests with UndefinedBehaviorSanitizer" OFF)
 option(CRYPTO_STACK_USAGE "Emit -fstack-usage files and run the per-operation stack analysis test" OFF)
+option(CRYPTO_FOUNDATION "Build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG)" OFF)
+option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decision D-3)" OFF)
+
+# Build configurations. The validation matrix requires every suite to run in
+# both Debug and Release, so the two names are declared here; the default stays
+# empty (plain -O0 for own code, the audited -O3/-O2 for the kernel targets)
+# because setting a CMAKE_BUILD_TYPE would silently add -DNDEBUG to the whole
+# build and change the behaviour the existing baselines were measured against.
+# Use -DCMAKE_BUILD_TYPE=Debug or =Release for those runs.
+set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release)
 
 set(CRYPTO_KERNEL_FLAGS -Wall -Wextra -O3)
 set(CRYPTO_SNTRUP_FLAGS -Wall -Wextra -O2)
-set(CRYPTO_LIB_FLAGS -Wall -Wextra)
+# Own code is held to strict C17 with pedantic diagnostics promoted to errors
+# (owner decision D-2). Imported upstream code keeps the audited kernel flag
+# set; any upstream exception is declared per target, never globally.
+set(CRYPTO_LIB_FLAGS -Wall -Wextra -pedantic-errors)
+set(CRYPTO_FOUNDATION_FLAGS -Wall -Wextra -pedantic-errors)
+# Imported Foundation code is compiled like the imported PQ kernels: warnings
+# on, no pedantic promotion, the same optimisation level the kernels use. Any
+# further exception is declared per component by the helper below, never here.
+set(CRYPTO_FOUNDATION_UPSTREAM_FLAGS -Wall -Wextra -O2)
+
+# src/crypto.c guards its Foundation registry entries with this macro, and the
+# tests assert the registry size through the same switch, so both sides have to
+# see it. It never reaches include/crypto.h: the public header behaves the same
+# in either configuration.
+if(CRYPTO_FOUNDATION)
+    set(CRYPTO_FOUNDATION_DEFINE CRYPTO_FOUNDATION=1)
+else()
+    set(CRYPTO_FOUNDATION_DEFINE "")
+endif()
 
 if(CRYPTO_STACK_USAGE)
     add_compile_options(-fstack-usage)
 endif()
+
+# Per-component upstream flag exceptions, empty unless the matching option is on.
+set(CRYPTO_BEARSSL_UPSTREAM_FLAGS "")
 
 if(CRYPTO_SANITIZE_ADDRESS OR CRYPTO_SANITIZE_UNDEFINED)
     if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
@@ -37,6 +68,20 @@ if(CRYPTO_SANITIZE_ADDRESS OR CRYPTO_SANITIZE_UNDEFINED)
             # in this environment's toolchains); any UB check aborts with
             # SIGILL, which fails the test process.
             add_compile_options(-fsanitize=undefined -fsanitize-trap=undefined)
+            # BearSSL installs its class vtables by casting an implementation
+            # pointer to the class function type (see
+            # src/symcipher/aes_ct64_ctr.c:111), the usual C "objects by common
+            # prefix" idiom. On Windows, -fsanitize=undefined also switches on
+            # the machine-CFI based function check, which traps on exactly that
+            # indirect call: the call site in gcm.c expects
+            # uint32_t (*run)(const br_block_ctr_class *const *, ...) while the
+            # function is declared over br_aes_ct64_ctr_keys *. Both spellings
+            # have the same representation, so this is upstream style rather
+            # than an integration defect, and patching every BearSSL signature
+            # would break byte-identity (D-7) for no security gain. The check is
+            # scoped off for the BearSSL translation units only; all other
+            # UBSan checks stay active everywhere, including in BearSSL itself.
+            set(CRYPTO_BEARSSL_UPSTREAM_FLAGS -fno-sanitize=function)
         endif()
     else()
         message(WARNING "Sanitizer options require GNU/Clang; ignored for ${CMAKE_C_COMPILER_ID}")
@@ -149,6 +194,234 @@ target_include_directories(crypto_kernel_sntrup_adapter PRIVATE
 target_compile_options(crypto_kernel_sntrup_adapter PRIVATE ${CRYPTO_SNTRUP_FLAGS})
 list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
 
+if(CRYPTO_TEST_ORACLE_MONOCYPHER)
+    # D-3: an external differential oracle lives in the test tree only. The
+    # option must never be a silently ineffective knob, so it fails loudly
+    # until the oracle source is actually delivered.
+    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher/monocypher.c)
+        message(FATAL_ERROR
+            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON needs tests/oracle/monocypher/"
+            "monocypher.c (Monocypher 4.0.3, test-only per D-3); that import "
+            "has not landed yet.")
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Foundation component helper.
+#
+# Every imported component needs the same shape: upstream files compiled with
+# the kernel-style flags (imported code is not held to -pedantic-errors; owner
+# decision D-2 declares exceptions per target, never globally) and own wrapper
+# files compiled strictly. Two OBJECT targets per component express exactly
+# that split. Attribution in the property gates stays path-based, so the
+# target names carry no security meaning.
+function(crypto_foundation_component name)
+    cmake_parse_arguments(CFC "" ""
+        "UPSTREAM_SOURCES;OWN_SOURCES;DEFINES;INCLUDES;UPSTREAM_FLAGS" ${ARGN})
+    set(CFC_ALL_INCLUDES
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/common
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/${name}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/${name}
+        ${CFC_INCLUDES})
+    set(CFC_TARGETS "")
+    if(CFC_UPSTREAM_SOURCES)
+        add_library(crypto_foundation_${name}_up OBJECT ${CFC_UPSTREAM_SOURCES})
+        target_include_directories(crypto_foundation_${name}_up
+            PUBLIC ${CFC_ALL_INCLUDES})
+        target_compile_definitions(crypto_foundation_${name}_up
+            PRIVATE ${CFC_DEFINES})
+        target_compile_options(crypto_foundation_${name}_up PRIVATE
+            ${CRYPTO_FOUNDATION_UPSTREAM_FLAGS} ${CFC_UPSTREAM_FLAGS})
+        list(APPEND CFC_TARGETS crypto_foundation_${name}_up)
+    endif()
+    if(CFC_OWN_SOURCES)
+        add_library(crypto_foundation_${name}_own OBJECT ${CFC_OWN_SOURCES})
+        target_include_directories(crypto_foundation_${name}_own
+            PUBLIC ${CFC_ALL_INCLUDES})
+        target_compile_definitions(crypto_foundation_${name}_own
+            PRIVATE ${CFC_DEFINES})
+        target_compile_options(crypto_foundation_${name}_own PRIVATE
+            ${CRYPTO_FOUNDATION_FLAGS})
+        target_link_libraries(crypto_foundation_${name}_own
+            PRIVATE crypto_foundation_common)
+        list(APPEND CFC_TARGETS crypto_foundation_${name}_own)
+    endif()
+    # Append as a list, not as a concatenated string: a leading ";" would
+    # reach the library targets as an empty element and yield
+    # $<TARGET_OBJECTS:> with no target in it.
+    set(CRYPTO_FOUNDATION_TARGETS
+        ${CRYPTO_FOUNDATION_TARGETS} ${CFC_TARGETS} PARENT_SCOPE)
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Foundation layer, own code: the common utility module every wrapper builds
+# on. It is CryptoLab-authored, so the allocation ban and strict C17 bind it
+# exactly like the wrapper and the adapters; only the trees under
+# src/foundation/upstream/ are treated as imported upstream.
+#
+# Behind CRYPTO_FOUNDATION so that a PQ-only build stays byte-for-byte the
+# library it was before Foundation existed (owner decision D-5: the PQ kernels
+# must not acquire a Foundation dependency).
+# ---------------------------------------------------------------------------
+if(CRYPTO_FOUNDATION)
+    add_library(crypto_foundation_common OBJECT src/foundation/common/cf_util.c)
+    target_include_directories(crypto_foundation_common PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/common)
+    target_compile_options(crypto_foundation_common PRIVATE
+        ${CRYPTO_FOUNDATION_FLAGS})
+
+    # Group I: the system CSPRNG exposed as a registry entry. Only the contract
+    # adapter is Foundation code; the implementation stays src/random.c.
+    add_library(crypto_foundation_rng OBJECT
+        src/foundation/wrappers/rng/cf_rng.c)
+    target_include_directories(crypto_foundation_rng PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rng
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(crypto_foundation_rng PRIVATE
+        ${CRYPTO_FOUNDATION_FLAGS})
+
+    # ---------------------------------------------------------------------
+    # Imported Foundation components (owner decisions D-0, D-7, D-8). Each
+    # call creates an "<name>_up" target for the imported code and an
+    # "<name>_own" target for the wrapper, so the flag discipline is visible
+    # per file class rather than negotiated per directory.
+    #
+    # The -include of a wrapper-side namespace header, or the -D renames, are
+    # the D-7 mechanism: upstream sources stay byte-identical while their
+    # link-visible names stop colliding with other components in the same
+    # library (Argon2's blake2b() and Group D's BLAKE2b would otherwise be
+    # two different definitions of one symbol).
+    # ---------------------------------------------------------------------
+    crypto_foundation_component(blake2
+        UPSTREAM_SOURCES
+            src/foundation/upstream/blake2/blake2b-ref.c
+            src/foundation/upstream/blake2/blake2s-ref.c
+        OWN_SOURCES src/foundation/wrappers/blake2/cf_blake2.c
+        UPSTREAM_FLAGS -include cf_blake2_namespace.h)
+
+    crypto_foundation_component(blake3
+        UPSTREAM_SOURCES
+            src/foundation/upstream/blake3/blake3.c
+            src/foundation/upstream/blake3/blake3_portable.c
+        OWN_SOURCES
+            src/foundation/wrappers/blake3/cf_blake3.c
+            src/foundation/wrappers/blake3/cf_blake3_dispatch_portable.c
+        DEFINES BLAKE3_NO_SSE2 BLAKE3_NO_SSE41 BLAKE3_NO_AVX2
+                BLAKE3_NO_AVX512 BLAKE3_USE_NEON=0
+        UPSTREAM_FLAGS -include cf_blake3_namespace.h)
+
+    crypto_foundation_component(siphash
+        UPSTREAM_SOURCES src/foundation/upstream/siphash/siphash.c
+        OWN_SOURCES src/foundation/wrappers/siphash/cf_siphash.c
+        UPSTREAM_FLAGS -include cf_siphash_namespace.h)
+
+    crypto_foundation_component(ascon
+        UPSTREAM_SOURCES src/foundation/upstream/ascon/aead.c
+        OWN_SOURCES src/foundation/wrappers/ascon/cf_ascon.c
+        DEFINES crypto_aead_encrypt=cf_ascon_aead128_encrypt
+                crypto_aead_decrypt=cf_ascon_aead128_decrypt)
+
+    crypto_foundation_component(bearssl
+        UPSTREAM_SOURCES
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64.c
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64_enc.c
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64_dec.c
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64_ctr.c
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64_cbcenc.c
+            src/foundation/upstream/bearssl/src/symcipher/aes_ct64_cbcdec.c
+            src/foundation/upstream/bearssl/src/aead/gcm.c
+            src/foundation/upstream/bearssl/src/hash/ghash_ctmul.c
+            src/foundation/upstream/bearssl/src/codec/dec32le.c
+            src/foundation/upstream/bearssl/src/codec/enc32le.c
+        OWN_SOURCES src/foundation/wrappers/bearssl/cf_bearssl.c
+        UPSTREAM_FLAGS ${CRYPTO_BEARSSL_UPSTREAM_FLAGS}
+        INCLUDES
+            src/foundation/upstream/bearssl/src
+            src/foundation/upstream/bearssl/inc)
+    crypto_foundation_component(argon2
+        UPSTREAM_SOURCES
+            src/foundation/upstream/argon2/src/argon2.c
+            src/foundation/upstream/argon2/src/core.c
+            src/foundation/upstream/argon2/src/ref.c
+            src/foundation/upstream/argon2/src/encoding.c
+            src/foundation/upstream/argon2/src/blake2/blake2b.c
+        OWN_SOURCES src/foundation/wrappers/argon2/cf_argon2.c
+        DEFINES ARGON2_NO_THREADS
+        INCLUDES
+            src/foundation/upstream/argon2/include
+            src/foundation/upstream/argon2/src
+        UPSTREAM_FLAGS -include cf_argon2_namespace.h)
+
+    # XKCP is the Keccak layer: SHA3, SHAKE, cSHAKE, KMAC, TurboSHAKE and
+    # KangarooTwelve, one-shot and streaming (owner decision D-6). The
+    # component's config.h and align.h are wrapper-side build configuration,
+    # not imported files, and live in the wrapper directory that the helper
+    # already puts on the include path.
+    crypto_foundation_component(xkcp
+        UPSTREAM_SOURCES
+            src/foundation/upstream/xkcp/KeccakP-1600-reference.c
+            src/foundation/upstream/xkcp/KeccakSponge.c
+            src/foundation/upstream/xkcp/KangarooTwelve.c
+            src/foundation/upstream/xkcp/TurboSHAKE.c
+            src/foundation/upstream/xkcp/SP800-185.c
+        OWN_SOURCES src/foundation/wrappers/xkcp/cf_xkcp.c
+        UPSTREAM_FLAGS -include cf_xkcp_namespace.h)
+
+    # HACL* is the hash/MAC/KDF/stream layer: SHA-2, SHA-3, SHAKE, HMAC, HKDF,
+    # ChaCha20, Poly1305 and ChaCha20-Poly1305 (owner decisions D-6, D-7). The
+    # imported units are KaRaMeL output with no namespacing mechanism, so the
+    # 100 link-visible Hacl_* globals are renamed by compile definitions
+    # supplied here through cf_hacl_namespace.h; the wrapper translation units
+    # include the same header, so nothing in the objects keeps an unprefixed
+    # Hacl_* name.
+    crypto_foundation_component(hacl
+        UPSTREAM_SOURCES
+            src/foundation/upstream/hacl/Hacl_Hash_SHA2.c
+            src/foundation/upstream/hacl/Hacl_Hash_SHA3.c
+            src/foundation/upstream/hacl/Hacl_HMAC.c
+            src/foundation/upstream/hacl/Hacl_HKDF.c
+            src/foundation/upstream/hacl/Hacl_Chacha20.c
+            src/foundation/upstream/hacl/Hacl_MAC_Poly1305.c
+            src/foundation/upstream/hacl/Hacl_AEAD_Chacha20Poly1305.c
+        OWN_SOURCES
+            src/foundation/wrappers/hacl/cf_hacl_hash.c
+            src/foundation/wrappers/hacl/cf_hacl_keccak.c
+            src/foundation/wrappers/hacl/cf_hacl_mac.c
+            src/foundation/wrappers/hacl/cf_hacl_kdf.c
+            src/foundation/wrappers/hacl/cf_hacl_stream.c
+            src/foundation/wrappers/hacl/cf_hacl_aead.c
+        UPSTREAM_FLAGS -include cf_hacl_namespace.h)
+
+    # Component test suites include their wrapper headers for the context-size
+    # and limit macros, which are wrapper-side and not part of the public
+    # header; the Argon2 suite additionally reads the upstream headers it
+    # cross-checks against. The list is explicit so a new component cannot
+    # become includable by accident.
+    set(CRYPTO_FOUNDATION_WRAPPER_INCLUDES
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rng
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/blake2
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/blake3
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/siphash
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/ascon
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/bearssl
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/argon2
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xkcp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/hacl
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/src)
+
+    # Generated KAT vectors live one directory deeper than the suites that
+    # include them by bare name, so each data directory is on the include path.
+    set(CRYPTO_FOUNDATION_DATA_INCLUDES
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/ascon
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/blake
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/hacl
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp)
+endif()
+
 # ---------------------------------------------------------------------------
 # Library core object library (registry, RNG, adapters)
 # ---------------------------------------------------------------------------
@@ -171,7 +444,8 @@ target_include_directories(crypto_core PUBLIC
 target_compile_definitions(crypto_core PRIVATE
     MLK_CONFIG_PARAMETER_SET=1024
     MLD_CONFIG_PARAMETER_SET=87
-    MLD_CONFIG_NAMESPACE_PREFIX=mld)
+    MLD_CONFIG_NAMESPACE_PREFIX=mld
+    ${CRYPTO_FOUNDATION_DEFINE})
 if(CRYPTO_TEST_RNG)
     target_compile_definitions(crypto_core PRIVATE CRYPTO_TEST_RNG)
 endif()
@@ -184,6 +458,13 @@ set(CRYPTO_ALL_OBJECTS
     $<TARGET_OBJECTS:crypto_core>
     $<TARGET_OBJECTS:crypto_kernel_mlkem>
     $<TARGET_OBJECTS:crypto_kernel_mldsa>)
+if(CRYPTO_FOUNDATION)
+    list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_common>)
+    list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_rng>)
+    foreach(tgt IN LISTS CRYPTO_FOUNDATION_TARGETS)
+        list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:${tgt}>)
+    endforeach()
+endif()
 foreach(t IN LISTS SNTRUP_OBJECT_TARGETS)
     list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:${t}>)
 endforeach()
@@ -253,6 +534,7 @@ if(CRYPTO_BUILD_TESTS)
     # --- Public-API functional tests (work in any configuration) ---
     add_executable(test_crypto tests/test_crypto.c)
     target_link_libraries(test_crypto PRIVATE crypto)
+    target_compile_definitions(test_crypto PRIVATE ${CRYPTO_FOUNDATION_DEFINE})
     target_compile_options(test_crypto PRIVATE ${CRYPTO_LIB_FLAGS})
     add_test(NAME test_crypto COMMAND test_crypto)
 
@@ -308,10 +590,84 @@ if(CRYPTO_BUILD_TESTS)
         add_test(NAME test_differential COMMAND test_differential)
     endif()
 
+    # --- Foundation: own-code unit tests (no upstream involved) ---
+    if(CRYPTO_FOUNDATION)
+        add_executable(test_cf_util tests/foundation/test_cf_util.c)
+        target_sources(test_cf_util PRIVATE
+            $<TARGET_OBJECTS:crypto_foundation_common>)
+        target_include_directories(test_cf_util PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/common)
+        target_compile_options(test_cf_util PRIVATE ${CRYPTO_FOUNDATION_FLAGS})
+        add_test(NAME test_cf_util COMMAND test_cf_util)
+        set_tests_properties(test_cf_util PROPERTIES
+            LABELS "foundation;common;tier0;tier1")
+
+        # Group I: system-rng as a public registry entry. Links the library,
+        # because the descriptor under test is the one crypto_get_alg returns.
+        add_executable(test_foundation_rng tests/foundation/test_foundation_rng.c)
+        target_link_libraries(test_foundation_rng PRIVATE crypto)
+        target_include_directories(test_foundation_rng PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        if(CRYPTO_TEST_RNG)
+            target_compile_definitions(test_foundation_rng PRIVATE CRYPTO_TEST_RNG)
+        endif()
+        target_compile_options(test_foundation_rng PRIVATE
+            ${CRYPTO_FOUNDATION_FLAGS})
+        add_test(NAME test_foundation_rng COMMAND test_foundation_rng)
+        set_tests_properties(test_foundation_rng PROPERTIES
+            LABELS "foundation;rng;tier0;tier1")
+
+        # Component suites. Each one drives its descriptors through
+        # crypto_get_alg, so what is tested is the registry surface, not a
+        # private entry point.
+        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak)
+            add_executable(test_foundation_${cf_suite}
+                tests/foundation/test_${cf_suite}.c)
+            target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)
+            target_include_directories(test_foundation_${cf_suite} PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation
+                ${CRYPTO_FOUNDATION_WRAPPER_INCLUDES}
+                ${CRYPTO_FOUNDATION_DATA_INCLUDES})
+            target_compile_options(test_foundation_${cf_suite} PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_foundation_${cf_suite}
+                     COMMAND test_foundation_${cf_suite})
+            set_tests_properties(test_foundation_${cf_suite} PROPERTIES
+                LABELS "foundation;${cf_suite};tier1")
+        endforeach()
+    endif()
+
+    # --- Test selection: Foundation, PQ and infrastructure are separable ---
+    # Labels allow targeted runs without rebuilding:
+    #   ctest -L tier0                    infrastructure only
+    #   ctest -L pq                       the post-quantum suite
+    #   ctest -L foundation               the Foundation suite
+    #   ctest -L foundation -L tier2      Foundation heavy validation
+    set_tests_properties(test_crypto PROPERTIES LABELS "pq;api;tier0;tier1")
+    set_tests_properties(test_kat_mlkem PROPERTIES LABELS "pq;mlkem1024;tier1")
+    set_tests_properties(test_kat_mldsa PROPERTIES LABELS "pq;mldsa87;tier1")
+    if(Threads_FOUND)
+        set_tests_properties(test_threads PROPERTIES LABELS "pq;tier1")
+    endif()
+    if(CRYPTO_TEST_RNG)
+        set_tests_properties(test_rng_fail PROPERTIES LABELS "pq;rng;tier1")
+        set_tests_properties(test_differential PROPERTIES
+            LABELS "pq;diff;tier1;tier2")
+    endif()
+
     # --- Static property checks ---
-    # Scripts walk ${CMAKE_BINARY_DIR}/CMakeFiles and inspect only the
-    # library object directories (crypto_core.dir, crypto_kernel_*.dir);
-    # test executables are not part of the library surface.
+    # Scripts walk ${CMAKE_BINARY_DIR}/CMakeFiles. check_noalloc.py separates
+    # the objects it finds there by source path, which is what the contract
+    # binds: imported upstream code below src/kernels/ or
+    # src/foundation/upstream/ is not held to the allocation ban (reported as
+    # NOTE), CryptoLab's own objects are (including src/foundation/common and
+    # src/foundation/wrappers), the own glue inside an upstream target is, and
+    # harness objects below tests/ are held to the allocation ban only. The non-
+    # allocation rules (threads, abort/exit, dynamic loading) bind every
+    # shipped object. Attribution is path-based so a renamed or new target
+    # cannot weaken a rule; check_globals.py and check_exports.py keep
+    # inspecting the shipped library surface only.
     set(CRYPTO_OBJECT_ROOT ${CMAKE_BINARY_DIR}/CMakeFiles)
 
     if(Python3_Interpreter_FOUND)
@@ -337,6 +693,43 @@ if(CRYPTO_BUILD_TESTS)
             COMMAND ${Python3_EXECUTABLE}
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_infra_negative.py)
 
+        # Foundation gates. The selftest is unconditional: it proves, without
+        # any imported code, that the manifest verifier detects hash drift,
+        # untracked imports, assembly/intrinsics/dispatch, a missing allocation
+        # contract and an undocumented patch. The real verification runs only
+        # when Foundation is enabled, and fails there if nothing is imported,
+        # so the gate cannot be emptied out silently.
+        add_test(NAME check_foundation_selftest
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_foundation.py
+                    --selftest)
+        set_tests_properties(check_foundation_selftest PROPERTIES
+            LABELS "foundation;infra;tier0")
+
+        # Static-link gate (D-9): no conflicting global definitions across the
+        # own/kernel/Foundation object set, and every global outside crypto_/cf_
+        # must be excused by tests/static_link_baseline.json. Runs in every
+        # configuration; the selftest proves the checks fail on crafted sets.
+        add_test(NAME check_static_link
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_static_link.py
+                    ${CRYPTO_OBJECT_ROOT}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/static_link_baseline.json)
+        add_test(NAME check_static_link_selftest
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_static_link.py
+                    --selftest)
+        set_tests_properties(check_static_link check_static_link_selftest
+            PROPERTIES LABELS "infra;tier0")
+        if(CRYPTO_FOUNDATION)
+            add_test(NAME verify_foundation
+                COMMAND ${Python3_EXECUTABLE}
+                        ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_foundation.py
+                        ${CMAKE_CURRENT_SOURCE_DIR})
+            set_tests_properties(verify_foundation PROPERTIES
+                LABELS "foundation;infra;tier0")
+        endif()
+
         if(NOT CRYPTO_TEST_RNG)
             add_test(NAME check_globals
                 COMMAND ${Python3_EXECUTABLE}
@@ -356,6 +749,18 @@ if(CRYPTO_BUILD_TESTS)
                         ${CMAKE_CURRENT_SOURCE_DIR}/tests/stack_analysis.py
                         ${CMAKE_BINARY_DIR}
                         ${CMAKE_OBJDUMP})
+        endif()
+
+        # Infrastructure checks are Tier 0 in every configuration: a build
+        # change must not be able to remove them from the audit silently.
+        set_tests_properties(verify_sha256 check_noalloc check_infra_negative
+            PROPERTIES LABELS "infra;tier0")
+        if(NOT CRYPTO_TEST_RNG)
+            set_tests_properties(check_globals PROPERTIES LABELS "infra;tier0")
+            if(WIN32 OR UNIX)
+                set_tests_properties(check_exports PROPERTIES
+                    LABELS "infra;tier0")
+            endif()
         endif()
 
         # Per-test timeouts: a hanging test (e.g. a kernel retry-loop

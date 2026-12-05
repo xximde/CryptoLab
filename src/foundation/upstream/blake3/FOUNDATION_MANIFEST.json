@@ -1,0 +1,81 @@
+{
+  "manifest_version": 2,
+  "component": "blake3",
+  "upstream": "BLAKE3-team/BLAKE3",
+  "revision": "3d2992d47ca48a023da9f20dd458d1dadc3ab895",
+  "url": "https://github.com/BLAKE3-team/BLAKE3",
+  "license": "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception (multi-licensed upstream; all three license files imported)",
+  "namespace_mechanism": "same mechanism as blake2 (D-7 step b): both upstream TUs are compiled with '-include src/foundation/wrappers/blake3/cf_blake3_namespace.h', renaming the public API (blake3_hasher_* -> cf_blake3_upstream_hasher_*, blake3_version), the five dispatch indirections (blake3_compress_in_place/_compress_xof/_xof_many/_hash_many/_simd_degree -> cf_blake3_dispatch_*, provided by our own portable-only shim) and the portable kernels (-> cf_blake3_portable_*). blake3_compress_subtree_wide is static in blake3.c at this revision; blake3_hash_many etc. would be weak/defined in the un-imported dispatch unit, which we replace. Every global defined across our objects is cf_*-prefixed.",
+  "portability": "portable C only (D-8). Imported: c/blake3.c, c/blake3.h, c/blake3_impl.h (patched), c/blake3_portable.c. Explicitly NOT imported: c/blake3_dispatch.c - it owns a mutable global feature-vector (g_cpu_features) written by a runtime CPUID init, which violates the no-mutable-global-state rule and the no-runtime-dispatch rule; blake3_avx2.c / blake3_avx512.c / blake3_sse2.c / blake3_sse41.c / blake3_neon.c (intrinsics and target attributes). In place of the dispatch unit, src/foundation/wrappers/blake3/cf_blake3_dispatch_portable.c (own code, strict class) forwards every indirection to the portable kernels with simd_degree()==1 and an xof_many loop, reproducing the fallback tail of the upstream dispatch unit exactly. Compile definitions force the portable path in blake3.c as well: -DBLAKE3_NO_SSE2 -DBLAKE3_NO_SSE41 -DBLAKE3_NO_AVX2 -DBLAKE3_NO_AVX512 -DBLAKE3_USE_NEON=0 (so the feature-test macros never reach a SIMD branch; no patch was needed for this). The BLAKE3_TESTING debug hooks are not defined. Asserts neutralized with -DNDEBUG. Note: at this revision the unit exposes no is_portable/set_cpu_features indirections - those belong to other language bindings; the five renamed symbols above are the complete set consumed by blake3.c.",
+  "allocation": {
+    "alloc_policy": "none: blake3.c, blake3_portable.c and the two headers make no allocator call (verified with nm over the built objects); the TBB parallel path is not compiled (BLAKE3_USE_TBB undefined). D-0 permits upstream allocation but this component does not use it",
+    "oom_channel": "not used: nothing can fail to allocate, so the wrapper never maps a failure to CRYPTO_ERR_MEMORY",
+    "ownership": "blake3_hasher is provided by the wrapper (stack for one-shot calls, caller-owned 2048-byte context buffers for streaming); upstream allocates nothing and retains no pointer",
+    "lifecycle": "init/update/finalize within one call; no mandatory global init. The CPU-feature init of the upstream dispatch unit is not imported at all - see portability",
+    "freeing": "nothing to free",
+    "partial_init_handling": "blake3_hasher_init* fully overwrite the hasher (key words, chunk_state, empty cv_stack_len) before use; they are void and cannot fail, so no error mapping is needed",
+    "secret_scrubbing": "NOT done by upstream: finalize leaves the keyed hasher's key-derived chaining value in the struct. The wrapper scrubs every hasher it owns (one-shot, keyed, derive-key paths) with cf_scrub on all exit points and scrubs caller contexts in ctx_clear",
+    "resource_limits": "no internal cap; the wrapper caps a single XOF plan at 2^32-1 bytes (uint32 block-counter bound in output_root_bytes is respected via the seek accounting), the derived output at 1 MiB and the derive context string at 1 KiB; the 2^64 message bound is the chunk_counter of the hasher"
+  },
+  "files": [
+    {
+      "path": "LICENSE_A2",
+      "sha256_upstream": "00fcc7a934ddbc9ece2a7cc063ac788e284b703b1d705ccbba72d462aa97921e",
+      "sha256_final": "00fcc7a934ddbc9ece2a7cc063ac788e284b703b1d705ccbba72d462aa97921e",
+      "status": "identical",
+      "upstream_path": "LICENSE_A2"
+    },
+    {
+      "path": "LICENSE_A2LLVM",
+      "sha256_upstream": "a5695f57ea0c221e0e8b7d784ff774c35e88c3d3270353646a925880bb3492cc",
+      "sha256_final": "a5695f57ea0c221e0e8b7d784ff774c35e88c3d3270353646a925880bb3492cc",
+      "status": "identical",
+      "upstream_path": "LICENSE_A2LLVM"
+    },
+    {
+      "path": "LICENSE_CC0",
+      "sha256_upstream": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "sha256_final": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "status": "identical",
+      "upstream_path": "LICENSE_CC0"
+    },
+    {
+      "path": "blake3.c",
+      "sha256_upstream": "b118ddf7cf9e6e5ef3fded72dcb1acf9dfdc4ea923cbe4605900ad6ee9afe1af",
+      "sha256_final": "b118ddf7cf9e6e5ef3fded72dcb1acf9dfdc4ea923cbe4605900ad6ee9afe1af",
+      "status": "identical",
+      "upstream_path": "c/blake3.c"
+    },
+    {
+      "path": "blake3.h",
+      "sha256_upstream": "46d19744aa113945880479fbbb7405e60f0be6ab6a64cc9a7f516206a97bbeea",
+      "sha256_final": "46d19744aa113945880479fbbb7405e60f0be6ab6a64cc9a7f516206a97bbeea",
+      "status": "identical",
+      "upstream_path": "c/blake3.h"
+    },
+    {
+      "path": "blake3_impl.h",
+      "sha256_upstream": "d388dca3574602c8849805ea3c8c0a12d082ac0e428756f305e111942f099af4",
+      "sha256_final": "932cedc37196e93f3bbcb0361f606d1c96b12b5d08cc0e29819133a125599419",
+      "status": "patched",
+      "patch": "CL-BLAKE3-01",
+      "reason": "Three hunks, all portability-only: (1) INLINE becomes 'static inline __attribute__((always_inline))' without the vendor compiler-detect branches (removed branch tests a vendor-specific macro forbidden by tests/verify_foundation.py, D-8); (2) the hardware intrinsic header include block is removed - we import no SIMD unit and the header is on the D-8 banned-include list; (3) highest_one_bit_index keeps only the compiler-provided builtin path and the portable bisect fallback, dropping the vendor intrinsics path. No change to any algorithmic or control-flow behaviour.",
+      "upstream_path": "c/blake3_impl.h",
+      "patch_file": "PATCHES/CL-BLAKE3-01.patch"
+    },
+    {
+      "path": "PATCHES/CL-BLAKE3-01.patch",
+      "sha256_upstream": "600caa727ee5749837e5d0d2952ef5edd3a16051ec2b67d38e905f3fd3e32de0",
+      "sha256_final": "600caa727ee5749837e5d0d2952ef5edd3a16051ec2b67d38e905f3fd3e32de0",
+      "status": "identical",
+      "upstream_path": "(generated locally from c/blake3_impl.h at 3d2992d47ca48a023da9f20dd458d1dadc3ab895; not an upstream file)"
+    },
+    {
+      "path": "blake3_portable.c",
+      "sha256_upstream": "2bc25b0dad67b4329d0b49cfa075ab2b0d04e424addbddc4e9c389c52a192524",
+      "sha256_final": "2bc25b0dad67b4329d0b49cfa075ab2b0d04e424addbddc4e9c389c52a192524",
+      "status": "identical",
+      "upstream_path": "c/blake3_portable.c"
+    }
+  ]
+}

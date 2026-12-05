@@ -282,18 +282,44 @@ def elf_writable_symbols(data):
     return "elf", hits, excused
 
 
+UPSTREAM_ROOTS = ("src/kernels/", "src/foundation/upstream/")
+OWN_KERNEL_GLUE = ("adapter-nip.c",)
+NON_LIBRARY_TARGETS = ("cmTC_", "CompilerId")
+
+
+def is_library_object(target_dir, obj_path):
+    """Whether the object belongs to the shipped library surface. The test
+    harness is not shipped, so harness objects stay outside this ban; own code
+    and imported upstream code are checked. Attribution is by source path, so a
+    renamed or newly added target cannot quietly drop out of the audit.
+    """
+    rel = os.path.relpath(obj_path, target_dir).replace(os.sep, "/")
+    stem = os.path.splitext(rel)[0]
+    if rel.startswith(UPSTREAM_ROOTS) and not stem.endswith(OWN_KERNEL_GLUE):
+        return True
+    if rel.startswith("tests/"):
+        return False
+    base = os.path.basename(target_dir)
+    target = base[:-4] if base.endswith(".dir") else base
+    return not target.startswith("test_")
+
+
 def library_object_files(root):
     out = []
     for dirpath, _dirs, _files in os.walk(root):
         base = os.path.basename(dirpath)
-        if not (base == "crypto_core.dir" or base.startswith("crypto_kernel_")):
+        target = base[:-4] if base.endswith(".dir") else base
+        if not base.endswith(".dir") or target.startswith(NON_LIBRARY_TARGETS):
             continue
         # Objects live anywhere below the target directory (Ninja mirrors
         # the source-tree layout), not necessarily at its top level.
         for sub, _subdirs, subfiles in os.walk(dirpath):
             for f in subfiles:
-                if f.endswith((".o", ".obj")):
-                    out.append(os.path.join(sub, f))
+                if not f.endswith((".o", ".obj")):
+                    continue
+                p = os.path.join(sub, f)
+                if is_library_object(dirpath, p):
+                    out.append(p)
     return sorted(set(out))
 
 

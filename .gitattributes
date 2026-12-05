@@ -1,2 +1,7 @@
 * text=auto eol=lf
 src/kernels/** -text
+
+# Upstream imports and test-vector provenance must stay byte-exact: their
+# SHA-256 digests are pinned in FOUNDATION_MANIFEST.json and in the suites.
+src/foundation/** -text
+tests/foundation/data/** -text

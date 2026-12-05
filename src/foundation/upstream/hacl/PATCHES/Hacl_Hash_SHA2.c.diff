@@ -1,0 +1,140 @@
+--- a/Hacl_Hash_SHA2.c
++++ b/Hacl_Hash_SHA2.c
+@@ -446,16 +446,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ /**
+@@ -517,16 +516,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ /**
+@@ -811,16 +809,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_Hash_SHA2_reset_224(Hacl_Streaming_MD_state_32 *state)
+@@ -943,16 +940,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ /**
+@@ -1014,16 +1010,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_Hash_SHA2_reset_512(Hacl_Streaming_MD_state_64 *state)
+@@ -1307,16 +1302,15 @@
+         }
+       default:
+         {
+-          KRML_HOST_EPRINTF("KaRaMeL incomplete match at %s:%d\n", __FILE__, __LINE__);
+-          KRML_HOST_EXIT(253U);
++          /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++             FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++          return NULL;
+         }
+     }
+   }
+-  KRML_HOST_EPRINTF("KaRaMeL abort at %s:%d\n%s\n",
+-    __FILE__,
+-    __LINE__,
+-    "unreachable (pattern matches are exhaustive in F*)");
+-  KRML_HOST_EXIT(255U);
++  /* CryptoLab P-B6: KaRaMeL fail-stop (exit) replaced by a documented return; see
++     FOUNDATION_MANIFEST.json and .scratch/hacl/STATUS.md. Not reachable from CryptoLab. */
++  return NULL;
+ }
+ 
+ void Hacl_Hash_SHA2_reset_384(Hacl_Streaming_MD_state_64 *state)

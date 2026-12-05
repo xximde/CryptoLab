@@ -1,0 +1,77 @@
+{
+  "manifest_version": 2,
+  "component": "blake2",
+  "upstream": "BLAKE2/BLAKE2",
+  "revision": "ed1974ea83433eba7b2d95c5dcd9ac33cb847913",
+  "url": "https://github.com/BLAKE2/BLAKE2",
+  "license": "CC0-1.0 (repo COPYING is the CC0 1.0 text; upstream headers additionally offer OpenSSL/Apache-2.0 at the user's option - we record the CC0 grant)",
+  "namespace_mechanism": "no upstream namespacing mechanism exists (D-7 step a unavailable), so the mechanism is compile definitions supplied by this project (D-7 step b): the two upstream TUs are compiled with '-include src/foundation/wrappers/blake2/cf_blake2_namespace.h', which #defines every imported entry point (blake2b, blake2b_init, blake2b_init_key, blake2b_init_param, blake2b_update, blake2b_final and the blake2s counterparts) to a cf_-prefixed name in both the upstream object and the wrapper, without editing the sources. All defined globals in the objects are therefore cf_* and satisfy the prefix rule of tests/check_static_link.py with no baseline entry. Internal names (BLAKE2STATIC, blake2_params, state types) are macros or typedefs and emit no link symbol. The 'blake2' compatibility alias defined in blake2b-ref.c (line 'int blake2(...)') is a defined external symbol and is renamed by the same header to cf_blake2_compat_one_shot; the wrapper never calls it.",
+  "portability": "portable reference C only, from ref/ (D-8). Imported: ref/blake2.h, ref/blake2-impl.h, ref/blake2b-ref.c, ref/blake2s-ref.c. Rejected on purpose: the SIMD/optimal variants (sse2/, sse41/, avx2/ - they carry target attributes and CPU dispatch), the personia and b2sum tools, main.c, genkat sources, and the tree/pthread parallel variants (threads are banned). The selftest blocks in blake2b-ref.c/blake2s-ref.c are behind BLAKE2*_SELFTEST and are not compiled; in-file asserts are neutralized by compiling upstream with -DNDEBUG (the runtime gate in tests/check_noalloc.py forbids abort/__assert in every shipped object). The endian helpers in blake2-impl.h select between a native store and byte-wise composition on the project-controlled NATIVE_LITTLE_ENDIAN macro; we never define it, so the portable byte-composition path compiles on every target.",
+  "allocation": {
+    "alloc_policy": "none: the four imported reference files (blake2.h, blake2-impl.h, blake2b-ref.c, blake2s-ref.c) contain no call to malloc/calloc/realloc/free (verified by nm over the built objects in the Group D audit; D-0 permits upstream allocation but this component does not use it)",
+    "oom_channel": "not used: nothing can fail to allocate, so the wrapper never maps a failure to CRYPTO_ERR_MEMORY",
+    "ownership": "the upstream state structs are provided by the wrapper (stack for one-shot calls, caller-owned context buffers for streaming); upstream never allocates and never retains a pointer past return",
+    "lifecycle": "explicit init/update/final inside one call; streaming is a caller-owned blake2b_state/blake2s_state whose only requirement is successful init (no mandatory global initialization function exists)",
+    "freeing": "nothing to free: no deallocation entry point exists and the caller is never asked to release anything",
+    "partial_init_handling": "blake2*_init/_init_key/_init_param fully assign the state (zero IV-derived fields and set the parameter block) before any update; an int return < 0 is checked by the wrapper and surfaced as CRYPTO_ERR_INTERNAL with the context scrubbed",
+    "secret_scrubbing": "NOT done by upstream: blake2*_final leaves the state (which for the keyed variants contains the padded key block in st.buf until compressed) in caller memory. The wrapper owns every state it drives on its stack and scrubs it with cf_scrub on all exit paths, and scrubs streaming contexts in ctx_clear; upstream secure_zero_memory is a volatile function pointer to memset used only in the selftest path, not compiled",
+    "resource_limits": "no internal cap in the imported files; out_len is bounded by the wrapper at 1..64 (BLAKE2b) / 1..32 (BLAKE2s), key_len at 1..64 / 1..32; message length is size_t with the 2^64-1 counter bound enforced inside upstream (update returns -1 past the limit, mapped by the wrapper to CRYPTO_ERR_CONTEXT)"
+  },
+  "files": [
+    {
+      "path": "COPYING",
+      "sha256_upstream": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "sha256_final": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+      "status": "identical",
+      "upstream_path": "COPYING"
+    },
+    {
+      "path": "blake2-impl.h",
+      "sha256_upstream": "bc0ead7f3259a415325fa40ddebb1876f903d5062d888fc5994e8b2d9e616ec4",
+      "sha256_final": "b7e562effee436c0d3eadbc24969af84e9b9a7f05c5507dd3f175702e4ddaacf",
+      "status": "patched",
+      "patch": "CL-BLAKE2-02",
+      "reason": "Collapse BLAKE2_INLINE to the standard C17 'inline' and drop the pre-C99 and vendor compiler-detect fallbacks: CryptoLab builds with extensions off (CMAKE_C_EXTENSIONS OFF) and a single portable dialect, and the removed branches test vendor-specific macros forbidden by tests/verify_foundation.py (D-8). One hunk.",
+      "upstream_path": "ref/blake2-impl.h",
+      "patch_file": "PATCHES/CL-BLAKE2-02.patch"
+    },
+    {
+      "path": "PATCHES/CL-BLAKE2-02.patch",
+      "sha256_upstream": "78965aea24b4ad846861d99783018cfae2f5a212ce0b1c4336e0b4df1244b23f",
+      "sha256_final": "78965aea24b4ad846861d99783018cfae2f5a212ce0b1c4336e0b4df1244b23f",
+      "status": "identical",
+      "upstream_path": "(generated locally from ref/blake2-impl.h at ed1974ea83433eba7b2d95c5dcd9ac33cb847913; not an upstream file)"
+    },
+    {
+      "path": "blake2.h",
+      "sha256_upstream": "389bc87a83cdd9e25569a294d01a3347970d117237a66eee9df8edd6058736a4",
+      "sha256_final": "0ec89211c396cd17d2619efdcab9343b37e6bb3e5f5905e8be6fdf44054bd60a",
+      "status": "patched",
+      "patch": "CL-BLAKE2-01",
+      "reason": "Remove the vendor compiler-detect branch of BLAKE2_PACKED and keep the single GCC-compatible definition: the branch tests a vendor-specific compiler macro that tests/verify_foundation.py rejects as host-specific (D-8 portability gate), and the packed attribute itself is unchanged. One hunk; no behavioural change on any supported target.",
+      "upstream_path": "ref/blake2.h",
+      "patch_file": "PATCHES/CL-BLAKE2-01.patch"
+    },
+    {
+      "path": "PATCHES/CL-BLAKE2-01.patch",
+      "sha256_upstream": "04224bdfb10a8bb2c416b972e2780275331bb4738c415b73a87411e22e8616e1",
+      "sha256_final": "04224bdfb10a8bb2c416b972e2780275331bb4738c415b73a87411e22e8616e1",
+      "status": "identical",
+      "upstream_path": "(generated locally from ref/blake2.h at ed1974ea83433eba7b2d95c5dcd9ac33cb847913; not an upstream file)"
+    },
+    {
+      "path": "blake2b-ref.c",
+      "sha256_upstream": "e2bf9872a8f0a51711b765936d420a7f8c34797db4d938948c24f2ddbc1dc588",
+      "sha256_final": "e2bf9872a8f0a51711b765936d420a7f8c34797db4d938948c24f2ddbc1dc588",
+      "status": "identical",
+      "upstream_path": "ref/blake2b-ref.c"
+    },
+    {
+      "path": "blake2s-ref.c",
+      "sha256_upstream": "645fb0212db0d6e15a1568da210ac3f7123da1ab4330d4fc0e33312d742d569a",
+      "sha256_final": "645fb0212db0d6e15a1568da210ac3f7123da1ab4330d4fc0e33312d742d569a",
+      "status": "identical",
+      "upstream_path": "ref/blake2s-ref.c"
+    }
+  ]
+}

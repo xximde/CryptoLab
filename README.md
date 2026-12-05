@@ -8,12 +8,30 @@ supports additional primitive categories.
 
 ## Guarantees and constraints
 
-- C17, portable reference C only, no compiler-specific extensions.
-- No dynamic allocation (including inside the kernels), no threads, no
-  mutable global state, no TLS, no hidden contexts, no mandatory
-  initialization or deinitialization.
+- C17 for CryptoLab's own code, with `CMAKE_C_EXTENSIONS OFF` and
+  `-pedantic-errors`. Imported upstream keeps its original sources: compiler
+  extensions, assembler barriers and platform headers are allowed there, while
+  every algorithm builds from its portable scalar backend — hardware-dependent
+  computational backends and runtime CPU dispatch stay disabled, and compiler
+  auto-vectorisation within the target architecture is permitted (owner
+  decision D-8 as revised 2026-12-05; `AGENTS.md` §D-8).
+- No dynamic allocation in CryptoLab's own code — the public wrapper and
+  registry (`src/crypto.c`), the adapters (`src/adapters/`), the OS RNG bridge
+  (`src/random.c`) and the test harness (`tests/`) — no threads, no mutable
+  global state, no TLS, no hidden contexts, no mandatory initialization or
+  deinitialization.
+  **Scope of the allocation rule:** it binds CryptoLab-authored components
+  only. Imported upstream code is permitted to allocate internally; the
+  allocation ban is not a property of the transitive closure of the library.
+  (Owner decision D-0; `tests/check_noalloc.py` enforces exactly this scope,
+  attributing objects by source path and reporting permitted allocator
+  references from imported objects as `NOTE` instead of failing on them.) All
+  three currently integrated kernels happen to be allocation-free, so today
+  the distinction changes no artifact.
 - All output buffers are caller-provided with sizes taken from the
-  descriptors; the library never allocates and never grows buffers.
+  descriptors; the CryptoLab layer never allocates and never grows a buffer.
+  A caller never has to release anything the library produced, whatever an
+  imported kernel does internally.
 - Thread-safe: concurrent calls are safe as long as they operate on disjoint
   buffers (never share one output buffer between concurrent operations).
 - No external cryptographic runtime dependencies: only the OS RNG is used
@@ -89,6 +107,28 @@ Registered algorithms (always built, fixed set):
 | `kem_sntrup1277`           | 2067 | 3059 | 1847 / 32 | — |
 | `sign_ml87` (ML-DSA-87)    | 2592 | 4896 | — | 4627 |
 
+With `CRYPTO_FOUNDATION=ON` the registry additionally exposes the Foundation
+identifiers. The set built in this tree, by registry type:
+
+| type | names |
+|------|-------|
+| `rng` | `system-rng` — the operating-system CSPRNG (`crypto_random`, single-shot, no DRBG, no fallback, requests up to `0xFFFFFFFF` bytes, output fully zeroed on a system RNG failure) |
+| `hash` | `blake2b`, `blake2s` |
+| `xof` | `blake3`, `cshake128`, `cshake256`, `turboshake128`, `turboshake256`, `kt128`, `kt256` |
+| `mac` | `blake2b-keyed`, `blake2s-keyed`, `blake3-keyed`, `siphash-2-4`, `kmac128`, `kmac256` |
+| `kdf` | `blake3-derive-key` |
+| `pbkdf` | `argon2id` (Raw derive, PHC encode and PHC verify) |
+| `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block) |
+| `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128` |
+
+Foundation identifiers still pending integration are the HACL* hash/MAC/KDF
+family (`sha224`…`sha512-256`, `sha3-*`, `shake*`, `hmac-*`, `hkdf-*`,
+`chacha20`, `poly1305`, `chacha20-poly1305`) and the fast-hash and checksum
+groups; see `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for the ones that need
+an owner decision first. A Foundation-OFF build registers the three
+post-quantum algorithms and nothing else, which keeps the PQ artifacts
+identical to the pre-Foundation library.
+
 ## Build
 
 Requirements: CMake >= 3.24, a C17 compiler (GCC or Clang), Ninja or any
@@ -134,12 +174,32 @@ Options:
 | `CRYPTO_SANITIZE_ADDRESS` | OFF | `-fsanitize=address` (requires a toolchain with the ASan runtime) |
 | `CRYPTO_SANITIZE_UNDEFINED` | OFF | trap-mode UBSan (`-fsanitize=undefined -fsanitize-trap=undefined`); needs no runtime |
 | `CRYPTO_STACK_USAGE` | OFF | `-fstack-usage` + `stack_analysis` test reporting per-operation total stack use |
+| `CRYPTO_FOUNDATION` | OFF | build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG) alongside the PQ kernels |
+| `CRYPTO_TEST_ORACLE_MONOCYPHER` | OFF | link Monocypher into the test harness as an external differential oracle; never linked into the library |
+
+`CMAKE_BUILD_TYPE` is left empty by default, which keeps the audited flag set
+(`-O0` for own code, `-O3`/`-O2` for the kernel targets) exactly as in the
+verified configurations. The validation matrix runs both
+`-DCMAKE_BUILD_TYPE=Debug` and `=Release`; setting one adds `-DNDEBUG` to the
+whole build, so results are recorded per build type.
 
 Parameter sets are fixed at build time (`MLK_CONFIG_PARAMETER_SET=1024`,
 `MLD_CONFIG_PARAMETER_SET=87`, `MLD_CONFIG_NAMESPACE_PREFIX=mld`). A wrong
 or missing ML-KEM parameter set fails compilation via `#error` in
 `src/adapters/sizes.h` (mlkem-native would otherwise silently build
 ML-KEM-768); static assertions pin the FIPS 203/204 buffer sizes.
+
+## Licensing
+
+CryptoLab's own code — the public API and registry, the PQ adapters, the OS RNG
+bridge, the Foundation common/wrapper code and the test harness — is Apache-2.0
+(`LICENSE`). Imported upstream components keep their own licenses and notices;
+`THIRD_PARTY_NOTICES.md` lists, for each of them, the upstream project, the
+pinned revision, the license, the files taken and the local patches, and the
+original notices ship inside `src/kernels/*/LICENSE` and, for the Foundation
+layer, `src/foundation/upstream/*/`. A component that is planned but not yet
+imported is marked as such there, so the license position is settled before
+code lands.
 
 ## Architecture
 
@@ -150,7 +210,19 @@ src/random.{c,h}            OS CSPRNG wrapper (+ CRYPTO_TEST_RNG test hooks)
 src/cryptolab.def           Windows export list (2 symbols)
 src/cryptolab.exports       Linux version script (2 symbols)
 src/adapters/               thin validation layer over each kernel
-src/kernels/                byte-identical kernel extractions
+src/kernels/                byte-identical kernel extractions (imported
+                            upstream code: allocation inside it is permitted,
+                            every other rule still applies)
+src/foundation/common/      own Foundation helpers (cf_scrub, cf_ct_eq,
+                            checked loads/stores, size and overlap checks) —
+                            strict class, allocation ban applies
+src/foundation/wrappers/    own per-component adapters onto the ops structs;
+                            also where our own config/shim files for imported
+                            components live, deliberately in the strict class
+src/foundation/upstream/    imported Foundation upstream code, one directory
+                            per component, each with a FOUNDATION_MANIFEST.json
+                            pinned by SHA-256 and checked by
+                            tests/verify_foundation.py
 tests/                      functional tests, KAT/ACVP, differential harness,
                             static property checks (Python, stdlib only)
 ```
@@ -188,7 +260,9 @@ Actually exercised in this environment; nothing else is claimed:
 
 - GCC 16.2.0, default and Release builds (all three algorithms): 9/9
   (functional, threads, KAT/ACVP, provenance, no-alloc/globals/exports,
-  infra negative controls).
+  infra negative controls). Those 9/9 counts are the PQ-only configurations;
+  with `-DCRYPTO_FOUNDATION=ON` the same builds run 23 tests (see the
+  Foundation matrix below).
 - GCC 16.2.0, `CRYPTO_TEST_RNG=ON`: differential equivalence vs the P1
   FINAL-built objects, 65/65 digests (re-verified after the P5.1 scrub
   patch); RNG fault injection incl. every
@@ -207,9 +281,27 @@ Actually exercised in this environment; nothing else is claimed:
 - Production libraries contain no `CRYPTO_TEST_RNG` hook symbols and no
   bare `randombytes` symbol (verified via nm/objdump on the Release
   artifacts).
-- ASan: NOT verified — neither the GCC/MinGW toolchain nor the installed
-  LLVM distribution ships an ASan runtime here (link fails); must be run in
-  an environment that provides one.
+- ASan (clang 23, `--target=x86_64-w64-mingw32`,
+  `-DCRYPTO_SANITIZE_ADDRESS=ON`): 23/23. The clang ASan runtime DLL lives
+  under `F:/System/LLVM/lib/clang/<ver>/lib/windows`, not next to `clang.exe`,
+  so the test processes need that directory on `PATH`;
+  `ASAN_OPTIONS=allocator_may_return_null=1:detect_leaks=0` is used because
+  LeakSanitizer does not exist on Windows. GCC ASan remains NOT verified —
+  this MinGW build ships no ASan runtime.
+- Foundation matrix (owner decision D-0 in force: the allocation ban binds
+  CryptoLab's own components, imported upstream code may allocate): GCC
+  Debug/Release 23/23, Clang Debug/Release 23/23, Clang UBSan 23/23, Clang
+  ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC `CRYPTO_TEST_RNG=ON`
+  23/23. 47 Foundation registry IDs, 8 upstream components pinned by
+  `src/foundation/upstream/*/FOUNDATION_MANIFEST.json`. No constant-time audit
+  and no differential oracle for the Foundation layer has been run; see
+  `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §20, §21 and §32.
+  Re-verified 2026-12-05 with full configure→build→ctest cycles for the three
+  configurations whose earlier records were contradictory or unattested: Clang
+  UBSan 23/23, Clang ASan 23/23 (`test_foundation_hacl_stream` passes with
+  `checks=1010 fails=0`), GCC stack-usage 24/24 including a per-test
+  `stack_analysis` record. Protocols: `.scratch/reverify-20261205.log`, with the
+  superseded logs kept in `.scratch/forensics-20261205/`.
 
 Linux (getrandom path) compiles by construction (`#error` guard, syscall
 loop per the same design), but was NOT exercised in this environment.

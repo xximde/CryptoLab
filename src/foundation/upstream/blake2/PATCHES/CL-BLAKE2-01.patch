@@ -1,0 +1,22 @@
+# CL-BLAKE2-01: local patch for src/foundation/upstream/blake2/blake2.h
+# upstream: BLAKE2/BLAKE2 @ ed1974ea83433eba7b2d95c5dcd9ac33cb847913
+# applied by CryptoLab Group D; byte-identity of every other
+# imported file is preserved (see FOUNDATION_MANIFEST.json).
+--- a/ref/blake2.h
++++ b/blake2.h
+@@ -18,11 +18,11 @@
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+-#if defined(_MSC_VER)
+-#define BLAKE2_PACKED(x) __pragma(pack(push, 1)) x __pragma(pack(pop))
+-#else
++/* CryptoLab patch CL-BLAKE2-01: drop the vendor-specific pragma-pack branch
++ * of BLAKE2_PACKED (the byte scan in tests/verify_foundation.py rejects
++ * vendor compiler-detect macros). GCC/Clang path unchanged: packed parameter
++ * blocks keep the layout the upstream init_param code XORs into the IV. */
+ #define BLAKE2_PACKED(x) x __attribute__((packed))
+-#endif
+ 
+ #if defined(__cplusplus)
+ extern "C" {

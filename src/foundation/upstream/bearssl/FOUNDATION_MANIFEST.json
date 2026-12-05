@@ -1,0 +1,194 @@
+{
+  "manifest_version": 2,
+  "component": "bearssl",
+  "upstream": "https://bearssl.org/",
+  "revision": "0.6",
+  "license": "MIT (full text reproduced in LICENSE.txt; upstream file LICENSE.txt, Copyright (c) 2016 Thomas Pornin <pornin@bolet.org>)",
+  "namespace_mechanism": "upstream naming convention (D-7 step a): every defined global in the imported translation units already carries the br_ prefix, so no renaming, compile-definition or namespace patch is required; baseline pattern '^br_' in tests/static_link_baseline.json. The wrapper itself exports only cf_bearssl_* symbols.",
+  "portability": "portable-c: bitsliced constant-time AES (aes_ct64 family, Boyar-Peralta circuit, no S-box or T-table lookups) and portable ctmul GHASH (br_ghash_ctmul). The x86ni, power8, small-footprint and table-driven variants (aes_small*, aes_big*, aes_x86ni*, aes_pwr8*, ghash_ctmul32/ghash_pclmul/ghash_pow* , gcm_tables*) are outside the dependency closure and were not imported. src/config.h defines no BR_* implementation switch and nothing defines BR_ENABLE_INTRINSICS; src/inner.h is patched (CL-BE-01) so the 'activate intrinsics' block cannot compile in even if a future TU defined it.",
+  "provenance": {
+    "archive": "bearssl-0.6.tar.gz",
+    "archive_bytes": 765094,
+    "sha256": "6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14",
+    "sha512": "f9ed25683cfc6c4abe7f1203a2b82ed101ee4c9e0f9ab60755b6a09c8d1e8e4f64d413624e7bb9c4b0033f909a2e4568a1d916cc6ce4736222900691e1f8359a",
+    "upstream_site": "https://bearssl.org/",
+    "fetch_url": "https://distfiles.macports.org/bearssl/bearssl-0.6.tar.gz",
+    "fetch_note": "SHA-512 matches the pkgsrc record for the bearssl.org release; bearssl.org itself served only a truncated file from the import host, so the archive was fetched from the MacPorts distfile mirror and both digests were re-verified before import."
+  },
+  "allocation": {
+    "alloc_policy": "none: the 10 imported .c units and the wrapper call no allocator (no malloc/calloc/realloc/free/mmap); proven by running tests/check_noalloc.py on the compiled objects (strict class, CHECK_NOALLOC_OK)",
+    "oom_channel": "none reachable: allocation cannot fail in this component; the wrapper never returns CRYPTO_ERR_MEMORY",
+    "ownership": "caller owns every input/output buffer; BearSSL contexts (br_aes_ct64_ctr_keys, br_gcm_context) live in wrapper stack frames only",
+    "lifecycle": "fully stack-scoped: each cf_ call initializes the key schedule and GCM context, runs, and clears them before returning; no state survives a call",
+    "freeing": "n/a: nothing is allocated, nothing must be freed; crypto.h exposes no free function for this component",
+    "partial_init_handling": "n/a: no public context and no streaming API are exposed (context_size 0); every entry point is one-shot and either fully computes or scrubs and returns an error",
+    "secret_scrubbing": "cf_scrub over the AES round-key schedule and the GCM/GHASH context on every exit path, including VERIFY failure (plaintext also scrubbed before CRYPTO_ERR_VERIFY)",
+    "resource_limits": "AES-GCM plaintext <= 16*(2^32-2) = 68719476704 bytes (uint32 CTR counter bound of aes_ct64_ctr_run, stricter than the NIST 2^39-256-bit limit); AAD <= (2^64-1)>>3 bytes; no other resource ceiling"
+  },
+  "files": [
+    {
+      "path": "LICENSE.txt",
+      "sha256_upstream": "771bf18c8633ea69ec9b07d2e604c4b99b7bef41b0f5ce6385d24df4448f61ca",
+      "sha256_final": "771bf18c8633ea69ec9b07d2e604c4b99b7bef41b0f5ce6385d24df4448f61ca",
+      "status": "identical"
+    },
+    {
+      "path": "PATCHES/CL-BE-01-inner-portable-only.diff",
+      "sha256_upstream": "f54b5985c3318d024c942d9c5647dff61ab3587a388bc6ba1a978857090d3f9e",
+      "sha256_final": "f54b5985c3318d024c942d9c5647dff61ab3587a388bc6ba1a978857090d3f9e",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl.h",
+      "sha256_upstream": "5e73cb64005a5efd5082932bb9b7a3301a748969841c45d7f61123006e9ca5fe",
+      "sha256_final": "5e73cb64005a5efd5082932bb9b7a3301a748969841c45d7f61123006e9ca5fe",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_aead.h",
+      "sha256_upstream": "9d90afbc65535335517c028817ac0704af6b58971f2c262a65eb26e0b4099201",
+      "sha256_final": "9d90afbc65535335517c028817ac0704af6b58971f2c262a65eb26e0b4099201",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_block.h",
+      "sha256_upstream": "a00b4a48c42c824f2ec4ee775672df9cec86ad455b08cb8ae7eb8c89e63d082a",
+      "sha256_final": "a00b4a48c42c824f2ec4ee775672df9cec86ad455b08cb8ae7eb8c89e63d082a",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_ec.h",
+      "sha256_upstream": "3ee566b317361828cce70a96ce22d34d865b8dea73e65de55a6f511076bab766",
+      "sha256_final": "3ee566b317361828cce70a96ce22d34d865b8dea73e65de55a6f511076bab766",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_hash.h",
+      "sha256_upstream": "adfe3039fe48962c7fd74a1031f6d9dde951fb12a6acdae65a39f4d8537d2ef9",
+      "sha256_final": "adfe3039fe48962c7fd74a1031f6d9dde951fb12a6acdae65a39f4d8537d2ef9",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_hmac.h",
+      "sha256_upstream": "a40c14a7a71d5b4fa21f8485d7ad3975d3a37b9cd8b9f72cd0fa032af8105614",
+      "sha256_final": "a40c14a7a71d5b4fa21f8485d7ad3975d3a37b9cd8b9f72cd0fa032af8105614",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_kdf.h",
+      "sha256_upstream": "dee68113a97743febd0fee22d545c9548d81a6448e5b28311fa8ce384ee48bd8",
+      "sha256_final": "dee68113a97743febd0fee22d545c9548d81a6448e5b28311fa8ce384ee48bd8",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_pem.h",
+      "sha256_upstream": "ef36260e8568e5927178e92c2aab849be71bc07414c01baeb1d12a3a51a82c3e",
+      "sha256_final": "ef36260e8568e5927178e92c2aab849be71bc07414c01baeb1d12a3a51a82c3e",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_prf.h",
+      "sha256_upstream": "0162e674d6c49425bfa0e8e9c79b3d850530e7928288930284fb7ac940a12b17",
+      "sha256_final": "0162e674d6c49425bfa0e8e9c79b3d850530e7928288930284fb7ac940a12b17",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_rand.h",
+      "sha256_upstream": "968335e8a2957e5bf64cb0b6b1f916e53bc330e8c66d5f2d2f658f415a56dd44",
+      "sha256_final": "968335e8a2957e5bf64cb0b6b1f916e53bc330e8c66d5f2d2f658f415a56dd44",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_rsa.h",
+      "sha256_upstream": "1d9538cb78269cd02ca9ec118f67930ba88730eece4427f973fda2cb7122f9ff",
+      "sha256_final": "1d9538cb78269cd02ca9ec118f67930ba88730eece4427f973fda2cb7122f9ff",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_ssl.h",
+      "sha256_upstream": "52ea66d52eac903661865d99a05b5621e743a4acb227d7faf154bb5ce1ea48f3",
+      "sha256_final": "52ea66d52eac903661865d99a05b5621e743a4acb227d7faf154bb5ce1ea48f3",
+      "status": "identical"
+    },
+    {
+      "path": "inc/bearssl_x509.h",
+      "sha256_upstream": "92a1674630209ee2a35d078990f7d8a1bf98753b4ec97db9aa9c288f7c294ab1",
+      "sha256_final": "92a1674630209ee2a35d078990f7d8a1bf98753b4ec97db9aa9c288f7c294ab1",
+      "status": "identical"
+    },
+    {
+      "path": "src/aead/gcm.c",
+      "sha256_upstream": "1bea4df57ed57cdcd3dc2a44e7dbbe5866ccf045e0722fb68a2801dffa2f640f",
+      "sha256_final": "1bea4df57ed57cdcd3dc2a44e7dbbe5866ccf045e0722fb68a2801dffa2f640f",
+      "status": "identical"
+    },
+    {
+      "path": "src/codec/dec32le.c",
+      "sha256_upstream": "fb45ce9e370d72c495dfbb08267e2fd32dcf5215c28df5d2db24f842b2d2d43a",
+      "sha256_final": "fb45ce9e370d72c495dfbb08267e2fd32dcf5215c28df5d2db24f842b2d2d43a",
+      "status": "identical"
+    },
+    {
+      "path": "src/codec/enc32le.c",
+      "sha256_upstream": "7faa71643fc74570fd4c550974a075ec05485a0b3805cbdc826d662cb347e79b",
+      "sha256_final": "7faa71643fc74570fd4c550974a075ec05485a0b3805cbdc826d662cb347e79b",
+      "status": "identical"
+    },
+    {
+      "path": "src/config.h",
+      "sha256_upstream": "785d0cea25a7bbcb2b6d32e096072ac00b12f4d0b4819aa95ca28816a0e484d0",
+      "sha256_final": "785d0cea25a7bbcb2b6d32e096072ac00b12f4d0b4819aa95ca28816a0e484d0",
+      "status": "identical"
+    },
+    {
+      "path": "src/hash/ghash_ctmul.c",
+      "sha256_upstream": "b8d49da3cadf9c93140b82c66736c9861664919b206f6e013d37ce201aabf9d1",
+      "sha256_final": "b8d49da3cadf9c93140b82c66736c9861664919b206f6e013d37ce201aabf9d1",
+      "status": "identical"
+    },
+    {
+      "path": "src/inner.h",
+      "sha256_upstream": "05a4c5b30599a00deda2648fbb842c07eb783bc5a62589ba90c3fada36ad732a",
+      "sha256_final": "2084058cc5b987a12b3001828e9b847617fd3881488ce67a8d710a151b8c168b",
+      "status": "patched",
+      "patch": "CL-BE-01",
+      "reason": "remove the MSVC pragma target attribute and the MSVC detection block, the BR_TARGET function-attribute macro, and the 'activate intrinsics' section, so no AES-NI/SSE2/Power8/RDRAND code path or hardware-specific macro can ever compile in (owner decisions D-4 and D-8); the portable bitsliced AES and portable ctmul GHASH remain the only implementations reachable."
+    },
+    {
+      "path": "src/symcipher/aes_ct64.c",
+      "sha256_upstream": "755144aacacfb0eb9434876661655d16b91caa4f54fa46351dc626a56d9048f1",
+      "sha256_final": "755144aacacfb0eb9434876661655d16b91caa4f54fa46351dc626a56d9048f1",
+      "status": "identical"
+    },
+    {
+      "path": "src/symcipher/aes_ct64_cbcdec.c",
+      "sha256_upstream": "58b6378ac6d3712bf4a9fcd52c986376393810ed10f9ecd9909bb9e322885559",
+      "sha256_final": "58b6378ac6d3712bf4a9fcd52c986376393810ed10f9ecd9909bb9e322885559",
+      "status": "identical"
+    },
+    {
+      "path": "src/symcipher/aes_ct64_cbcenc.c",
+      "sha256_upstream": "424416a36533b4e0a0af26fa2fcb778b9d77a992c743f70857d9ec2dfd4e384e",
+      "sha256_final": "424416a36533b4e0a0af26fa2fcb778b9d77a992c743f70857d9ec2dfd4e384e",
+      "status": "identical"
+    },
+    {
+      "path": "src/symcipher/aes_ct64_ctr.c",
+      "sha256_upstream": "713a6e5afafa06f9bd608d5552abba5d38f5790a7d58f2c397c9257904a2943f",
+      "sha256_final": "713a6e5afafa06f9bd608d5552abba5d38f5790a7d58f2c397c9257904a2943f",
+      "status": "identical"
+    },
+    {
+      "path": "src/symcipher/aes_ct64_dec.c",
+      "sha256_upstream": "0774524980e1d53496556771c328af4f8d3a0dd9274aaa963601c688cac9a142",
+      "sha256_final": "0774524980e1d53496556771c328af4f8d3a0dd9274aaa963601c688cac9a142",
+      "status": "identical"
+    },
+    {
+      "path": "src/symcipher/aes_ct64_enc.c",
+      "sha256_upstream": "3e2b380ddbc0f5d9bd3f8622d552e052a6361948ecc4077486a17273fa0148c4",
+      "sha256_final": "3e2b380ddbc0f5d9bd3f8622d552e052a6361948ecc4077486a17273fa0148c4",
+      "status": "identical"
+    }
+  ]
+}

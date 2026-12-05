@@ -1,0 +1,57 @@
+{
+  "manifest_version": 2,
+  "component": "siphash",
+  "upstream": "veorq/SipHash",
+  "revision": "32d067603b93b47828700880649198e0bfbbcffa",
+  "url": "https://github.com/veorq/SipHash",
+  "license": "CC0-1.0 OR MIT OR Apache-2.0 WITH LLVM-exception (multi-licensed upstream (README); all three license files imported)",
+  "namespace_mechanism": "same mechanism (D-7 step b): the upstream TU is compiled with '-include src/foundation/wrappers/siphash/cf_siphash_namespace.h', which renames the single defined global 'siphash' to 'cf_siphash_reference'. halfsiphash and the 128-bit entry points are not imported. No baseline entry required.",
+  "portability": "portable C only (D-8). Imported: siphash.c, siphash.h. NOT imported: halfsiphash.c/h (its do_hspring integer-multiply variant is a distinct primitive we do not register) and the test harness (test.c, testmain.c, vectors.h, makefile - stdio and main()). The stdio/printf block in siphash.c is behind DEBUG_SIPHASH and not compiled; the in-file assert is neutralized with -DNDEBUG (runtime gate). All word loading is the byte-wise U8TO64_LE / U64TO8_LE composition, so no endianness or alignment assumption enters the build.",
+  "allocation": {
+    "alloc_policy": "none: siphash.c makes no allocator call (verified with nm over the built object); D-0 permits upstream allocation but this component does not use it",
+    "oom_channel": "not used",
+    "ownership": "all buffers (in, key, out) are caller-provided; the upstream function keeps state only in its own stack frame",
+    "lifecycle": "one-shot only: there is no streaming interface in the imported file",
+    "freeing": "nothing to free",
+    "partial_init_handling": "no initialization exists or is needed; the state words are assigned at declaration",
+    "secret_scrubbing": "NOT done by upstream: the key-derived v0..v3 words remain in the upstream stack frame after return (documented limitation of the reference implementation). The wrapper scrubs its own temporaries holding computed tags",
+    "resource_limits": "fixed 16-byte key, 8-byte tag, message length size_t (the b-finalization mixes only the low byte of the length, matching the reference's documented behaviour for all lengths used here)"
+  },
+  "files": [
+    {
+      "path": "LICENSE_A2LLVM",
+      "sha256_upstream": "acac485105b9aaac29d5ba5ac9de8a4a32800db356016d87417141a8a89db979",
+      "sha256_final": "acac485105b9aaac29d5ba5ac9de8a4a32800db356016d87417141a8a89db979",
+      "status": "identical",
+      "upstream_path": "LICENSE_A2LLVM"
+    },
+    {
+      "path": "LICENSE_CC0",
+      "sha256_upstream": "5537d4d10b76b81b6e8dfd8b644480a4b1efa332fbb0cdb61126c5be781ef7b4",
+      "sha256_final": "5537d4d10b76b81b6e8dfd8b644480a4b1efa332fbb0cdb61126c5be781ef7b4",
+      "status": "identical",
+      "upstream_path": "LICENSE_CC0"
+    },
+    {
+      "path": "LICENSE_MIT",
+      "sha256_upstream": "f2e682acda10fead70f7a72918f5b229db02aaea32769a62c1378654e942bc98",
+      "sha256_final": "f2e682acda10fead70f7a72918f5b229db02aaea32769a62c1378654e942bc98",
+      "status": "identical",
+      "upstream_path": "LICENSE_MIT"
+    },
+    {
+      "path": "siphash.c",
+      "sha256_upstream": "94b6c1f3a24072a8a5afc4fea7fb9e95c5fc2e99657b6b712d991029ffdaa88c",
+      "sha256_final": "94b6c1f3a24072a8a5afc4fea7fb9e95c5fc2e99657b6b712d991029ffdaa88c",
+      "status": "identical",
+      "upstream_path": "siphash.c"
+    },
+    {
+      "path": "siphash.h",
+      "sha256_upstream": "30d4269093e5886cb9e7ea826899ef02daddac682e73c335c53dd748b9e20bfb",
+      "sha256_final": "30d4269093e5886cb9e7ea826899ef02daddac682e73c335c53dd748b9e20bfb",
+      "status": "identical",
+      "upstream_path": "siphash.h"
+    }
+  ]
+}

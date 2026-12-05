@@ -1,0 +1,152 @@
+{
+  "manifest_version": 2,
+  "component": "argon2",
+  "upstream": "https://github.com/P-H-C/phc-winner-argon2",
+  "revision": "f57e61e19229e23c4445b85494dbf7c07de721cb",
+  "license": "CC0-1.0 OR Apache-2.0 (dual, at the user's option); upstream LICENSE reproduced verbatim in this directory",
+  "namespace_mechanism": "compile-definition",
+  "portability": "portable-c",
+  "allocation": {
+    "alloc_policy": "Upstream default, documented rather than removed (owner decision D-0). allocate_memory() in src/core.c calls malloc(memory_blocks * 1024) when argon2_context.allocate_cbk is NULL, which is what CryptoLab passes; the byte count is overflow-checked before malloc is reached. No caller-visible buffer is ever allocated, grown, or handed to free(). encoding.c is allocation-free; argon2_hash()/argon2_verify() allocate additional scratch buffers and are not used by the wrapper.",
+    "oom_channel": "malloc returning NULL yields ARGON2_MEMORY_ALLOCATION_ERROR (-22) from initialize(), propagated unchanged by argon2_ctx(). The wrapper maps -22 to CRYPTO_ERR_MEMORY (-7); every other negative becomes CRYPTO_ERR_INVALID_ARG except -35 (VERIFY_MISMATCH), which the wrapper does not use because it compares tags itself.",
+    "ownership": "The kernel owns its memory array for the duration of one call and nothing else. Every other pointer in argon2_context addresses caller-owned memory that the kernel only reads, plus the caller's output buffer. No kernel-internal pointer escapes; the wrapper keeps the tag, decoded salt and decoded tag in its own stack buffers.",
+    "lifecycle": "One malloc in initialize(), use through fill_memory_blocks(), one free in finalize() or on the initialize() error path. No state survives a call: there is no pool, no cache, no lazy init, and no deinit. ARGON2_NO_THREADS keeps the whole sequence on the caller's thread.",
+    "freeing": "free() through free_memory(), always paired with the recorded size, after the buffer has been wiped by clear_internal_memory(). The wrapper passes free_cbk = NULL so the C runtime is used; a buffer is never freed twice (initialize() clears instance->memory on its own failure path) and never reallocated.",
+    "partial_init_handling": "If initialize() fails after the allocation it wipes and frees the array before returning, and argon2_ctx() returns that error without running the fill. Nothing is left mapped or half-initialised between calls. The wrapper additionally zeroes the caller's output buffer on every error it can reach, so a failed derive never leaves material in a buffer the caller might reuse.",
+    "secret_scrubbing": "clear_internal_memory()/secure_wipe_memory() wipe the memory array, the last-block temporary and the seed on all paths. Patch CL-ARGON2-01 makes the wipe flag a compile-time 1, so it cannot be turned off at runtime and no writable global remains. Patch CL-ARGON2-02 keeps that wipe in portable C (volatile function-pointer memset). Upstream's default context flags do NOT wipe the caller's password buffer and the wrapper never copies the password, so password lifetime stays with the caller; the wrapper scrubs its own stack buffers (tag, salt, context) on every exit path via cf_scrub().",
+    "resource_limits": "Upstream bounds are effectively absent on a 64-bit host: ARGON2_MAX_MEMORY == UINT32_MAX (about 4.4 TB of memory array), ARGON2_MAX_LANES and ARGON2_MAX_THREADS are 0xFFFFFF, and the password/salt/output lengths are 0xFFFFFFFF. The wrapper therefore imposes its own caps before entering the kernel: output 4..1024, salt 8..256, password 0..1 MiB, m_cost 8..4194304 KiB (4 GiB), t_cost 1..64, lanes 1..8, version 0x13 only (0x10 additionally accepted when a stored PHC string declares it), and a 1024-byte cap on the PHC text it is willing to scan. m_cost must also be at least 8*lanes."
+  },
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256_upstream": "ac36638bcfcedb75441a5daeeaf4ef75b565911712583c272830e9fa7fddb590",
+      "sha256_final": "ac36638bcfcedb75441a5daeeaf4ef75b565911712583c272830e9fa7fddb590",
+      "status": "identical"
+    },
+    {
+      "path": "PATCHES/CL-ARGON2-01-clear-memory-flag.patch",
+      "sha256_upstream": "f93f201075400b7f603f72d643404b947ac87c106d4b7aa48905543cb6f599b3",
+      "sha256_final": "f93f201075400b7f603f72d643404b947ac87c106d4b7aa48905543cb6f599b3",
+      "status": "identical",
+      "origin": "CryptoLab-authored patch artifact; no upstream counterpart"
+    },
+    {
+      "path": "PATCHES/CL-ARGON2-02-wipe-portability.patch",
+      "sha256_upstream": "cbb136a05ea3f1dd055a3e0866ba67e6f3a2326c3c80164409c1f6a86881ba58",
+      "sha256_final": "cbb136a05ea3f1dd055a3e0866ba67e6f3a2326c3c80164409c1f6a86881ba58",
+      "status": "identical",
+      "origin": "CryptoLab-authored patch artifact; no upstream counterpart"
+    },
+    {
+      "path": "include/argon2.h",
+      "sha256_upstream": "25ed629feca91ca9d361441160c6fbc10318bb0fb3757555b418ed47b705b35b",
+      "sha256_final": "764ce39482234403d4005f21a3517b3dad2d21bcb7c550b8f33dd3551ab1b89e",
+      "status": "patched",
+      "patch": "CL-ARGON2-01, CL-ARGON2-02",
+      "reason": "Turn the single writable global FLAG_clear_internal_memory into a compile-time constant 1. It is declared extern here and defined in src/core.c, is read once in clear_internal_memory() and is never assigned anywhere in this tree; the default value is therefore already the only observable behaviour and making it a macro removes the last mutable-global symbol from the imported objects, which tests/check_globals.py forbids in every shipped library object. Remove the _MSC_VER branch that defines ARGON2_PUBLIC as __declspec(dllexport). The visibility attribute branch already covers GCC/Clang and the fallback defines ARGON2_PUBLIC empty, so no export set changes; the hunk exists because tests/verify_foundation.py rejects the _MSC_VER token itself under owner decision D-8."
+    },
+    {
+      "path": "src/argon2.c",
+      "sha256_upstream": "b1289ec7134e8502e9113396fdac89402bf2575ee1b35e33fb7410f2fb63bb6d",
+      "sha256_final": "b1289ec7134e8502e9113396fdac89402bf2575ee1b35e33fb7410f2fb63bb6d",
+      "status": "identical"
+    },
+    {
+      "path": "src/blake2/blake2-impl.h",
+      "sha256_upstream": "ec9884fe834c30eb362f0cef3432a43a5c496b0d6d1d637a5a590a45bec4d79c",
+      "sha256_final": "ec9884fe834c30eb362f0cef3432a43a5c496b0d6d1d637a5a590a45bec4d79c",
+      "status": "identical"
+    },
+    {
+      "path": "src/blake2/blake2.h",
+      "sha256_upstream": "196cd9adf0660474ea04cb686c122f3ca8c758445c5ff0806f438e6412ac8423",
+      "sha256_final": "196cd9adf0660474ea04cb686c122f3ca8c758445c5ff0806f438e6412ac8423",
+      "status": "identical"
+    },
+    {
+      "path": "src/blake2/blake2b.c",
+      "sha256_upstream": "7eb2f3faac14c532fb75f645f518686f3ef0db4c7b9849a1ffc73d262b596281",
+      "sha256_final": "7eb2f3faac14c532fb75f645f518686f3ef0db4c7b9849a1ffc73d262b596281",
+      "status": "identical"
+    },
+    {
+      "path": "src/blake2/blamka-round-ref.h",
+      "sha256_upstream": "8d5fc886bbc0b55af10ac6f1e9a5995a4e8d4abace46642fb1832c84d38c3007",
+      "sha256_final": "8d5fc886bbc0b55af10ac6f1e9a5995a4e8d4abace46642fb1832c84d38c3007",
+      "status": "identical"
+    },
+    {
+      "path": "src/core.c",
+      "sha256_upstream": "d6ddc9e28c51d2c3b0d542c0c4678c4d9d788da048e4f557166030d0ef62618b",
+      "sha256_final": "eb8caca5b9f78f44916431d54da683b598bd6735c2e4d28e7e28edc16edf14f5",
+      "status": "patched",
+      "patch": "CL-ARGON2-01, CL-ARGON2-02",
+      "reason": "Delete the definition 'int FLAG_clear_internal_memory = 1;' and drop the flag test in clear_internal_memory(), which now wipes whenever the pointer is non-NULL -- identical to the shipped upstream default. Drop the _WIN32 <windows.h>/<winbase.h> include and the 'SecureZeroMemory(v, n)' branch (whose condition also relied on an unparenthesised || and on the non-standard __MINGW32__ macro). secure_wipe_memory() now always uses the volatile function-pointer memset, or memset_s where available; the wipe still cannot be elided because the stores go through a volatile pointer, and the objects no longer reference RtlSecureZeroMemory or any other Windows export."
+    },
+    {
+      "path": "src/core.h",
+      "sha256_upstream": "32f6ab8c0c313d9336d2731a001426b68d246bba5b362fabeaf593c333da7d37",
+      "sha256_final": "32f6ab8c0c313d9336d2731a001426b68d246bba5b362fabeaf593c333da7d37",
+      "status": "identical"
+    },
+    {
+      "path": "src/encoding.c",
+      "sha256_upstream": "7b9a0c019abc6fca7e6e0a9abd2f7b22a885f8831827cfbd4bfd4502dd9f7806",
+      "sha256_final": "7b9a0c019abc6fca7e6e0a9abd2f7b22a885f8831827cfbd4bfd4502dd9f7806",
+      "status": "identical"
+    },
+    {
+      "path": "src/encoding.h",
+      "sha256_upstream": "a4e0681ef4b0eb229a35760b603b7a32e9019cfe98c31732f747f087e5e39828",
+      "sha256_final": "a4e0681ef4b0eb229a35760b603b7a32e9019cfe98c31732f747f087e5e39828",
+      "status": "identical"
+    },
+    {
+      "path": "src/ref.c",
+      "sha256_upstream": "9ac347fd8dc737af69bbb93d56ac8b4ab5488152f606880c8d7fc4592e207647",
+      "sha256_final": "9ac347fd8dc737af69bbb93d56ac8b4ab5488152f606880c8d7fc4592e207647",
+      "status": "identical"
+    },
+    {
+      "path": "src/thread.h",
+      "sha256_upstream": "650e713fb584de2e6aeb307e64228f95cef733ea667faa0bb111960aaace30ef",
+      "sha256_final": "650e713fb584de2e6aeb307e64228f95cef733ea667faa0bb111960aaace30ef",
+      "status": "identical"
+    }
+  ],
+  "notes": {
+    "threads": "compiled with -DARGON2_NO_THREADS; the thread abstraction in src/thread.h then maps to sequential calls. thread.h is imported because core.c includes it unconditionally, and it references no thread API in that configuration.",
+    "entry_points_used": "argon2id_ctx, encode_string, decode_string, argon2_encodedlen. argon2_hash and argon2_verify are compiled (they are part of argon2.c) but never called by the wrapper.",
+    "closure": "12 source files, 3237 lines upstream / 3257 as imported (the difference is comment text added by the two patches): include/argon2.h, src/{argon2.c,core.c,core.h,encoding.c,encoding.h,ref.c,thread.h}, src/blake2/{blake2.h,blake2-impl.h,blake2b.c,blamka-round-ref.h}.",
+    "namespace_renames": [
+      "-Dinitialize=cf_argon2_initialize",
+      "-Dfinalize=cf_argon2_finalize",
+      "-Dfill_segment=cf_argon2_fill_segment",
+      "-Dfill_memory_blocks=cf_argon2_fill_memory_blocks",
+      "-Dfill_first_blocks=cf_argon2_fill_first_blocks",
+      "-Dinitial_hash=cf_argon2_initial_hash",
+      "-Dindex_alpha=cf_argon2_index_alpha",
+      "-Dvalidate_inputs=cf_argon2_validate_inputs",
+      "-Dallocate_memory=cf_argon2_allocate_memory",
+      "-Dfree_memory=cf_argon2_free_memory",
+      "-Dsecure_wipe_memory=cf_argon2_secure_wipe_memory",
+      "-Dclear_internal_memory=cf_argon2_clear_internal_memory",
+      "-Dinit_block_value=cf_argon2_init_block_value",
+      "-Dcopy_block=cf_argon2_copy_block",
+      "-Dxor_block=cf_argon2_xor_block",
+      "-Dencode_string=cf_argon2_encode_string",
+      "-Ddecode_string=cf_argon2_decode_string",
+      "-Db64len=cf_argon2_b64len",
+      "-Dnumlen=cf_argon2_numlen",
+      "-Dblake2b=cf_argon2_blake2b",
+      "-Dblake2b_init=cf_argon2_blake2b_init",
+      "-Dblake2b_init_key=cf_argon2_blake2b_init_key",
+      "-Dblake2b_init_param=cf_argon2_blake2b_init_param",
+      "-Dblake2b_update=cf_argon2_blake2b_update",
+      "-Dblake2b_final=cf_argon2_blake2b_final",
+      "-Dblake2b_long=cf_argon2_blake2b_long"
+    ],
+    "blake2_note": "the blake2b symbols belong to Argon2's private copy of the BLAKE2 reference and collide by name with an independently imported BLAKE2; the rename set above is what keeps the two apart.",
+    "warning_note": "src/core.c raises four -Wtype-limits diagnostics under GCC (upstream compares unsigned lengths against the constant 0); the component target carries -Wno-type-limits for that one file. Clang does not emit them."
+  }
+}

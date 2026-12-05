@@ -1,0 +1,55 @@
+--- a/include/argon2.h
++++ b/include/argon2.h
+@@ -30,10 +30,12 @@
+ #ifdef A2_VISCTL
+ #define ARGON2_PUBLIC __attribute__((visibility("default")))
+ #define ARGON2_LOCAL __attribute__ ((visibility ("hidden")))
+-#elif defined(_MSC_VER)
+-#define ARGON2_PUBLIC __declspec(dllexport)
+-#define ARGON2_LOCAL
+ #else
++/* CryptoLab patch CL-ARGON2-02: the __declspec(dllexport) branch was
++ * removed; it was keyed on a compiler-specific macro (project rule D-8)
++ * and would have advertised every Argon2 entry point from a shipped
++ * object, against the two-export-symbol contract. ARGON2_PUBLIC is empty
++ * here, which is what this target already selected before the patch. */
+ #define ARGON2_PUBLIC
+ #define ARGON2_LOCAL
+ #endif
+--- a/src/core.c
++++ b/src/core.c
+@@ -16,10 +16,10 @@
+  */
+ 
+ /*For memory wiping*/
+-#ifdef _WIN32
+-#include <windows.h>
+-#include <winbase.h> /* For SecureZeroMemory */
+-#endif
++/* CryptoLab patch CL-ARGON2-02: the <windows.h>/<winbase.h> include is
++ * dropped together with the SecureZeroMemory() branch below. It was
++ * needed for no other reason, so the translation unit no longer depends
++ * on the Windows SDK headers and references no SDK symbol. */
+ #if defined __STDC_LIB_EXT1__
+ #define __STDC_WANT_LIB_EXT1__ 1
+ #endif
+@@ -132,9 +132,16 @@
+ #endif
+ 
+ void NOT_OPTIMIZED secure_wipe_memory(void *v, size_t n) {
+-#if defined(_MSC_VER) && VC_GE_2005(_MSC_VER) || defined(__MINGW32__)
+-    SecureZeroMemory(v, n);
+-#elif defined memset_s
++/* CryptoLab patch CL-ARGON2-02: the branch that called
++ * SecureZeroMemory(v, n) is removed. It was keyed on compiler-specific
++ * macros rather than portable C (project rule D-8), its condition was
++ * unparenthesised so a MinGW build silently selected it, and it made the
++ * external references of the object depend on the optimisation level. The
++ * portable branches below are unchanged; on the shipped GCC/Clang-MinGW
++ * targets the volatile memset pointer is now always used, which zeroes the
++ * same bytes the same way and cannot affect a digest. The VC_GE_2005()
++ * helper above is left in place, unused. */
++#if defined memset_s
+     memset_s(v, n, 0, n);
+ #elif defined(HAVE_EXPLICIT_BZERO)
+     explicit_bzero(v, n);

@@ -1,0 +1,143 @@
+--- a/krml/internal/target.h
++++ b/krml/internal/target.h
+@@ -51,12 +51,15 @@
+      (defined __STDC_VERSION__) && (__STDC_VERSION__ >= 199901L)) &&    \
+     (!(defined KRML_HOST_EPRINTF)))
+ #  define KRML_HOST_EPRINTF(...) fprintf(stderr, __VA_ARGS__)
+-#elif !(defined KRML_HOST_EPRINTF) && defined(_MSC_VER)
+-#  define KRML_HOST_EPRINTF(...) fprintf(stderr, __VA_ARGS__)
+-#endif
+-
++#endif
++
++/* CryptoLab patch P-B3: this library contains no exit(). Every
++ * KRML_HOST_EXIT site in the imported HACL* sources is turned into a
++ * documented return by patches P-B6..P-B9, so the macro must never be
++ * expanded here. Poisoning it makes a surviving fail-stop a link-time
++ * failure rather than a call to exit(). */
+ #ifndef KRML_HOST_EXIT
+-#  define KRML_HOST_EXIT exit
++#  define KRML_HOST_EXIT(code) cryptolab_hacl_unpatched_fail_stop(code)
+ #endif
+ 
+ #ifndef KRML_HOST_MALLOC
+@@ -88,20 +91,12 @@
+ #endif
+ 
+ #ifndef KRML_ATTRIBUTE_TARGET
+-#  if defined(__GNUC__) || defined(__clang__)
+-#    define KRML_ATTRIBUTE_TARGET(x) __attribute__((target(x)))
+-#  else
+-#    define KRML_ATTRIBUTE_TARGET(x)
+-#  endif
++#  define KRML_ATTRIBUTE_TARGET(x)
+ #endif
+ 
+ #ifndef KRML_NOINLINE
+ #  if defined (__GNUC__) || defined (__clang__)
+ #    define KRML_NOINLINE __attribute__((noinline,unused))
+-#  elif defined(_MSC_VER)
+-#    define KRML_NOINLINE __declspec(noinline)
+-#  elif defined (__SUNPRO_C)
+-#    define KRML_NOINLINE __attribute__((noinline))
+ #  else
+ #    define KRML_NOINLINE
+ #    warning "The KRML_NOINLINE macro is not defined for this toolchain!"
+@@ -111,9 +106,7 @@
+ #endif
+ 
+ #ifndef KRML_MUSTINLINE
+-#  if defined(_MSC_VER)
+-#    define KRML_MUSTINLINE inline __forceinline
+-#  elif defined (__GNUC__)
++#  if defined (__GNUC__)
+ #    define KRML_MUSTINLINE inline __attribute__((always_inline))
+ #  elif defined (__SUNPRO_C)
+ #    define KRML_MUSTINLINE inline __attribute__((always_inline))
+@@ -125,37 +118,18 @@
+ #endif
+ 
+ #ifndef KRML_PRE_ALIGN
+-#  ifdef _MSC_VER
+-#    define KRML_PRE_ALIGN(X) __declspec(align(X))
+-#  else
+-#    define KRML_PRE_ALIGN(X)
+-#  endif
++#  define KRML_PRE_ALIGN(X)
+ #endif
+ 
+ #ifndef KRML_POST_ALIGN
+-#  ifdef _MSC_VER
+-#    define KRML_POST_ALIGN(X)
+-#  else
+-#    define KRML_POST_ALIGN(X) __attribute__((aligned(X)))
+-#  endif
++#  define KRML_POST_ALIGN(X) __attribute__((aligned(X)))
+ #endif
+ 
+ /* MinGW-W64 does not support C11 aligned_alloc, but it supports
+  * MSVC's _aligned_malloc.
+  */
+ #ifndef KRML_ALIGNED_MALLOC
+-#  ifdef __MINGW32__
+-#    include <_mingw.h>
+-#  endif
+-#  if (                                                                        \
+-      defined(_MSC_VER) ||                                                     \
+-      (defined(__MINGW32__) && defined(__MINGW64_VERSION_MAJOR)))
+-#    define KRML_ALIGNED_MALLOC(X, Y) _aligned_malloc(Y, X)
+-#  elif defined(LEGACY_MACOS)
+-#    define KRML_ALIGNED_MALLOC(X, Y) _mm_malloc(Y, X)
+-#  else
+-#    define KRML_ALIGNED_MALLOC(X, Y) aligned_alloc(X, Y)
+-#  endif
++#  define KRML_ALIGNED_MALLOC(X, Y) aligned_alloc(X, Y)
+ #endif
+ 
+ /* Since aligned allocations with MinGW-W64 are done with
+@@ -163,18 +137,7 @@
+  * _aligned_free.
+  */
+ #ifndef KRML_ALIGNED_FREE
+-#  ifdef __MINGW32__
+-#    include <_mingw.h>
+-#  endif
+-#  if (                                                                        \
+-      defined(_MSC_VER) ||                                                     \
+-      (defined(__MINGW32__) && defined(__MINGW64_VERSION_MAJOR)))
+-#    define KRML_ALIGNED_FREE(X) _aligned_free(X)
+-#  elif defined(LEGACY_MACOS)
+-#    define KRML_ALIGNED_FREE(X) _mm_free(X)
+-#  else
+-#    define KRML_ALIGNED_FREE(X) free(X)
+-#  endif
++#  define KRML_ALIGNED_FREE(X) free(X)
+ #endif
+ 
+ #ifndef KRML_HOST_TIME
+@@ -225,22 +188,10 @@
+     }                                                                          \
+   } while (0)
+ 
+-#if defined(_MSC_VER) && _MSC_VER < 1900
+-#  define KRML_HOST_SNPRINTF(buf, sz, fmt, arg)                                \
+-    _snprintf_s(buf, sz, _TRUNCATE, fmt, arg)
+-#else
+-#  define KRML_HOST_SNPRINTF(buf, sz, fmt, arg) snprintf(buf, sz, fmt, arg)
+-#endif
+-
+-#if defined(__GNUC__) && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ > 4))
++#define KRML_HOST_SNPRINTF(buf, sz, fmt, arg) snprintf(buf, sz, fmt, arg)
++
++#if defined(__GNUC__)
+ #  define KRML_DEPRECATED(x) __attribute__((deprecated(x)))
+-#elif defined(__GNUC__)
+-/* deprecated attribute is not defined in GCC < 4.5. */
+-#  define KRML_DEPRECATED(x)
+-#elif defined(__SUNPRO_C)
+-#  define KRML_DEPRECATED(x) __attribute__((deprecated(x)))
+-#elif defined(_MSC_VER)
+-#  define KRML_DEPRECATED(x) __declspec(deprecated(x))
+ #endif
+ 
+ /* Macros for prettier unrolling of loops */

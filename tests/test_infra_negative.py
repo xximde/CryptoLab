@@ -14,7 +14,16 @@ The checkers must fail loudly, not silently pass:
     flag only when the object itself shows __asan_* instrumentation
     evidence (positive control), while still failing on the same
     symbol without evidence, on other ASan-prefixed symbols, and on
-    real globals hiding next to instrumentation.
+    real globals hiding next to instrumentation;
+  - the allocation rule must be scoped: allocator symbols in an upstream
+    object (src/kernels/ or src/foundation/upstream/) pass and are reported
+    as NOTE, while the same symbols in CryptoLab's own objects (including
+    src/foundation/common and src/foundation/wrappers), in the own glue inside
+    a kernel target, or in the test harness fail; abort() in an upstream object
+    still fails, because only the allocation rule was rescoped;
+  - that scoping must be driven by the source path, so a target name the
+    checkers have never seen cannot weaken a rule (unattributable objects get
+    the strictest reading) and cannot shrink the audited surface.
 
 Objects are synthesized in-memory (no compiler needed, platform-
 independent) and written to a temporary directory outside the repository.
@@ -369,6 +378,125 @@ def main():
             ]))
         expect_fail("check_globals.py", asan_prefix, "__asan_evil_state",
                     "ASan-prefixed non-service symbol / check_globals")
+
+        # Allocation-rule scope (owner decision, README): imported upstream
+        # kernels may allocate, CryptoLab's own layer and the harness may not,
+        # and the non-allocation rules keep binding every shipped object.
+        def put_object(root, rel, symbols):
+            full = os.path.join(root, *rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as f:
+                f.write(build_coff64(symbols))
+            return full
+
+        def scoped(name, rel, symbols):
+            root = os.path.join(tmp, name, "CMakeFiles")
+            put_object(root, rel, symbols)
+            return run("check_noalloc.py", root)
+
+        r = scoped("scope_kernel",
+                   ("crypto_kernel_up.dir", "src", "kernels", "up", "core.c.obj"),
+                   [("malloc", 0, IMG_SYM_CLASS_EXTERNAL),
+                    ("free", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 0, \
+            "upstream kernel allocation must pass, got exit %d\n%s%s" % (
+                r.returncode, r.stdout, r.stderr)
+        assert "NOTE" in r.stdout and "malloc" in r.stdout, \
+            "permitted kernel allocation must still be reported:\n%s" % r.stdout
+
+        for label, rel in (
+            ("scope_own", ("crypto_core.dir", "src", "crypto.c.obj")),
+            ("scope_harness", ("test_probe.dir", "tests", "test_probe.c.obj")),
+            ("scope_glue", ("crypto_kernel_sntrup_adapter.dir", "src",
+                            "kernels", "sntrup1277", "adapter-nip.c.obj")),
+        ):
+            r = scoped(label, rel,
+                       [("malloc", 0, IMG_SYM_CLASS_EXTERNAL)])
+            assert r.returncode == 1, \
+                "%s allocation must FAIL, got exit %d\n%s%s" % (
+                    label, r.returncode, r.stdout, r.stderr)
+            assert "malloc" in r.stdout, \
+                "%s: expected malloc in output, got:\n%s" % (label, r.stdout)
+
+        r = scoped("scope_kernel_abort",
+                   ("crypto_kernel_up.dir", "src", "kernels", "up", "x.c.obj"),
+                   [("abort", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 1 and "abort" in r.stdout, \
+            "abort in an upstream kernel must still FAIL\n%s%s" % (
+                r.stdout, r.stderr)
+
+        # Attribution is by source path, not by target name: a future
+        # src/foundation/upstream/ import is upstream code, and an object that
+        # cannot be attributed to a known group is held to the strictest
+        # reading instead of quietly landing in the lenient harness class.
+        r = scoped("scope_foundation",
+                   ("foundation_hacl.dir", "src", "foundation", "upstream",
+                    "hacl", "hash.c.obj"),
+                   [("malloc", 0, IMG_SYM_CLASS_EXTERNAL),
+                    ("calloc", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 0 and "NOTE" in r.stdout \
+            and "calloc" in r.stdout, \
+            "allocation in a src/foundation/upstream/ object must pass as " \
+            "upstream and be reported:\n%s%s" % (r.stdout, r.stderr)
+
+        # The Foundation wrapper and common layer is CryptoLab's own code even
+        # though it sits next to the imports: it must keep the allocation ban.
+        r = scoped("scope_foundation_wrappers",
+                   ("foundation_wrappers.dir", "src", "foundation", "wrappers",
+                    "hacl_hash.c.obj"),
+                   [("malloc", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 1 and "malloc" in r.stdout, \
+            "allocation in a src/foundation/wrappers object must FAIL, the " \
+            "wrapper is own code\n%s%s" % (r.stdout, r.stderr)
+
+        r = scoped("scope_foundation_common",
+                   ("foundation_common.dir", "src", "foundation", "common",
+                    "cf_util.c.obj"),
+                   [("calloc", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 1 and "calloc" in r.stdout, \
+            "allocation in a src/foundation/common object must FAIL, the " \
+            "common module is own code\n%s%s" % (r.stdout, r.stderr)
+
+        r = scoped("scope_unattributed",
+                   ("mystery.dir", "src", "other", "thing.c.obj"),
+                   [("malloc", 0, IMG_SYM_CLASS_EXTERNAL)])
+        assert r.returncode == 1 and "malloc" in r.stdout, \
+            "an unattributable object must not inherit the harness " \
+            "leniency\n%s%s" % (r.stdout, r.stderr)
+
+        def scoped_globals(name, entries):
+            root = os.path.join(tmp, name, "CMakeFiles")
+            for rel, symbols in entries:
+                put_object(root, rel, symbols)
+            return run("check_globals.py", root)
+
+        dirty = [("leaky_data", 2, IMG_SYM_CLASS_EXTERNAL)]
+        clean = [("ok_func", 1, IMG_SYM_CLASS_EXTERNAL)]
+        own_clean = (("crypto_core.dir", "src", "crypto.c.obj"), clean)
+
+        r = scoped_globals("glob_foundation", [own_clean,
+                                               (("foundation_x.dir", "src",
+                                                 "foundation", "upstream",
+                                                 "x", "x.c.obj"),
+                                                dirty)])
+        assert r.returncode == 1 and "leaky_data" in r.stdout, \
+            "src/foundation/upstream objects must stay inside the " \
+            "mutable-global ban\n%s%s" % (r.stdout, r.stderr)
+
+        r = scoped_globals("glob_foundation_own",
+                           [own_clean,
+                            (("foundation_cf.dir", "src", "foundation",
+                              "common", "cf_util.c.obj"), dirty)])
+        assert r.returncode == 1 and "leaky_data" in r.stdout, \
+            "src/foundation/common objects are own code and must be inside " \
+            "the mutable-global ban\n%s%s" % (r.stdout, r.stderr)
+
+        r = scoped_globals("glob_harness", [own_clean,
+                                            (("test_probe.dir", "tests",
+                                              "test_probe.c.obj"), dirty)])
+        assert r.returncode == 0, \
+            "harness objects are not shipped, the globals ban must not bind " \
+            "them\n%s%s" % (r.stdout, r.stderr)
 
     print("INFRA_NEGATIVE_OK")
     return 0

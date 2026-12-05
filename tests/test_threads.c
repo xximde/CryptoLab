@@ -14,10 +14,15 @@
 
 static int fails;
 
-#define CHECK(cond, tag)                                    \
-    do {                                                    \
-        printf("%s %s\n", (cond) ? "PASS" : "FAIL", tag);   \
-        if (!(cond)) fails++;                               \
+/*
+ * CHECK evaluates COND exactly once: the conditions carry side effects (an
+ * RNG call consumes an injected fault), so a twice-expanded COND is wrong.
+ */
+#define CHECK(cond, tag) \
+    do {\
+        int check_ok_ = !!(cond);\
+        printf("%s %s\n", check_ok_ ? "PASS" : "FAIL", tag);\
+        if (!check_ok_) fails++;\
     } while (0)
 
 #define ML1024_PK 1568

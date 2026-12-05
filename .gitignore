@@ -3,6 +3,9 @@
 /build-*/
 /out/
 
+# Per-group scratch used for standalone compile checks (not a deliverable)
+/.scratch/
+
 # --- CMake / Ninja / CTest artifacts ---
 CMakeCache.txt
 CMakeFiles/

@@ -1,0 +1,29 @@
+# CL-BLAKE2-02: local patch for src/foundation/upstream/blake2/blake2-impl.h
+# upstream: BLAKE2/BLAKE2 @ ed1974ea83433eba7b2d95c5dcd9ac33cb847913
+# applied by CryptoLab Group D; byte-identity of every other
+# imported file is preserved (see FOUNDATION_MANIFEST.json).
+--- a/ref/blake2-impl.h
++++ b/blake2-impl.h
+@@ -18,17 +18,11 @@
+ #include <stdint.h>
+ #include <string.h>
+ 
+-#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 199901L)
+-  #if   defined(_MSC_VER)
+-    #define BLAKE2_INLINE __inline
+-  #elif defined(__GNUC__)
+-    #define BLAKE2_INLINE __inline__
+-  #else
+-    #define BLAKE2_INLINE
+-  #endif
+-#else
+-  #define BLAKE2_INLINE inline
+-#endif
++/* CryptoLab patch CL-BLAKE2-02: the pre-C99 inline fallbacks (and their
++ * vendor-specific compiler-detect branches, rejected by the byte scan in
++ * tests/verify_foundation.py) are dead code for a C17 compilation unit;
++ * `inline` is standard there. */
++#define BLAKE2_INLINE inline
+ 
+ static BLAKE2_INLINE uint32_t load32( const void *src )
+ {

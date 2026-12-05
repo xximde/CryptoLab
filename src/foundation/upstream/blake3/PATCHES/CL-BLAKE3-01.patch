@@ -1,0 +1,67 @@
+# CL-BLAKE3-01: local patch for src/foundation/upstream/blake3/blake3_impl.h
+# upstream: BLAKE3-team/BLAKE3 @ 3d2992d47ca48a023da9f20dd458d1dadc3ab895
+# applied by CryptoLab Group D; byte-identity of every other
+# imported file is preserved (see FOUNDATION_MANIFEST.json).
+--- a/c/blake3_impl.h
++++ b/blake3_impl.h
+@@ -24,13 +24,12 @@
+   DERIVE_KEY_MATERIAL = 1 << 6,
+ };
+ 
+-// This C implementation tries to support recent versions of GCC, Clang, and
+-// MSVC.
+-#if defined(_MSC_VER)
+-#define INLINE static __forceinline
+-#else
++// CryptoLab patch CL-BLAKE3-01: vendor-specific compiler branches removed
++// (the byte scan in tests/verify_foundation.py rejects compiler-detect macros
++// and the bare intrinsics header; this build is GCC/Clang, C17). The
++// always_inline attribute is a GNU declaration attribute, not a hardware
++// intrinsic or target selection, and is not a D-8 violation.
+ #define INLINE static inline __attribute__((always_inline))
+-#endif
+ 
+ #ifdef __cplusplus
+ #define NOEXCEPT noexcept
+@@ -52,11 +51,10 @@
+ #define IS_AARCH64
+ #endif
+ 
+-#if defined(IS_X86)
+-#if defined(_MSC_VER)
+-#include <intrin.h>
+-#endif
+-#endif
++/* CryptoLab patch CL-BLAKE3-01 (continued): the MSVC intrinsic include is
++ * dropped. It was only ever reached from c/blake3_dispatch.c, which this
++ * import does not carry (D-8: no CPU-feature dispatch); nothing in the
++ * portable path uses it. */
+ 
+ #if !defined(BLAKE3_USE_NEON) 
+   // If BLAKE3_USE_NEON not manually set, autodetect based on AArch64ness
+@@ -100,22 +98,11 @@
+ /* Find index of the highest set bit */
+ /* x is assumed to be nonzero.       */
+ static unsigned int highest_one(uint64_t x) {
++/* CryptoLab patch CL-BLAKE3-01 (continued): the MSVC _BitScanReverse64
++ * branches are dropped; the GCC/Clang builtin and the fully portable
++ * bisect fallback are unchanged. */
+ #if defined(__GNUC__) || defined(__clang__)
+   return 63 ^ (unsigned int)__builtin_clzll(x);
+-#elif defined(_MSC_VER) && defined(IS_X86_64)
+-  unsigned long index;
+-  _BitScanReverse64(&index, x);
+-  return index;
+-#elif defined(_MSC_VER) && defined(IS_X86_32)
+-  if(x >> 32) {
+-    unsigned long index;
+-    _BitScanReverse(&index, (unsigned long)(x >> 32));
+-    return 32 + index;
+-  } else {
+-    unsigned long index;
+-    _BitScanReverse(&index, (unsigned long)x);
+-    return index;
+-  }
+ #else
+   unsigned int c = 0;
+   if(x & 0xffffffff00000000ULL) { x >>= 32; c += 32; }

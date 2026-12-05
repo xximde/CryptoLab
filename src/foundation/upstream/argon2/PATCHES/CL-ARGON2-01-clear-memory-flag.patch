@@ -1,0 +1,41 @@
+--- a/include/argon2.h
++++ b/include/argon2.h
+@@ -92,9 +92,14 @@
+ #define ARGON2_FLAG_CLEAR_PASSWORD (UINT32_C(1) << 0)
+ #define ARGON2_FLAG_CLEAR_SECRET (UINT32_C(1) << 1)
+ 
+-/* Global flag to determine if we are wiping internal memory buffers. This flag
+- * is defined in core.c and defaults to 1 (wipe internal memory). */
+-extern int FLAG_clear_internal_memory;
++/* CryptoLab patch CL-ARGON2-01: the upstream writable global
++ *   extern int FLAG_clear_internal_memory;   (defined in core.c)
++ * is replaced by a compile-time constant, because CryptoLab forbids
++ * mutable global state in every shipped library object. Internal memory
++ * is now always wiped. The name is retained so read-only uses still
++ * compile; any attempt to ASSIGN to it becomes a compile error rather
++ * than a cross-call mutation. */
++#define FLAG_clear_internal_memory 1
+ 
+ /* Error codes */
+ typedef enum Argon2_ErrorCodes {
+--- a/src/core.c
++++ b/src/core.c
+@@ -144,10 +144,15 @@
+ #endif
+ }
+ 
+-/* Memory clear flag defaults to true. */
+-int FLAG_clear_internal_memory = 1;
++/* CryptoLab patch CL-ARGON2-01: the upstream writable global
++ *   int FLAG_clear_internal_memory = 1;
++ * is replaced by a compile-time constant (see argon2.h), because
++ * CryptoLab forbids mutable global state in every shipped library
++ * object. Nothing in this tree ever assigned to it, so wiping now
++ * happens unconditionally, exactly as an unpatched build left at its
++ * default. */
+ void clear_internal_memory(void *v, size_t n) {
+-  if (FLAG_clear_internal_memory && v) {
++  if (v) {
+     secure_wipe_memory(v, n);
+   }
+ }

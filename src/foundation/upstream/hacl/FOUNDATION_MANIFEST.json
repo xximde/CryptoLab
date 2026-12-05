@@ -1,0 +1,313 @@
+{
+  "manifest_version": 2,
+  "component": "hacl",
+  "upstream": "https://github.com/hacl-star/hacl-star",
+  "revision": "f557259007db9933442dde10aa995c1b00bd3446",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "license_note": "The imported KaRaMeL C output carries the HACL* Apache-2.0 WITH LLVM-exception header (LICENSE in this directory). The krml/ runtime headers are KaRaMeL, dual-licensed Apache-2.0/MIT; the shipped copy keeps the Apache-2.0 grant.",
+  "source_archive": "hacl.tar.gz -> dist/gcc-compatible, dist/karamel/include",
+  "namespace_mechanism": "compile-definition",
+  "namespace_note": "HACL* has no namespacing mechanism of its own (D-7 step a unavailable), so the mechanism is compile definitions supplied by this project (D-7 step b): the seven imported TUs are compiled with '-include cf_hacl_namespace.h' and every link-visible name gains a cf_ prefix (Hacl_X -> cf_Hacl_X) without editing a single upstream byte. The same header is included by the wrapper TUs, so both sides of the link agree. Verified with nm: the seven objects define exactly 100 link-visible globals, all Hacl_*, and the header renames all 100; built without the flag the same objects would export unprefixed Hacl_* names, which tests/check_static_link.py rejects. Types, macros and file-scope objects emit no link symbol and need no entry.",
+  "portability": "portable-c",
+  "portability_note": "dist/gcc-compatible only: portable reference C, no intrinsics, no inline asm, no target attributes, no SIMD or Vec back ends. The MSVC-only preprocessing branches were removed so the D-8 scan sees a clean tree (P-B3/P-B4/P-B5). unsigned __int128 is selected through __SIZEOF_INT128__, a compiler capability, and the verified struct fallback stays reachable.",
+  "allocation": {
+    "alloc_policy": "Upstream may allocate through KRML_HOST_MALLOC / KRML_HOST_CALLOC / KRML_HOST_FREE (owner decision D-0). CryptoLab's own wrapper allocates nothing and never reaches those paths: the malloc-based streaming API (Hacl_Hash_SHA2_malloc_*, Hacl_Hash_SHA3_malloc, Hacl_MAC_Poly1305_malloc, Hacl_*_copy, Hacl_Hash_SHA3_state_malloc) is never called. Streaming runs on caller-owned contexts built from the allocation-free primitives Hacl_Hash_SHA2_sha*_init/update_nblocks/update_last/finish and Hacl_Hash_SHA3_update_multi_sha3/update_last_sha3.",
+    "oom_channel": "Because no wrapper path allocates, no HACL* allocation failure is reachable at runtime; the upstream malloc wrappers return NULL and the patched fail-stops return NULL as well. The wrapper maps a NULL return from any called function to CRYPTO_ERR_MEMORY, writes nothing to the caller's output, and never retries or aborts.",
+    "ownership": "Every buffer the API exposes is caller-owned. Upstream-allocated memory, if a future path used it, would be owned by the library and released inside the same call; the caller is never asked to free anything.",
+    "lifecycle": "A Foundation context is the caller's memory of context_size bytes; ctx_init establishes it, ctx_update/ctx_finalize use it, ctx_clear scrubs it. There is no library-side allocation corresponding to a context and no init/deinit pair for the component (no Hacl_*_init is required; the imported code has no global constructor).",
+    "freeing": "Nothing to free: no allocation is performed on any reachable path. KRML_HOST_FREE appears only inside the malloc/copy wrappers listed above, which are not called.",
+    "partial_init_handling": "Contexts carry an in-band magic; an operation on a context that was never initialised, or that is finalised, returns CRYPTO_ERR_CONTEXT before the kernel is entered. A failed call never leaves a half-initialised context claiming to be usable: ctx_init zeroes and validates the whole structure before writing the magic last.",
+    "secret_scrubbing": "The wrapper scrubs with cf_scrub() every internal temporary that held key material (HMAC ipad/opad are upstream stack buffers, so key material is instead scrubbed where the wrapper owns it: ChaCha20 contexts and AEAD/HKDF temporaries), and every output buffer on an error return. The upstream kernels keep no secret global state.",
+    "resource_limits": "All lengths are validated against the descriptor limits before the kernel runs. uint32_t kernel lengths cap a single call at 4 GiB minus one byte (larger requests are CRYPTO_ERR_INVALID_ARG, not truncated). HKDF expand builds a stack buffer of HashLen + info_len + 1 bytes, so info_len is capped at 4096 and the HKDF output at 255 * HashLen (RFC 5869). ChaCha20 enforces counter + ceil(len/64) <= 2^32 so the keystream cannot wrap."
+  },
+  "files": [
+    {
+      "path": "Hacl_AEAD_Chacha20Poly1305.c",
+      "sha256_upstream": "339573f00257d04da4605d46a7b78f4cddea22c33b2775d7be98f66b83616696",
+      "sha256_final": "339573f00257d04da4605d46a7b78f4cddea22c33b2775d7be98f66b83616696",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_AEAD_Chacha20Poly1305.h",
+      "sha256_upstream": "add7b0380fcc0b0b2f1753df17914247b957bb979b4ce3a7968e61a8f4229dbe",
+      "sha256_final": "add7b0380fcc0b0b2f1753df17914247b957bb979b4ce3a7968e61a8f4229dbe",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Chacha20.c",
+      "sha256_upstream": "9c982aa74e10d408a2c6a4178a996c3250663efa8d3dbebcc107002d07ddf4ff",
+      "sha256_final": "9c982aa74e10d408a2c6a4178a996c3250663efa8d3dbebcc107002d07ddf4ff",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Chacha20.h",
+      "sha256_upstream": "221c91e2d5f116eac117fb170596bee395e5e6c7b14e7548e48a50f11d15871b",
+      "sha256_final": "221c91e2d5f116eac117fb170596bee395e5e6c7b14e7548e48a50f11d15871b",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_HKDF.c",
+      "sha256_upstream": "9a61e7187ba98fd28a5ff553669ea63e6846c2467ee6cb962059ae59d38bfd5a",
+      "sha256_final": "bd91d63e4ed4f38d5a43e3547a7d69d19944172061f5cf5f80a0bdd500e31dbf",
+      "status": "patched",
+      "patch": "PATCHES/Hacl_HKDF.c.diff",
+      "reason": "P-B2: drop extract/expand_blake2s_32 and blake2b_32 (they call the HMAC entry points removed by P-B1). P-B7: the three KRML_CHECK_SIZE fail-stops in expand_sha2_256/384/512 become a documented return; the checked size is caller-controlled and the wrapper caps info_len, so the branch is unreachable."
+    },
+    {
+      "path": "Hacl_HKDF.h",
+      "sha256_upstream": "db8b355ffbdf7765ecc622153c8216cc954404d1b58b889354416a959ad33d0a",
+      "sha256_final": "db8b355ffbdf7765ecc622153c8216cc954404d1b58b889354416a959ad33d0a",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_HMAC.c",
+      "sha256_upstream": "c90a0a2e32b6491304087dc931b69904edbd541f681bd56abe7c91e0bcb16811",
+      "sha256_final": "879531d7e444be8718bb8bcb269c45c7ff0cecdfcaea997ce9bcd0be94b4bab1",
+      "status": "patched",
+      "patch": "PATCHES/Hacl_HMAC.c.diff",
+      "reason": "P-B1: drop compute_md5/sha1/blake2s_32/blake2b_32 and the includes of Hacl_Hash_MD5/SHA1/Blake2s/Blake2b. MD5 and SHA-1 are forbidden by the project algorithm policy and BLAKE2 is a different Foundation component; the remaining entry points would not link because those kernels are not imported."
+    },
+    {
+      "path": "Hacl_HMAC.h",
+      "sha256_upstream": "889464443155b66f8b3ebe03637d23da8bb888a65d1ef3d8d7cb5aafe8ff2d1f",
+      "sha256_final": "889464443155b66f8b3ebe03637d23da8bb888a65d1ef3d8d7cb5aafe8ff2d1f",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Hash_SHA2.c",
+      "sha256_upstream": "5b34672d592299b6557051c905b453cc968981f0e6529e6c48a12e43434aa273",
+      "sha256_final": "71ee7235a63c3fed5e1c4762211eda336c975f675902267e40dde1f44e154487",
+      "status": "patched",
+      "patch": "PATCHES/Hacl_Hash_SHA2.c.diff",
+      "reason": "P-B6: the twelve KRML_HOST_EXIT fail-stops in malloc_224/256/384/512 and copy_256/512 become return NULL. Each sits on an exhaustive-match default or an unreachable tail in a pointer-returning function; the CryptoLab wrapper never calls the upstream streaming allocation API, so the sites are dead code and NULL is the type's natural failure value."
+    },
+    {
+      "path": "Hacl_Hash_SHA2.h",
+      "sha256_upstream": "616685799d2d029411ec8fe5c15aaedd481ecd75edf29161b12cf3d9f20b7d4c",
+      "sha256_final": "616685799d2d029411ec8fe5c15aaedd481ecd75edf29161b12cf3d9f20b7d4c",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Hash_SHA3.c",
+      "sha256_upstream": "e397cab9d21929747c5c8c0dde17f24426d99c302b807e7b7c3c1c0453281e72",
+      "sha256_final": "52648801d69753eee4f23cd8968a54a5483114590d34411e1bc978d1ed218d0d",
+      "status": "patched",
+      "patch": "PATCHES/Hacl_Hash_SHA3.c.diff",
+      "reason": "P-B8: the six KRML_HOST_EXIT fail-stops become returns (NULL in malloc/copy, 0U in the static block_len/hash_len exhaustive-match defaults) and the two KRML_CHECK_SIZE fail-stops become a documented NULL return. The wrapper passes a literal algorithm tag to the streaming primitives, so block_len/hash_len never take their default branch, and it never calls malloc/copy at all."
+    },
+    {
+      "path": "Hacl_Hash_SHA3.h",
+      "sha256_upstream": "b78af2ab666d61fcde8be555e650431095555cba6cbbc4a0ec91b4e1deb2ca87",
+      "sha256_final": "b78af2ab666d61fcde8be555e650431095555cba6cbbc4a0ec91b4e1deb2ca87",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Krmllib.h",
+      "sha256_upstream": "5bc854fe08765681fa241b51460e7a0107fc3ebc4f8db21435656c515e5937d5",
+      "sha256_final": "5bc854fe08765681fa241b51460e7a0107fc3ebc4f8db21435656c515e5937d5",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_MAC_Poly1305.c",
+      "sha256_upstream": "20e6f3ca7dd729c781b88ec77adbd870135de60d67ee6f64295af666d7183a82",
+      "sha256_final": "b514b226208be30f79af3a32e30663caf95c1cc4d79124dc6297c770478b0e2b",
+      "status": "patched",
+      "patch": "PATCHES/Hacl_MAC_Poly1305.c.diff",
+      "reason": "P-B9: the two KRML_HOST_EXIT fail-stops and the one KRML_EABORT expression in Hacl_MAC_Poly1305_malloc become return NULL. The wrapper uses the allocation-free Hacl_MAC_Poly1305_mac / poly1305_init+finish entry points only, so malloc() is never reached."
+    },
+    {
+      "path": "Hacl_MAC_Poly1305.h",
+      "sha256_upstream": "bea7363c976c2cb0b424763d8941c4c34ee2683c8084dcc4d385f96fd39c44fd",
+      "sha256_final": "bea7363c976c2cb0b424763d8941c4c34ee2683c8084dcc4d385f96fd39c44fd",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Spec.h",
+      "sha256_upstream": "cca8d27c422c4fdaa3907bcf8c938a97dc6cc31bb9fe963174ec53f109d7640e",
+      "sha256_final": "cca8d27c422c4fdaa3907bcf8c938a97dc6cc31bb9fe963174ec53f109d7640e",
+      "status": "identical"
+    },
+    {
+      "path": "Hacl_Streaming_Types.h",
+      "sha256_upstream": "efc7bd11460744768425aedf4e004d3ad3397a5489752b80044ae785f30b78d4",
+      "sha256_final": "efc7bd11460744768425aedf4e004d3ad3397a5489752b80044ae785f30b78d4",
+      "status": "identical"
+    },
+    {
+      "path": "LICENSE",
+      "sha256_upstream": "c5accbbd8546e94c34aed24afe689a617627d18eed5a6c48277e48db57c23851",
+      "sha256_final": "c5accbbd8546e94c34aed24afe689a617627d18eed5a6c48277e48db57c23851",
+      "status": "identical"
+    },
+    {
+      "path": "PATCHES/Hacl_HKDF.c.diff",
+      "sha256_upstream": "850d2d1151fbf77838409f8ca5b2c1dd33b18b33c1ee89eb8f756fb36c200350",
+      "sha256_final": "850d2d1151fbf77838409f8ca5b2c1dd33b18b33c1ee89eb8f756fb36c200350",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/Hacl_HMAC.c.diff",
+      "sha256_upstream": "f734f4b758f34d044fde2670fb6cf600990b4ce970f7b3156d964ec93f4590ef",
+      "sha256_final": "f734f4b758f34d044fde2670fb6cf600990b4ce970f7b3156d964ec93f4590ef",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/Hacl_Hash_SHA2.c.diff",
+      "sha256_upstream": "19cd68607c1271e8fa8f2b879277afecd6d5c147999ee9ca67767c469e2721e8",
+      "sha256_final": "19cd68607c1271e8fa8f2b879277afecd6d5c147999ee9ca67767c469e2721e8",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/Hacl_Hash_SHA3.c.diff",
+      "sha256_upstream": "2c41660b2346c70789a97eb38b14392e54bab3e59410dcc8aeb4716923a1a753",
+      "sha256_final": "2c41660b2346c70789a97eb38b14392e54bab3e59410dcc8aeb4716923a1a753",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/Hacl_MAC_Poly1305.c.diff",
+      "sha256_upstream": "d77284b126835cdbaef50e1a595842f3536e4cb6e34e2361a5139989c2558dc1",
+      "sha256_final": "d77284b126835cdbaef50e1a595842f3536e4cb6e34e2361a5139989c2558dc1",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/krml_internal_target.h.diff",
+      "sha256_upstream": "c4b8203805ededa0b0cba63fdebae1837769dc236ad613ce161800d1795004ab",
+      "sha256_final": "c4b8203805ededa0b0cba63fdebae1837769dc236ad613ce161800d1795004ab",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/krml_internal_types.h.diff",
+      "sha256_upstream": "e111ddda4cdab43563d8605869562f32ab5f969cdf70425d5803ecdc4c5d82e5",
+      "sha256_final": "e111ddda4cdab43563d8605869562f32ab5f969cdf70425d5803ecdc4c5d82e5",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "PATCHES/krml_lowstar_endianness.h.diff",
+      "sha256_upstream": "2b9720ee2c735eaeacd548b3e2521128028f2b16eaad35c378ea48674097b784",
+      "sha256_final": "2b9720ee2c735eaeacd548b3e2521128028f2b16eaad35c378ea48674097b784",
+      "status": "identical",
+      "note": "CryptoLab-authored patch record, no upstream twin; digests are of this file."
+    },
+    {
+      "path": "internal/Hacl_Chacha20.h",
+      "sha256_upstream": "e6a3deff744141c0a3aec952320e9c52535bb800c089a73376e5423a32b57a21",
+      "sha256_final": "e6a3deff744141c0a3aec952320e9c52535bb800c089a73376e5423a32b57a21",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_HMAC.h",
+      "sha256_upstream": "96c2a973bc01b1295f7af67c7de3839facfeee36c8848d7d88c62695de98ab21",
+      "sha256_final": "96c2a973bc01b1295f7af67c7de3839facfeee36c8848d7d88c62695de98ab21",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_Hash_SHA2.h",
+      "sha256_upstream": "709c6272f77e2368f6cc0bf36527e3b16dd5d5f3dc26a2afdef8238200af8770",
+      "sha256_final": "709c6272f77e2368f6cc0bf36527e3b16dd5d5f3dc26a2afdef8238200af8770",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_Hash_SHA3.h",
+      "sha256_upstream": "cf49d536a5663379fb4517018b4b3f8a232f8d4c7ddc7edfd60163d13f98a530",
+      "sha256_final": "cf49d536a5663379fb4517018b4b3f8a232f8d4c7ddc7edfd60163d13f98a530",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_Krmllib.h",
+      "sha256_upstream": "d0f85cc010234fddd2e9c5c60be458b5498e5b754bc1902328005a958a99b357",
+      "sha256_final": "d0f85cc010234fddd2e9c5c60be458b5498e5b754bc1902328005a958a99b357",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_MAC_Poly1305.h",
+      "sha256_upstream": "dbe3a5041aceb10aa61469bc958cae20f2271a8ab30e747a7bd137336a900846",
+      "sha256_final": "dbe3a5041aceb10aa61469bc958cae20f2271a8ab30e747a7bd137336a900846",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_Spec.h",
+      "sha256_upstream": "9c7f49b54b1e62d94313caad444d3bad4ad48fb24d08be5859f85fbae598d727",
+      "sha256_final": "9c7f49b54b1e62d94313caad444d3bad4ad48fb24d08be5859f85fbae598d727",
+      "status": "identical"
+    },
+    {
+      "path": "internal/Hacl_Streaming_Types.h",
+      "sha256_upstream": "76997c7069a347ac78b65d26354a0324d54add4ca7a02e7be36d6d5e1c9702e0",
+      "sha256_final": "76997c7069a347ac78b65d26354a0324d54add4ca7a02e7be36d6d5e1c9702e0",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/FStar_UInt128.h",
+      "sha256_upstream": "be115d2ee6ba250d3af2c0d5173531833d43bba3c57d4b4a9ffc7d0317906960",
+      "sha256_final": "be115d2ee6ba250d3af2c0d5173531833d43bba3c57d4b4a9ffc7d0317906960",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/FStar_UInt128_Verified.h",
+      "sha256_upstream": "bc6e40ce2af3c2c69db65904492b59f791dbcb50cf8c124bead58e240b228fd9",
+      "sha256_final": "bc6e40ce2af3c2c69db65904492b59f791dbcb50cf8c124bead58e240b228fd9",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/FStar_UInt_8_16_32_64.h",
+      "sha256_upstream": "8c625eb24fe5cba899cf4c5030aa5929ae19c77a13f2089b086d7ce2c66081e7",
+      "sha256_final": "8c625eb24fe5cba899cf4c5030aa5929ae19c77a13f2089b086d7ce2c66081e7",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/LowStar_Endianness.h",
+      "sha256_upstream": "c21cfe74bcbab804fc7a1e112e070ae7e70a0446106b7c77d651a517ee19631e",
+      "sha256_final": "c21cfe74bcbab804fc7a1e112e070ae7e70a0446106b7c77d651a517ee19631e",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/compat.h",
+      "sha256_upstream": "c5a04a1f99807cea29ac1832ba17d8a3d3805862d3a713642583be2106e04edb",
+      "sha256_final": "c5a04a1f99807cea29ac1832ba17d8a3d3805862d3a713642583be2106e04edb",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/fstar_uint128_gcc64.h",
+      "sha256_upstream": "dd608b8d1cd2cc8398f8c36a0684d42d2d7d8a304b67d2dda298389521f5a18f",
+      "sha256_final": "dd608b8d1cd2cc8398f8c36a0684d42d2d7d8a304b67d2dda298389521f5a18f",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/fstar_uint128_struct_endianness.h",
+      "sha256_upstream": "1c9bee7ac4b987c73cc3aba6b7ceed8ec7e75c9a741810e4411f35602490e0d8",
+      "sha256_final": "1c9bee7ac4b987c73cc3aba6b7ceed8ec7e75c9a741810e4411f35602490e0d8",
+      "status": "identical"
+    },
+    {
+      "path": "krml/internal/target.h",
+      "sha256_upstream": "b2bf3987517cc52bb759679af1c7419ce54afc846766668f0ca5e321653b0fc2",
+      "sha256_final": "859406cbf4a2d8af66df7d78140ede3788627800faefe2567d79381f80269528",
+      "status": "patched",
+      "patch": "PATCHES/krml_internal_target.h.diff",
+      "reason": "P-B3: remove the MSVC/SunPro/legacy-macOS preprocessing branches (D-8 portability scan) and poison KRML_HOST_EXIT so a surviving fail-stop is a compile error rather than a reference to exit()."
+    },
+    {
+      "path": "krml/internal/types.h",
+      "sha256_upstream": "ea6fc7766230993ddea9b2e9b537323a337eb1752eb80fc74303ebb5b03e897e",
+      "sha256_final": "b8a30f51c9777589a41442f82166bd2a2239c43fd8ea3aae4ce101bc2bb7b532",
+      "status": "patched",
+      "patch": "PATCHES/krml_internal_types.h.diff",
+      "reason": "P-B4: remove the MSVC __m128i uint128 representation and its <emmintrin.h> include (D-8). The unsigned __int128 and the verified struct fallbacks are untouched."
+    },
+    {
+      "path": "krml/lowstar_endianness.h",
+      "sha256_upstream": "e04c778323be6ea171d0225b70fde1599f2d690e44d28860d8fe1dc3b5146f0a",
+      "sha256_final": "26e325d3ad3144b589ac90d9751a1ab209419eddc009b9722bbb27f20b4da018",
+      "status": "patched",
+      "patch": "PATCHES/krml_lowstar_endianness.h.diff",
+      "reason": "P-B5: remove the MSVC <stdlib.h> byteswap branch (D-8 scan); the GCC/MinGW and POSIX branches are unchanged."
+    }
+  ]
+}
