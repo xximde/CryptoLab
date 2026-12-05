@@ -15,6 +15,28 @@ supports additional primitive categories.
   computational backends and runtime CPU dispatch stay disabled, and compiler
   auto-vectorisation within the target architecture is permitted (owner
   decision D-8 as revised 2026-12-05; `AGENTS.md` §D-8).
+  `tests/check_portability.py` enforces that: it re-preprocesses every
+  translation unit with the exact flags recorded in
+  `build/compile_commands.json`, so an inactive platform branch and an active
+  one are told apart, then scans only the code that the build really compiles
+  for inline assembler with an instruction in it, optional-width intrinsics,
+  `target` attributes, CPU queries and dynamic loading; a second layer reads
+  the disassembly of the shipped objects for instructions above the x86-64
+  baseline and for dispatch symbols. Optimizer barriers (`__asm__("" :
+  "+r"(x))`) are permitted and counted. `--selftest` proves both directions —
+  a branch the build disables must pass, a branch the build enables must fail —
+  and a source the build produced an object for but cannot attribute to a
+  recorded command fails as `UNATTRIBUTABLE`, so no manifest can exempt a
+  component.
+  **Open item:** the sntrup1277 `cryptoint` headers select x86-64 scalar inline
+  assembler through `defined(__GNUC__) && defined(__x86_64__)`, so 200
+  assembler statements in 8 headers are live in the current build (1140
+  findings across the 27 units that include them). The code is inside the
+  x86-64 baseline, constant-time, byte-identical to upstream, and the portable
+  `#else` branch is selectable with `-D__FILC__` (all 27 units compile that
+  way, zero live assembler). Whether that assembler counts as a
+  "hardware-dependent computational backend" under D-8 is an owner decision;
+  see `audits/D8-PORTABILITY-GATE-2026-12-05.md`.
 - No dynamic allocation in CryptoLab's own code — the public wrapper and
   registry (`src/crypto.c`), the adapters (`src/adapters/`), the OS RNG bridge
   (`src/random.c`) and the test harness (`tests/`) — no threads, no mutable

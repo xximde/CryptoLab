@@ -1,5 +1,5 @@
 """Negative controls for the static property checkers (check_globals,
-check_noalloc, check_exports).
+check_noalloc, check_exports, check_portability).
 
 The checkers must fail loudly, not silently pass:
   - an object/image of unknown or truncated format must FAIL;
@@ -23,13 +23,22 @@ The checkers must fail loudly, not silently pass:
     still fails, because only the allocation rule was rescoped;
   - that scoping must be driven by the source path, so a target name the
     checkers have never seen cannot weaken a rule (unattributable objects get
-    the strictest reading) and cannot shrink the audited surface.
+    the strictest reading) and cannot shrink the audited surface;
+  - the D-8 portability gate must be driven by the build's own compile
+    database: a tree without one is reported inconclusive instead of clean,
+    hardware-dependent code in the active configuration fails, and a library
+    object that no recorded command explains fails as unattributable.
 
 Objects are synthesized in-memory (no compiler needed, platform-
 independent) and written to a temporary directory outside the repository.
+Only the portability live-code control preprocesses, so it runs when a C
+compiler is on PATH and prints a NOTE when none is; its per-pattern controls
+live in check_portability.py --selftest.
 Exit 0 = all controls behaved as expected.
 """
+import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -497,6 +506,54 @@ def main():
         assert r.returncode == 0, \
             "harness objects are not shipped, the globals ban must not bind " \
             "them\n%s%s" % (r.stdout, r.stderr)
+
+        # ---- D-8 portability gate: the entry-point contract -----------------
+        # The gate reads the build's own compile database, so what happens when
+        # that record is missing, and when an object is not explained by it, has
+        # to be pinned from outside the gate's own --selftest: an unevaluated
+        # configuration is never a pass, and a hardware-dependent path that the
+        # build really compiles always is a failure.
+        empty = os.path.join(tmp, "port_empty")
+        os.makedirs(os.path.join(empty, "CMakeFiles"))
+        r = run("check_portability.py", empty)
+        assert r.returncode == 1 and "INCONCLUSIVE" in r.stdout, (
+            "a tree without compile_commands.json must be reported "
+            "inconclusive, never clean: " + r.stdout + r.stderr)
+
+        live = os.path.join(tmp, "port_live")
+        src_dir = os.path.join(live, "src", "kernels", "up")
+        os.makedirs(os.path.join(live, "CMakeFiles"))
+        os.makedirs(src_dir)
+        bad = os.path.join(src_dir, "bad.c").replace(os.sep, "/")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("extern int _mm256_noop(int);\n"
+                    "int cf_bad(void) { return _mm256_noop(1); }\n")
+        # The gate evaluates the active configuration by preprocessing, so this
+        # control needs a real compiler; the rest of the harness does not.
+        cc = next((c for c in ("gcc", "clang", "cc") if shutil.which(c)), None)
+        if cc is None:
+            print("NOTE portability live-code control skipped: no C compiler")
+        else:
+            with open(os.path.join(live, "compile_commands.json"), "w",
+                      encoding="utf-8") as f:
+                json.dump([{"directory": live.replace(os.sep, "/"),
+                            "command": cc + " -c " + bad, "file": bad}], f)
+            r = run("check_portability.py", live)
+            assert r.returncode == 1 and "NON-PORTABLE" in r.stdout, (
+                "hardware-dependent code in the active configuration must FAIL: "
+                + r.stdout + r.stderr)
+
+        # An object the recorded commands do not explain must not shrink the
+        # audited surface to nothing.
+        obj_dir = os.path.join(live, "CMakeFiles", "crypto_sneaky.dir",
+                               "src", "kernels", "evil")
+        os.makedirs(obj_dir)
+        with open(os.path.join(obj_dir, "evil.c.obj"), "wb") as f:
+            f.write(b"\x00\x00\x00not-really-an-object")
+        r = run("check_portability.py", live)
+        assert r.returncode == 1 and "UNATTRIBUTABLE" in r.stdout, (
+            "a build object without a recorded compile command must FAIL: "
+            + r.stdout + r.stderr)
 
     print("INFRA_NEGATIVE_OK")
     return 0

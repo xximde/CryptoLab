@@ -9,6 +9,13 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+# The D-8 portability gate (tests/check_portability.py) has to know which flags
+# each translation unit really got: an inert platform branch and a live one are
+# the same bytes, and only the preprocessed view under the build's own -D set
+# says which is which. compile_commands.json is that record, so it is emitted in
+# every configuration.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
@@ -686,6 +693,27 @@ if(CRYPTO_BUILD_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_noalloc.py
                     ${CRYPTO_OBJECT_ROOT})
 
+        # D-8 (revised 2026-12-05) binds the configuration the build really
+        # used, so this gate reads the compile commands CMake recorded and
+        # scans the preprocessed view of every imported translation unit. The
+        # object layer is secondary: it answers the dispatch question and the
+        # instruction set beyond the x86-64 baseline, precisely because
+        # auto-vectorisation inside the baseline is permitted.
+        set(CRYPTO_PORT_OBJDUMP)
+        if(CMAKE_OBJDUMP AND NOT (CMAKE_OBJDUMP MATCHES "NOTFOUND"))
+            set(CRYPTO_PORT_OBJDUMP --objdump ${CMAKE_OBJDUMP})
+        endif()
+        add_test(NAME check_portability
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_portability.py
+                    ${CMAKE_BINARY_DIR} ${CRYPTO_PORT_OBJDUMP})
+        add_test(NAME check_portability_selftest
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_portability.py
+                    --selftest ${CMAKE_BINARY_DIR} ${CRYPTO_PORT_OBJDUMP})
+        set_tests_properties(check_portability check_portability_selftest
+            PROPERTIES LABELS "infra;tier0")
+
         # Negative controls: the property checkers must FAIL on crafted
         # malformed/synthetic objects (unknown format, forbidden symbol,
         # mutable global) and PASS on clean ones.
@@ -770,7 +798,8 @@ if(CRYPTO_BUILD_TESTS)
         # regression) must fail the suite instead of blocking forever.
         set(CRYPTO_TIMEOUT_TESTS
             test_crypto test_kat_mlkem test_kat_mldsa
-            verify_sha256 check_noalloc check_infra_negative)
+            verify_sha256 check_noalloc check_infra_negative
+            check_portability check_portability_selftest)
         if(Threads_FOUND)
             list(APPEND CRYPTO_TIMEOUT_TESTS test_threads)
         endif()

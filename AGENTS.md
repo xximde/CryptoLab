@@ -88,6 +88,21 @@ adapted (stage 2):
   intrinsic branch must still FAIL, and a branch disabled by the build must
   PASS, so neither direction can regress silently.
 
+Implemented as `tests/check_portability.py` (registered in CTest as
+`check_portability`, its control suite as `check_portability_selftest`; both
+labelled `infra;tier0`, and `CMAKE_EXPORT_COMPILE_COMMANDS` is ON in every
+configuration so the gate always has the real flag record). As built, the
+baseline for "beyond the target architecture" is **x86-64 including SSE2**, so
+baseline assembler text and unprefixed `_mm_*` intrinsics are not text-level
+violations while `_mm256_/_mm512_`-width names, target attributes, CPU queries
+and non-baseline mnemonics in the objects are; empty-template optimizer barriers
+in any spelling (`__asm__`, `__asm__ volatile`, `__asm__ __volatile__`) are
+permitted and counted. One consequence is still an **open owner decision**:
+sntrup1277's byte-identical `cryptoint` headers keep x86-64 scalar inline
+assembler live in the active build, which the gate reports as 1140 findings.
+See `audits/D8-PORTABILITY-GATE-2026-12-05.md` for the readings and options;
+until the owner rules, the gate's verdict stands and is not softened.
+
 ## Gate behaviour
 
 `tests/check_noalloc.py` classifies objects by **source path** (the build
