@@ -221,8 +221,10 @@ src/foundation/wrappers/    own per-component adapters onto the ops structs;
                             components live, deliberately in the strict class
 src/foundation/upstream/    imported Foundation upstream code, one directory
                             per component, each with a FOUNDATION_MANIFEST.json
-                            pinned by SHA-256 and checked by
-                            tests/verify_foundation.py
+                            (schema v3, owner decision RD-14) pinned by SHA-256
+                            and checked by tests/verify_foundation.py, which can
+                            also re-derive the upstream digests from the pinned
+                            archives with --provenance <dir>
 tests/                      functional tests, KAT/ACVP, differential harness,
                             static property checks (Python, stdlib only)
 ```

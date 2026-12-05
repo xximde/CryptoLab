@@ -119,18 +119,37 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 
 ## 6. Выбранные upstream и точные commits
 
-Из манифестов `src/foundation/upstream/*/FOUNDATION_MANIFEST.json`:
+Из манифестов `src/foundation/upstream/*/FOUNDATION_MANIFEST.json` (схема v3,
+RD-14; значения взяты из файлов 2026-12-05):
 
-| Компонент | upstream | ревизия | лицензия | файлов в манифесте |
-|---|---|---|---|---|
-| argon2 | github.com/P-H-C/phc-wiki-libs | `f57e61e19229e2…` | CC0-1.0 OR Apache-2.0 | 15 |
-| ascon | ascon-c (reference implementations) | `446347f21b209f…` | CC0-1.0 | 10 |
-| bearssl | https://bearssl.org/ | 0.6 | MIT | 27 |
-| blake2 | BLAKE2/BLAKE2 | `ed1974ea83433e…` | CC0-1.0 | 7 |
-| blake3 | BLAKE3-team/BLAKE3 | `3d2992d47ca48a…` | CC0-1.0 OR Apache-2.0 | 8 |
-| hacl | github.com/hacl-star/hacl* | `f557259007db99…` | Apache-2.0 WITH LLVM-exception | 44 |
-| siphash | veorq/SipHash | `32d067603b93b4…` | CC0-1.0 OR MIT | 5 |
-| xkcp | github.com/XKCP/XKCP | `d789b57c26dd7d…` | CC0-1.0 | 16 |
+| Компонент | upstream | url | revision (git) | version | archive_sha256 | импортир. файлов | патч-записей |
+|---|---|---|---|---|---|---|---|
+| argon2 | P-H-C/phc-winner-argon2 | github.com/P-H-C/phc-winner-argon2 | `f57e61e19229e23c4445b85494dbf7c07de721cb` | — | `ac8c1d819a3b…` | 13 | 2 |
+| ascon | ascon/ascon-c | github.com/ascon/ascon-c | `446347f21b209f3921c65ece70027c366cbe1693` | — | `f6a277c38ebe…` | 10 | 0 |
+| bearssl | BearSSL | bearssl.org | нет (архивный релиз) | 0.6 | `6705bba17149…` | 26 | 1 |
+| blake2 | BLAKE2/BLAKE2 | github.com/BLAKE2/BLAKE2 | `ed1974ea83433eba7b2d95c5dcd9ac33cb847913` | — | `e1d1194cde9f…` | 5 | 2 |
+| blake3 | BLAKE3-team/BLAKE3 | github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca48a023da9f20dd458d1dadc3ab895` | 1.8.9 | `969b47fbfc84…` | 7 | 1 |
+| hacl | hacl-star/hacl-star | github.com/hacl-star/hacl-star | `f557259007db9933442dde10aa995c1b00bd3446` | — | `194ea0fe7e79…` | 36 | 8 |
+| siphash | veorq/SipHash | github.com/veorq/SipHash | `32d067603b93b47828700880649198e0bfbbcffa` | — | `6f2894aec513…` | 5 | 0 |
+| xkcp | XKCP/XKCP | github.com/XKCP/XKCP | `d789b57c26dd7d5f628f7527c2bd006bc33b6a93` | — | `46089d678147…` | 16 | 0 |
+
+Лицензии: argon2 — CC0-1.0 OR Apache-2.0; ascon — CC0-1.0; bearssl — MIT;
+blake2 — CC0-1.0; blake3 — CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH
+LLVM-exception; hacl — Apache-2.0 WITH LLVM-exception; siphash — CC0-1.0 OR MIT
+OR Apache-2.0 WITH LLVM-exception; xkcp — CC0-1.0.
+
+Итого 118 импортированных файлов и 14 патч-записей = 132 записи; каждая
+подтверждена по содержимому соответствующего архива
+(`tests/verify_foundation.py --provenance <dir>`: 118/118 совпадений, 0
+расхождений, все 8 дайджестов архивов совпали).
+
+Поправки к прежней редакции этого раздела: upstream argon2 — `phc-winner-argon2`
+(не «phc-wiki-libs»), hacl — `hacl-star/hacl-star` (звёздочка в имени репозитория
+отсутствует); BearSSL не имеет git-ревизии, и в схеме v3 его прежнее поле
+`revision: "0.6"` перенесено в `version`, потому что хэш архива и номер релиза не
+может служить коммитом; архив ascon снят со снапшота ветки `main`, поэтому для
+него авторитетна именно полная ревизия, а дайджест помечен как
+невоспроизводимый по URL.
 
 Число файлов в манифесте больше числа файлов кода: манифест учитывает
 заголовки, таблицы и README/лицензии, которые импортированы целиком и

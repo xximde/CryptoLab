@@ -90,15 +90,18 @@ src/foundation/wrappers/<comp>/cf_<comp>.h
 tests/foundation/test_<group>.c
 ```
 
-Manifest schema (version 2, enforced by `tests/verify_foundation.py`):
+Manifest schema (version 3, normalised under owner decision RD-14 and enforced
+by `tests/verify_foundation.py`):
 
 ```json
 {
-  "manifest_version": 2,
+  "schema_version": 3,
   "component": "<directory name>",
   "upstream": "<canonical project name>",
-  "revision": "<full 40-char commit sha>",
   "url": "https://github.com/...",
+  "version": "<release identifier or null>",
+  "revision": "<full 40-char commit sha, or null for an archive release>",
+  "archive_sha256": "<64-hex digest of the archive actually obtained>",
   "license": "<SPDX-ish>",
   "namespace_mechanism": "what keeps these symbols apart (D-7)",
   "portability": "which files were taken and why the SIMD ones were not (D-8)",
@@ -107,16 +110,43 @@ Manifest schema (version 2, enforced by `tests/verify_foundation.py`):
     "lifecycle": "...", "freeing": "...", "partial_init_handling": "...",
     "secret_scrubbing": "...", "resource_limits": "..."
   },
+  "provenance": {
+    "source": "git | archive", "method": "how the pin was established",
+    "verified_on": "YYYY-MM-DD", "evidence": "...", "bundle": "<archive name>",
+    "archive_url": "...", "archive_bytes": 0, "version_note": "required if version is null"
+  },
+  "patches": [
+    { "id": "CL-<COMP>-NN", "patch_file": "PATCHES/CL-<COMP>-NN.patch",
+      "sha256_patch": "...", "files": ["<imported path>"], "reason": "...",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart" }
+  ],
   "files": [
-    { "path": "Hacl_Hash_SHA2.c", "sha256_upstream": "...",
-      "sha256_final": "...", "status": "identical" }
+    { "path": "Hacl_Hash_SHA2.c", "upstream_path": "dist/gcc-compatible/Hacl_Hash_SHA2.c",
+      "sha256_upstream": "...", "sha256_final": "...", "status": "identical" }
   ]
 }
 ```
 
-`status` is `"identical"` (then both hashes are equal) or `"patched"` (then the
-entry also carries `"patch"` and `"reason"`). Every regular file below the
-component directory other than the manifest itself must appear in `files`.
+`status` is `"identical"` (then both hashes are equal) or `"patched"` (then they
+differ, and the entry carries `patch_ids` naming the `patches[]` records that
+produced `sha256_final`). Every regular file below the component directory other
+than the manifest itself must appear either in `files` or as a `patch_file`, so
+neither an imported byte nor a patch record can go undeclared. The field set is
+closed: an unrecognised key is a gate failure, which is what keeps the manifest
+from becoming an exemption channel.
+
+Pin semantics are RD-14's: a Git source carries the full commit SHA in
+`revision`; an archive release carries `version` + the canonical URL +
+`archive_sha256` and leaves `revision` null. An archive digest is never written
+into `revision` (BearSSL 0.6 was recorded that way in version 2 and the
+validator now rejects it).
+
+`tests/verify_foundation.py --provenance <dir>` goes one step further than the
+schema check: it recomputes `archive_sha256` from the bundle in `<dir>` and
+compares every `sha256_upstream` against the declared `upstream_path` member of
+that archive, so the origin claim is reproducible offline. A component whose
+bundle is absent is reported as `SKIP`, never as verified.
+
 Build the manifest with a script, never by hand — the hashes must be real.
 
 ## 3. What each group returns to the integrator

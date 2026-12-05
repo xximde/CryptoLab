@@ -62,10 +62,17 @@ renaming (D-7).
 
 Every imported file must appear in its component's
 `src/foundation/upstream/<component>/FOUNDATION_MANIFEST.json` with its
-upstream and repository SHA-256, and the whole set is re-verified by
-`tests/verify_foundation.py`, which additionally rejects assembly sources,
-hardware intrinsics, target attributes and CPU-feature dispatch (D-8) and
-requires the allocation contract of each component to be documented (D-0).
+upstream and repository SHA-256 and its exact `upstream_path` inside the
+archive, and the whole set is re-verified by `tests/verify_foundation.py`,
+which additionally rejects assembly sources, hardware intrinsics, target
+attributes and CPU-feature dispatch (D-8) and requires the allocation contract of
+each component to be documented (D-0). The manifest shape is the RD-14 schema
+(`schema_version: 3`): a Git source is pinned by the full commit SHA, an archive
+release by version + canonical URL + `archive_sha256`, local edits are declared
+in a top-level `patches` list with the digest of each patch record, and the
+field set is closed so an undeclared key fails the gate. `--provenance <dir>`
+re-derives every `sha256_upstream` from the pinned archive instead of trusting
+the manifest.
 ### 2.1 How these pins were verified (2026-12-05)
 
 GitHub's commits API resolved the short revisions in the table above to full

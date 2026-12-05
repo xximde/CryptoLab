@@ -1,9 +1,11 @@
 {
-  "manifest_version": 2,
+  "schema_version": 3,
   "component": "ascon",
-  "upstream": "ascon-c (Ascon reference implementations, NIST SP 800-232)",
-  "revision": "446347f21b209f3921c65ece70027c366cbe1693",
+  "upstream": "ascon/ascon-c (Ascon reference implementations, NIST SP 800-232)",
   "url": "https://github.com/ascon/ascon-c",
+  "version": null,
+  "revision": "446347f21b209f3921c65ece70027c366cbe1693",
+  "archive_sha256": "f6a277c38ebe942a11df1c84865a710e68deb936f46bd2ced2c01550750b8d2e",
   "license": "CC0-1.0",
   "namespace_mechanism": "no upstream namespacing mechanism exists (D-7 step a unavailable), so the mechanism is compile definitions we supply (D-7 step b): the upstream TU is compiled with -Dcrypto_aead_encrypt=cf_ascon_aead128_encrypt -Dcrypto_aead_decrypt=cf_ascon_aead128_decrypt. That renames the two and only two defined globals into the cf_ namespace without editing or mass-renaming any file, and it also keeps them clear of the libsodium crypto_aead_* public API family that the deferred XChaCha20-Poly1305 import would otherwise collide with. Built without those defines the same objects export crypto_aead_encrypt and crypto_aead_decrypt; both names already satisfy the crypto_ prefix rule of tests/check_static_link.py, so either way no entry in tests/static_link_baseline.json is required. Internal names in the headers (ascon_state_t, P12, P8, ROUND, LOADBYTES, ASCON_*) are file scope or static inline and define no link symbol.",
   "portability": "portable reference C only, taken from crypto_aead/asconaead128/ref/ (D-8). Rejected on purpose: the assembly and intrinsics variants avx512, neon, armv6, armv6m, armv7m, armv6_lowsize, armv6m_lowsize, armv7m_lowsize, armv7m_small, avr, avr_lowsize, esp32, asm_rv32i, asm_rv32b, asm_fsr_rv32b, asm_bi32_rv32b, asm_esp32; and the C-but-platform-tuned variants opt64, opt64_lowsize, opt32, opt32_lowsize, bi32, bi32_lowsize, bi32_lowreg, bi8, opt8, opt8_lowsize and the masked/protected ones. ref/ uses only uint64_t arithmetic, shifts and loops, is byte-order neutral (it composes words byte by byte, so no lendian.h and no _MSC_VER or __BYTE_ORDER__ test is involved) and needs no unaligned-access or endianness assumption. Not imported either: ref/printstate.c (stdio debug printfs behind ASCON_PRINT_STATE), ref/goal-constbranch, ref/goal-constindex, ref/implementors (review metadata) and the whole shared src/ tree (its word.h and forceinline.h branch on _MSC_VER/__BYTE_ORDER__, which tests/verify_foundation.py rejects as hardware/host-specific). Algorithm identity: this is Ascon-AEAD128 as standardized in NIST SP 800-232, api.h CRYPTO_VERSION 1.3.0, ASCON_AEAD_RATE 16, ASCON_VARIANT 1, IV ASCON_128A_IV - i.e. the former Ascon-128a / Ascon-128PAEAD, NOT the 128-bit-rate Ascon-128 contest variant (rate 8, IV 0x00000800806c0001), which is not present in this revision at all. Proven by all 1089 vectors of crypto_aead/asconaead128/LWC_AEAD_KAT_128_128.txt, see tests/foundation/data/ascon/",
@@ -17,76 +19,87 @@
     "secret_scrubbing": "NOT done by upstream: the reference aead.c leaves the ascon_state_t and the K0/K1/N0/N1 words in the caller visible stack frame untouched on return (src/word.h's ascon_clean() is not used by the ref variant). The wrapper scrubs its own key/nonce/tag material and the plaintext on verification failure; residual stack residue is a documented limitation",
     "resource_limits": "no internal cap; lengths are unsigned long long and the practical bound is the caller address space. Ascon-128PAEAD encodes no length block, so no algorithmic maximum applies"
   },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/ascon/ascon-c/archive/refs/heads/main.tar.gz",
+    "bundle": "ascon.tar.gz",
+    "method": "branch snapshot, not a commit archive: the bundle root directory is ascon-c-main. The 10 imported files nevertheless match the sha256_upstream values recorded for revision 446347f21b209f3921c65ece70027c366cbe1693, so the snapshot is content-equivalent to the pinned commit for the imported subset. The URL above is not reproducible by hash; revision is the authoritative pin.",
+    "verified_on": "2026-12-05",
+    "version_note": "ascon-c publishes no release tags for this tree.",
+    "evidence": "per-member sha256 comparison over the bundle: 10 of 10 imported files match, 0 mismatches (2026-12-05).",
+    "archive_bytes": 1451424
+  },
+  "patches": [],
   "files": [
     {
       "path": "LICENSE",
+      "upstream_path": "LICENSE",
       "sha256_upstream": "5537d4d10b76b81b6e8dfd8b644480a4b1efa332fbb0cdb61126c5be781ef7b4",
       "sha256_final": "5537d4d10b76b81b6e8dfd8b644480a4b1efa332fbb0cdb61126c5be781ef7b4",
-      "status": "identical",
-      "upstream_path": "LICENSE"
+      "status": "identical"
     },
     {
       "path": "aead.c",
+      "upstream_path": "crypto_aead/asconaead128/ref/aead.c",
       "sha256_upstream": "44814f4f207cc22dcd335b4b07d46a8932e944d0f0cffd4cfb85b2309c9aa53c",
       "sha256_final": "44814f4f207cc22dcd335b4b07d46a8932e944d0f0cffd4cfb85b2309c9aa53c",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/aead.c"
+      "status": "identical"
     },
     {
       "path": "api.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/api.h",
       "sha256_upstream": "c86910483647b8323d7e1e9e1aa3e8053c9f78f909c9fd8e00a0c52a1ba0cdbd",
       "sha256_final": "c86910483647b8323d7e1e9e1aa3e8053c9f78f909c9fd8e00a0c52a1ba0cdbd",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/api.h"
+      "status": "identical"
     },
     {
       "path": "ascon.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/ascon.h",
       "sha256_upstream": "c83217138b791c0e37ab1ab7bde216ed0392fc0c17bc2078f7454217bd4e1ea5",
       "sha256_final": "c83217138b791c0e37ab1ab7bde216ed0392fc0c17bc2078f7454217bd4e1ea5",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/ascon.h"
+      "status": "identical"
     },
     {
       "path": "constants.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/constants.h",
       "sha256_upstream": "91cae918bdd5c365090afec02767916764e2c33e72a5d89348b96d20e0c7819e",
       "sha256_final": "91cae918bdd5c365090afec02767916764e2c33e72a5d89348b96d20e0c7819e",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/constants.h"
+      "status": "identical"
     },
     {
       "path": "crypto_aead.h",
+      "upstream_path": "tests/crypto_aead.h",
       "sha256_upstream": "5c715ebe73ac8117ef5164e3d1ae7bc00f07fee85ca248e54cb153ee25cf5c34",
       "sha256_final": "5c715ebe73ac8117ef5164e3d1ae7bc00f07fee85ca248e54cb153ee25cf5c34",
-      "status": "identical",
-      "upstream_path": "tests/crypto_aead.h"
+      "status": "identical"
     },
     {
       "path": "permutations.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/permutations.h",
       "sha256_upstream": "58ac28a23c4f310228e79dc18eb7608b62ba3abeedbc28e80d97eb7e3be5d8fb",
       "sha256_final": "58ac28a23c4f310228e79dc18eb7608b62ba3abeedbc28e80d97eb7e3be5d8fb",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/permutations.h"
+      "status": "identical"
     },
     {
       "path": "printstate.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/printstate.h",
       "sha256_upstream": "bf59de3eb2e71c72f47d64c2cdee393fd3a1ca8337f0bd5636d41cca196f19d0",
       "sha256_final": "bf59de3eb2e71c72f47d64c2cdee393fd3a1ca8337f0bd5636d41cca196f19d0",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/printstate.h"
+      "status": "identical"
     },
     {
       "path": "round.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/round.h",
       "sha256_upstream": "3ed06f5c6330b085952f6626e5df4a9ca598911f33b15b3ebc5d58dddb8fda11",
       "sha256_final": "3ed06f5c6330b085952f6626e5df4a9ca598911f33b15b3ebc5d58dddb8fda11",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/round.h"
+      "status": "identical"
     },
     {
       "path": "word.h",
+      "upstream_path": "crypto_aead/asconaead128/ref/word.h",
       "sha256_upstream": "7418003e426a80197c74d9eca2fa7099c0ec6593bd4522c4a2f1edc4141e4e75",
       "sha256_final": "7418003e426a80197c74d9eca2fa7099c0ec6593bd4522c4a2f1edc4141e4e75",
-      "status": "identical",
-      "upstream_path": "crypto_aead/asconaead128/ref/word.h"
+      "status": "identical"
     }
   ]
 }

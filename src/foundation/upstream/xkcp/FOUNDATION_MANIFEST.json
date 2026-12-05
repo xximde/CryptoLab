@@ -1,11 +1,12 @@
 {
-  "manifest_version": 2,
+  "schema_version": 3,
   "component": "xkcp",
-  "upstream": "https://github.com/XKCP/XKCP",
+  "upstream": "XKCP/XKCP (Keccak Team reference implementation)",
+  "url": "https://github.com/XKCP/XKCP",
+  "version": null,
   "revision": "d789b57c26dd7d5f628f7527c2bd006bc33b6a93",
-  "revision_note": "Pinned by commit; the repository has no tags. Security check (required because the Foundation report cites CVE-2022-37454, the unbounded sponge-squeeze issue fixed upstream in commit fdc6fef): GitHub compare fdc6fef...d789b57 = 'ahead' (ahead_by 178, behind_by 0), so the CVE-2022-37454 fix is an ancestor of this pin.",
+  "archive_sha256": "46089d678147f0abee156272d4cc75303b723176bf4e2edc32a3df84013f54e4",
   "license": "CC0-1.0 (every imported file carries the implementer's CC0 public-domain waiver in its header; LICENSE is the XKCP redistribution notice, kept verbatim for attribution)",
-  "source_archive": "lib/high/KangarooTwelve, lib/high/Keccak, lib/high/Keccak/SP800-185, lib/high/TurboSHAKE, lib/high/common, lib/common, lib/low/KeccakP-1600/ref-64bits",
   "namespace_mechanism": "XKCP has no namespacing mechanism of its own (no prefix macro, no versioned symbols), so the mechanism is D-7 step b: compile definitions supplied by this project. The five upstream TUs are compiled with '-include cf_xkcp_namespace.h' (src/foundation/wrappers/xkcp/cf_xkcp_namespace.h, same pattern as blake2/blake3/siphash/argon2), which #defines every link-visible function of the 16 imported files to a cf_xkcp_* spelling in the upstream objects and in the wrapper without editing a single upstream byte. The rename survives the upstream JOIN/## token pasting in KeccakSponge.inc and SP800-185.inc because a pasted token is rescanned. Verified with nm on objects built with exactly those flags: every defined symbol is cf_xkcp_* (prefixes cf_xkcp_KeccakP1600_, cf_xkcp_KeccakP1600OnWords, cf_xkcp_KeccakP1600Round, cf_xkcp_KeccakWidth1600_, cf_xkcp_KangarooTwelve, cf_xkcp_KT128/KT256, cf_xkcp_TurboSHAKE, cf_xkcp_cSHAKE128/256, cf_xkcp_KMAC128/256, cf_xkcp_TupleHash128/256, cf_xkcp_ParallelHash128/256); no unprefixed XKCP name remains, so no entry in tests/static_link_baseline.json is required and the import cannot collide with the mldsa87 kernel's own FIPS 202 symbols. If the -include flag is ever dropped the objects expose the raw KeccakP1600_*, KeccakWidth1600_*, KangarooTwelve*, TurboSHAKE*, cSHAKE*, KMAC*, TupleHash*, ParallelHash* names - a static-link-gate finding, not a manifest state.",
   "portability": "portable reference C only (D-8): the three lib/high sponge/SP800-185/KangarooTwelve/TurboSHAKE reference files, lib/high/common/Phases.h, lib/common/{SnP-common.h,brg_endian.h} and lib/low/KeccakP-1600/ref-64bits (KeccakP-1600-reference.c + its SnP.h). Deliberately NOT imported: lib/low/KeccakP-1600/plain-64bits and every SIMD/platform family (opt64, plain-32bits-inplace, ref-32bits, ARM*, AVX2/AVX512, XOP, AVR8, compact, the *-dispatch trees), all KeccakP-1600-times{2,4,8}* lane-parallel variants (their includes in KangarooTwelve.c/SP800-185.c sit under XKCP_has_KeccakP1600timesN macros that are never defined), the Python generators under helpers/, and the upstream self-test/parallelbits tools. No assembly, intrinsic header, target attribute or CPU dispatch survives in the imported set (none is present; verified by this gate's scan and by compilation). brg_endian.h selects endianness from compiler-defined width macros (__SIZEOF_LONG_LONG__ etc.) with a byte-wise-independent layout probe and no hardware-specific macro. Fail-stop and debug sites compile out under this build's definitions, which never set KeccakReference, DEBUG or NDEBUG-dependent paths: the only abort()/printf() in KeccakP-1600-reference.c and the two static mutable arrays KeccakRoundConstants/KeccakRhoOffsets live under '#ifdef KeccakReference'; every assert sits under '#if DEBUG' (assert.h is included there too). KangarooTwelve's chunking path uses only caller-owned stack and instance memory. The upstream includes of config.h and align.h resolve to CryptoLab-written files in src/foundation/wrappers/xkcp (own code), not to lib/common copies, so no upstream file needed a byte change.",
   "allocation": {
@@ -18,120 +19,132 @@
     "secret_scrubbing": "NOT done by upstream: key material absorbed through KMAC128/256_Initialize stays in the instance state until overwritten. The wrapper owns every instance it drives, scrubs wrapper-owned stack and caller contexts with cf_scrub on all exit paths, and scrubs output buffers on error",
     "resource_limits": "no internal cap in the imported files; lengths arrive as BitLength (bit counts) and are produced by the wrapper through cf_xkcp_to_bits, which refuses a length whose byte*8 does not fit, with CF_XKCP_MAX_BYTES enforced first; the KangarooTwelve tree path's stack arrays are fixed (intermediate <= 100 bytes) and gated by maxCapacityInBytes checks that return 1, which the wrapper maps to CRYPTO_ERR_INTERNAL"
   },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/XKCP/XKCP/archive/d789b57c26dd7d5f628f7527c2bd006bc33b6a93.tar.gz",
+    "bundle": "xkcp.tar.gz",
+    "method": "GitHub archive of the pinned commit (bundle root directory XKCP-d789b57c26dd7d5f628f7527c2bd006bc33b6a93). All 16 imported files match their archive members by sha256_upstream, which agrees with the per-file raw.github comparison recorded in v2.",
+    "verified_on": "2026-12-05",
+    "version_note": "the repository has no tags, so version stays null.",
+    "revision_note": "Pinned by commit; the repository has no tags. Security check (required because the Foundation report cites CVE-2022-37454, the unbounded sponge-squeeze issue fixed upstream in commit fdc6fef): GitHub compare fdc6fef...d789b57 = 'ahead' (ahead_by 178, behind_by 0), so the CVE-2022-37454 fix is an ancestor of this pin.",
+    "source_archive": "lib/high/KangarooTwelve, lib/high/Keccak, lib/high/Keccak/SP800-185, lib/high/TurboSHAKE, lib/high/common, lib/common, lib/low/KeccakP-1600/ref-64bits",
+    "evidence": "v2 text: 'All 16 files verified byte-identical (cmp) against the pristine blobs fetched from https://raw.githubusercontent.com/XKCP/XKCP/d789b57c26dd7d5f628f7527c2bd006bc33b6a93/<upstream_path> on 2026-12-08; pristine copies kept in the Group C working area. No PATCHES directory: this component required zero local edits - the portability and fail-stop concerns are handled by build definitions (no -DKeccakReference, no -DDEBUG) and by the wrapper-side config.h/align.h on the include path, never by touching upstream bytes.' NOTE: the 2026-12-08 date in that record postdates the import and cannot be right; the bundle comparison above was run 2026-12-05.",
+    "archive_bytes": 15050711
+  },
+  "patches": [],
   "files": [
     {
       "path": "KangarooTwelve.c",
+      "upstream_path": "lib/high/KangarooTwelve/KangarooTwelve.c",
       "sha256_upstream": "07296a73d90e85071626d32ab9cd87f10dcddd2f4d505dbcf41688f3a2cb8bdd",
       "sha256_final": "07296a73d90e85071626d32ab9cd87f10dcddd2f4d505dbcf41688f3a2cb8bdd",
-      "status": "identical",
-      "upstream_path": "lib/high/KangarooTwelve/KangarooTwelve.c"
+      "status": "identical"
     },
     {
       "path": "KangarooTwelve.h",
+      "upstream_path": "lib/high/KangarooTwelve/KangarooTwelve.h",
       "sha256_upstream": "8feccad46b90655e7563aec334f440b931c30ef523df4886bd25a3d5d2b032ed",
       "sha256_final": "8feccad46b90655e7563aec334f440b931c30ef523df4886bd25a3d5d2b032ed",
-      "status": "identical",
-      "upstream_path": "lib/high/KangarooTwelve/KangarooTwelve.h"
+      "status": "identical"
     },
     {
       "path": "KeccakP-1600-SnP.h",
+      "upstream_path": "lib/low/KeccakP-1600/ref-64bits/KeccakP-1600-SnP.h",
       "sha256_upstream": "32cb5a65da0dd6394eede6edd6d793e745dca2313e8c1da6f85b71fdc0050554",
       "sha256_final": "32cb5a65da0dd6394eede6edd6d793e745dca2313e8c1da6f85b71fdc0050554",
       "status": "identical",
-      "upstream_path": "lib/low/KeccakP-1600/ref-64bits/KeccakP-1600-SnP.h",
       "note": "Byte-identical to the ref-64bits SnP.h at the pin (verified by cmp against the downloaded pristine blob). The portable-only build glue (config.h, align.h) lives in src/foundation/wrappers/xkcp and is found through the include path, so this file needed no adjustment."
     },
     {
       "path": "KeccakP-1600-reference.c",
+      "upstream_path": "lib/low/KeccakP-1600/ref-64bits/KeccakP-1600-reference.c",
       "sha256_upstream": "28706a841528afd45af0a2dbebf7d0fc12e48e7e147a267c60ae35b3570db709",
       "sha256_final": "28706a841528afd45af0a2dbebf7d0fc12e48e7e147a267c60ae35b3570db709",
-      "status": "identical",
-      "upstream_path": "lib/low/KeccakP-1600/ref-64bits/KeccakP-1600-reference.c"
+      "status": "identical"
     },
     {
       "path": "KeccakSponge.c",
+      "upstream_path": "lib/high/Keccak/KeccakSponge.c",
       "sha256_upstream": "40471ee58aef85640a7adf391cb97497afe10851d10af836c42f35d43921cf23",
       "sha256_final": "40471ee58aef85640a7adf391cb97497afe10851d10af836c42f35d43921cf23",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/KeccakSponge.c"
+      "status": "identical"
     },
     {
       "path": "KeccakSponge.h",
+      "upstream_path": "lib/high/Keccak/KeccakSponge.h",
       "sha256_upstream": "8bef7bcc1943092a2a076cb199854fc39a5a67860569712c3650bad0aa9ff137",
       "sha256_final": "8bef7bcc1943092a2a076cb199854fc39a5a67860569712c3650bad0aa9ff137",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/KeccakSponge.h"
+      "status": "identical"
     },
     {
       "path": "KeccakSponge.inc",
+      "upstream_path": "lib/high/Keccak/KeccakSponge.inc",
       "sha256_upstream": "ea5725a6373f21ccad08abccad8cfbdb6bdecab5a8863dd8a914d58c4f126d0b",
       "sha256_final": "ea5725a6373f21ccad08abccad8cfbdb6bdecab5a8863dd8a914d58c4f126d0b",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/KeccakSponge.inc"
+      "status": "identical"
     },
     {
       "path": "LICENSE",
+      "upstream_path": "LICENSE",
       "sha256_upstream": "138d7bdf2ac34f062f12ccd0e4490da14fbd92a0d2602eba4e65f3470176b6ec",
       "sha256_final": "138d7bdf2ac34f062f12ccd0e4490da14fbd92a0d2602eba4e65f3470176b6ec",
-      "status": "identical",
-      "upstream_path": "LICENSE"
+      "status": "identical"
     },
     {
       "path": "Phases.h",
+      "upstream_path": "lib/high/common/Phases.h",
       "sha256_upstream": "862644225207655c138aab7962d41d94c0bf04728c8593319796bc14c29484c4",
       "sha256_final": "862644225207655c138aab7962d41d94c0bf04728c8593319796bc14c29484c4",
-      "status": "identical",
-      "upstream_path": "lib/high/common/Phases.h"
+      "status": "identical"
     },
     {
       "path": "SP800-185.c",
+      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.c",
       "sha256_upstream": "df328c8704260f2b4f87c7752019319e6a1119f48a208e0efd2f84be6858515a",
       "sha256_final": "df328c8704260f2b4f87c7752019319e6a1119f48a208e0efd2f84be6858515a",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.c"
+      "status": "identical"
     },
     {
       "path": "SP800-185.h",
+      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.h",
       "sha256_upstream": "9679a718030d5fc5bbb9adc7df10a3e18f371927e18c1fe73c3fa1621b4c5d06",
       "sha256_final": "9679a718030d5fc5bbb9adc7df10a3e18f371927e18c1fe73c3fa1621b4c5d06",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.h"
+      "status": "identical"
     },
     {
       "path": "SP800-185.inc",
+      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.inc",
       "sha256_upstream": "d92121cba994d1ac573651218666e88035f2c357caa83a975619f7838719dc66",
       "sha256_final": "d92121cba994d1ac573651218666e88035f2c357caa83a975619f7838719dc66",
-      "status": "identical",
-      "upstream_path": "lib/high/Keccak/SP800-185/SP800-185.inc"
+      "status": "identical"
     },
     {
       "path": "SnP-common.h",
+      "upstream_path": "lib/common/SnP-common.h",
       "sha256_upstream": "872992df359b698382fffaa232d7646e5adf32ee7b38a151d95aae568379b976",
       "sha256_final": "872992df359b698382fffaa232d7646e5adf32ee7b38a151d95aae568379b976",
-      "status": "identical",
-      "upstream_path": "lib/common/SnP-common.h"
+      "status": "identical"
     },
     {
       "path": "TurboSHAKE.c",
+      "upstream_path": "lib/high/TurboSHAKE/TurboSHAKE.c",
       "sha256_upstream": "d8a783ca6c1f9784a12461a631dccb73493ff23ac3756f2d9d635b3b94d90a16",
       "sha256_final": "d8a783ca6c1f9784a12461a631dccb73493ff23ac3756f2d9d635b3b94d90a16",
-      "status": "identical",
-      "upstream_path": "lib/high/TurboSHAKE/TurboSHAKE.c"
+      "status": "identical"
     },
     {
       "path": "TurboSHAKE.h",
+      "upstream_path": "lib/high/TurboSHAKE/TurboSHAKE.h",
       "sha256_upstream": "ae6a8933f71750bad6eb506d1236c14e34dfce9d53ce78fbe51c43998fc37696",
       "sha256_final": "ae6a8933f71750bad6eb506d1236c14e34dfce9d53ce78fbe51c43998fc37696",
-      "status": "identical",
-      "upstream_path": "lib/high/TurboSHAKE/TurboSHAKE.h"
+      "status": "identical"
     },
     {
       "path": "brg_endian.h",
+      "upstream_path": "lib/common/brg_endian.h",
       "sha256_upstream": "891b4be7eb5902c05a7fce83b705c1046a1638677558bd3733946eb77009d636",
       "sha256_final": "891b4be7eb5902c05a7fce83b705c1046a1638677558bd3733946eb77009d636",
-      "status": "identical",
-      "upstream_path": "lib/common/brg_endian.h"
+      "status": "identical"
     }
-  ],
-  "provenance": "All 16 files verified byte-identical (cmp) against the pristine blobs fetched from https://raw.githubusercontent.com/XKCP/XKCP/d789b57c26dd7d5f628f7527c2bd006bc33b6a93/<upstream_path> on 2026-12-08; pristine copies kept in the Group C working area. No PATCHES directory: this component required zero local edits - the portability and fail-stop concerns are handled by build definitions (no -DKeccakReference, no -DDEBUG) and by the wrapper-side config.h/align.h on the include path, never by touching upstream bytes."
+  ]
 }

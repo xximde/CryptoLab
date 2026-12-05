@@ -696,9 +696,12 @@ if(CRYPTO_BUILD_TESTS)
         # Foundation gates. The selftest is unconditional: it proves, without
         # any imported code, that the manifest verifier detects hash drift,
         # untracked imports, assembly/intrinsics/dispatch, a missing allocation
-        # contract and an undocumented patch. The real verification runs only
-        # when Foundation is enabled, and fails there if nothing is imported,
-        # so the gate cannot be emptied out silently.
+        # contract and an undocumented patch, and - for the RD-14 schema - a
+        # v2 field, an unknown key, an abbreviated commit, an archive digest
+        # written as a revision, a missing version note, an undeclared patch
+        # target and a tampered provenance bundle. The real verification runs
+        # only when Foundation is enabled, and fails there if nothing is
+        # imported, so the gate cannot be emptied out silently.
         add_test(NAME check_foundation_selftest
             COMMAND ${Python3_EXECUTABLE}
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_foundation.py
