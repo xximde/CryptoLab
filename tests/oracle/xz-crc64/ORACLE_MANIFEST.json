@@ -1,0 +1,41 @@
+{
+  "schema_version": 3,
+  "component": "xz-crc64-oracle",
+  "scope": "test-only",
+  "upstream": "tukaani-project/xz",
+  "url": "https://github.com/tukaani-project/xz",
+  "version": "5.8.2beta",
+  "revision": "4ff438ec456af147cd881dc2e168c7d555ef5b51",
+  "revision_note": "the commit the source bundle was fetched from; src/liblzma/api/lzma/version.h in that tree resolves through build-aux/version.sh to 5.8.2beta, so this is a pre-release master snapshot, not a tagged release. Bundle sha256 ba57fb50af42fa4f17aac0abd713aaa43f24d3bd0a175dc839352fe8a5a00730. Re-verified on 2026-12-05 by hashing each imported file in the extracted pinned tree and comparing it with the copy below: all three match the sha256 recorded here.",
+  "local_source": ".scratch/g3/crc/xz-4ff438ec456af147cd881dc2e168c7d555ef5b51 @ 4ff438ec (src/liblzma/check/crc64_small.c, src/liblzma/check/crc64_table_le.h, COPYING.0BSD)",
+  "license": "0BSD (COPYING.0BSD reproduced verbatim in this directory, file sha256 recorded below). Upstream also offers the file under the Apache-2.0 OR GPL-2.0+ alternatives in src/liblzma/headers.h; the 0BSD grant alone is what this project relies on.",
+  "owner_decision": "D-3 (external differential oracle, test subsystem only), RD-8",
+  "import": {
+    "method": "verbatim copy of the pinned upstream files; no edit, no rename, no prefix rewrite. check.h in this directory is NOT upstream: it is a CryptoLab-authored shim standing in for src/liblzma/check/check.h so the imported file compiles without liblzma's common.h, mythread.h and export machinery (owner decision RD-8 excludes XZ infrastructure). It is listed below with upstream_path null so the byte-identity claim cannot be read as covering it.",
+    "verified_on": "2026-12-05",
+    "verification": "sha256 of each imported upstream file equals sha256 of the corresponding file in the pinned tree (crc64_small.c, crc64_table_le.h, COPYING.0BSD); check.h is local code, so its digest is recorded for reproducibility and not as an upstream-identity claim.",
+    "files": [
+      { "path": "crc64_small.c", "upstream_path": "src/liblzma/check/crc64_small.c", "sha256": "61b3959c70101b50fa65200fd014c77c3136a8cbd37defd7f4a16ced05dd0865", "bytes": 1023 },
+      { "path": "crc64_table_le.h", "upstream_path": "src/liblzma/check/crc64_table_le.h", "sha256": "f1144cf12f0e375641e5e43eaf14842c52cecd589ecbdde15122a4aeeed26756", "bytes": 31899 },
+      { "path": "COPYING.0BSD", "upstream_path": "COPYING.0BSD", "sha256": "0b01625d853911cd0e2e088dcfb743261034a091bb379246cb25a14cc4c74bf1", "bytes": 607 },
+      { "path": "check.h", "upstream_path": null, "sha256": "4f2b04e4e8d7ff413b478b6b533beb82ac0802ff0fe13bf2af61538007f3b312", "bytes": 2126, "note": "CryptoLab-authored oracle shim, not imported code" }
+    ]
+  },
+  "provenance_of_shipped_values": {
+    "statement": "crc64_table_le.h is kept here as provenance and as the reference for the differential test. No byte of it reaches the shipped library: src/foundation/wrappers/crc/cf_crc64_xz_table.h restates the same 1024 values under CryptoLab symbol names in CryptoLab formatting, which is what owner decision RD-8 approves.",
+    "value_identity": "tests/foundation/data/crc/gen_crc_tables.py derives the four slice-by-4 slices from the catalogue parameters (width 64, poly 0x42F0E1EBA9EA3693, whose 64-bit reversal is the 0xC96C5795D7870F42 that crc64_small.c steps with, refin/refout 1, init/xorout all-ones) and compares all 1024 words with this file in --xz-table mode; the CTest gate check_crc_tables re-derives them on every run. tests/foundation/test_crc.c re-derives them in C, pins them by SHA-256 (099e9f85a09f5a71641905e3214ac565b63647049baa2dc362102fb16fb0bf77) and includes this file to compare all 1024 shipped words with upstream's word for word. The comparison is on values, not bytes: upstream writes the table as const uint64_t lzma_crc64_table[4][256] with UINT64_C() spellings and tab indentation, the shipped header as static const uint64_t cf_crc64_xz_tab[4][256] in CryptoLab formatting.",
+    "upstream_generator": "src/liblzma/check/crc64_tablegen.c (upstream sha256 04069813a48496e3da07e490e11edf0862569a9e61f448760897328cbfa3f917) is the program XZ uses to produce crc64_table_le.h. It is not imported: the value-identity route above reproduces the same output from the polynomial, which is the stronger claim and needs no XZ build infrastructure."
+  },
+  "usage_constraints": {
+    "linkage": "compiled into the crypto_oracle_xz_crc64 object target, which only tests/foundation/test_oracle_xz_crc64.c links. No library, kernel or Foundation target references any file below tests/oracle/, so no shipped static or shared artifact can contain an oracle symbol; check_static_link.py reads the defined globals of every non-harness object in the build tree and fails with ORACLE-SYMBOL if any name listed here appears in one.",
+    "api": "the oracle never changes the public API; it is only ever called from the differential test. The registry entry crc64-xz is served entirely by cf_crc.c.",
+    "symbols": ["lzma_crc64", "lzma_crc64_table"],
+    "collision_note": "both upstream names carry the lzma_ prefix, outside CryptoLab's crypto_ export surface, so a clash with the two exported symbols is structurally impossible; the ORACLE-SYMBOL rule is what keeps them out of a shipped object all the same. lzma_crc64_table is the const table object crc64_table_le.h defines, which tests/foundation/test_crc.c includes for the word-for-word comparison against the shipped table.",
+    "not_imported": [
+      "src/liblzma/check/crc64_fast.c (upstream sha256 9e2604c827de4ab73c7de46cc7f169c53f8aec0c77566263aa1131aa95ce2d9b): the CLMUL multiply-accumulate path. Hardware-dependent, and RD-8 requires the portable scalar form; its absence from the build is a build requirement, not an oversight.",
+      "src/liblzma/check/crc64_x86.S: assembler CLMUL backend, same reason.",
+      "src/liblzma/check/check.h (upstream sha256 531ebc4235e2cb7b18366e408e570fe283c3fa43bba3178cbd969c463073e2b3) and the common.h / mythread.h / portability chain behind it: replaced by the local shim above.",
+      "src/liblzma/api/lzma/check.h (upstream sha256 a6954d5e59c87c09e000f6df9b61615125a4fb20b5014ce8cb3eea762999acff): the public liblzma declaration of lzma_crc64, not needed because the definition here declares itself through the shim's LZMA_API."
+    ]
+  }
+}

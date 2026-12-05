@@ -55,8 +55,14 @@ the gates; a **planned** one only has an approved provenance intent. As of
   no libcrc code reaches the shipped objects;
 - imported for testing only, never linked (D-3): Monocypher, under
   `tests/oracle/monocypher/` with `ORACLE_MANIFEST.json`;
-- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV,
-  xz / liblzma.
+- imported for testing only, never linked (D-3, RD-8): XZ, 2 code files /
+  580 lines under `tests/oracle/xz-crc64/` with `ORACLE_MANIFEST.json`
+  (`crc64_small.c`, `crc64_table_le.h`, plus `COPYING.0BSD` and a
+  CryptoLab-authored `check.h` shim). `check_static_link.py` excludes the two
+  `lzma_*` symbols the manifest names and fails if a library object defines one;
+  `llvm-nm` on `static/libcryptolab.a` and `shared/cryptolab.dll` reports zero
+  `lzma` symbols;
+- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
 |---|---|---|---|---|
@@ -73,8 +79,8 @@ the gates; a **planned** one only has an approved provenance intent. As of
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
 | xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
 | rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a15ff52ff4725e1ccdcda62815221c` (tag rapidhash_v3), **imported**: `rapidhash-v3.tar.gz`, 119356 bytes, SHA-256 `b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`; 2 files byte-identical, `--provenance` re-derived from the bundle. RD-9 pins this tag and forbids substituting the repository HEAD, which is a different file | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |
-| libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a960b1bba130d02bebdf58e8701f1` (`git describe` = `v2.0-34-g7719e21`, 2021-04-21), **imported for development only**: `libcrc.tar.gz`, 27297 bytes, SHA-256 `7132970cbf93b36b80b465d9b65d3a780ab508b2fed1144aefa5d1ca8d40eece`; 6 files byte-identical to `git cat-file -p <rev>:<path>`, `--provenance` re-derived from the bundle. No file of this component is compiled into the library (RD-7) | MIT | source of the CRC-32 table only — the repository contains **no CRC-32C** (`castagnoli|crc32c|0x82f63b78|1EDC6F41` over the pinned tree: 0 hits; the only 32-bit polynomial is `CRC_POLY_32 = 0xEDB88320` at `include/checksum.h:52`), and its 64-bit row is `CRC_POLY_64 = 0x42F0E1EBA9EA3693` (`:53`) — CRC-64/WE, not CRC-64/XZ |
-| xz / liblzma | https://github.com/tukaani-project/xz | `4ff438ec456a` (5.8.5) | 0BSD (liblzma) | crc64-xz |
+| libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a960b1bba130d02bebdf58e8701f1` (`git describe` = `v2.0-34-g7719e21`, 2021-04-21), **imported for development only**: `libcrc.tar.gz`, 27297 bytes, SHA-256 `7132970cbf93b36b80b465d9b65d3a780ab508b2fed1144aefa5d1ca8d40eece`; 6 files byte-identical to `git cat-file -p <rev>:<path>`, `--provenance` re-derived from the bundle. No file of this component is compiled into the library (RD-7) | MIT | source of the CRC-32 table only — the repository contains **no CRC-32C** (`castagnoli|crc32c|0x82f63b78|1EDC6F41` over the pinned tree: 0 hits; the only 32-bit polynomial is `CRC_POLY_32 = 0xEDB88320` at `include/checksum.h:52`), and its 64-bit row is `CRC_POLY_64 = 0x42F0E1EBA9EA3693` (`:53`) used by `init_crc64_tab()` in the **forward** form (`crc << 1`, high-bit test) with `CRC_START_64_WE` — i.e. CRC-64/WE, not CRC-64/XZ. The polynomial itself is the same ECMA-182 number RD-8 records for XZ; the reflection and init/xorout differ, so libcrc is not a usable table source for `crc64-xz` |
+| xz / liblzma | https://github.com/tukaani-project/xz | `4ff438ec456af147cd881dc2e168c7d555ef5b51` (`src/liblzma/api/lzma/version.h` in that tree resolves to **5.8.2beta**, a pre-release master snapshot, not a tagged release), bundle SHA-256 `ba57fb50af42fa4f17aac0abd713aaa43f24d3bd0a175dc839352fe8a5a00730`, **imported for testing only**: `crc64_small.c`, `crc64_table_le.h`, `COPYING.0BSD` byte-identical and re-hashed against the pinned tree 2026-12-05; `crc64_fast.c` (`9e2604c8…`, CLMUL), `crc64_x86.S`, upstream `check.h` (`531ebc42…`) and `api/lzma/check.h` (`a6954d5e…`) are explicitly **not** imported | 0BSD (the manifest records that upstream also offers Apache-2.0 OR GPL-2.0+ alternatives for these files; only the 0BSD grant is relied on) | **differential oracle for crc64-xz only, never linked into the library** (D-3, RD-8). The shipped table values are XZ's, restated under `cf_crc64_xz_tab`; the 4th file in that directory, `check.h` (`4f2b04e4…`), is CryptoLab-authored and is marked `upstream_path: null` so the byte-identity claim cannot be read as covering it |
 | Argon2 | https://github.com/P-H-C/phc-winner-argon2 | `f57e61e19229e23c4445b85494dbf7c07de721cb` | CC0 OR Apache-2.0 (dual) | argon2id (Raw + PHC encode/verify, D-12) |
 
 Every imported file must appear in its component's

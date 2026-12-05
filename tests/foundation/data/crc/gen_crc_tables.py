@@ -39,6 +39,17 @@ the suite without needing an external evidence file; --only narrows the set to
 the tables that exist in this configuration. --precalc and --xz-table are the
 deeper cross-checks against upstream and are run by hand, because they need the
 pinned bundles.
+
+Parameter provenance note, CRC-64/XZ: the normal-form polynomial is
+0x42F0E1EBA9EA3693. That is what XZ's own interface documents ("CRC64 using the
+polynomial from the ECMA-182 standard", src/liblzma/api/lzma/check.h) and it is
+the only value consistent with the reflected constant 0xC96C5795D7870F42 that
+crc64_small.c steps with and with the published check value 0x995DC9BBDF1939FA.
+The number 0x42F0B113DF78E16E circulates for this row in several CRC listings;
+its own reversal is 0x76871EFBC88D0F42, which produces none of those values, so
+it is a transcription error. selftest() now asserts
+rev_bits(poly, width) == rev_poly for every row, which is what catches that
+class of mistake at generation time instead of in the shipped descriptor.
 """
 import argparse
 import hashlib
@@ -65,13 +76,22 @@ PARAMS = {
     ),
     "crc64-xz": dict(
         name="CRC-64/XZ",
-        width=64, poly=0x42F0B113DF78E16E, rev_poly=0xC96C5795D7870F42,
+        width=64, poly=0x42F0E1EBA9EA3693, rev_poly=0xC96C5795D7870F42,
         init=0xFFFFFFFFFFFFFFFF, xorout=0xFFFFFFFFFFFFFFFF,
         check=0x995DC9BBDF1939FA,
     ),
 }
 
 SLICES = 4  # slice-by-4, the layout XZ's own table uses
+
+
+def rev_bits(v, width):
+    """Reverse the low `width` bits of v: the catalogue's normal-form polynomial
+    becomes the form the reflected register actually steps with."""
+    r = 0
+    for i in range(width):
+        r = (r << 1) | ((v >> i) & 1)
+    return r
 
 
 def step8(r, poly, mask):
@@ -118,6 +138,16 @@ def selftest():
             "crc64-xz": 0x995DC9BBDF1939FA}
     bad = []
     for key, p in PARAMS.items():
+        # The two polynomial spellings must be the same number seen from the two
+        # ends. This is not decoration: it is what catches a mis-transcribed
+        # catalogue row, and it fired for crc64-xz, whose normal form is
+        # 0x42F0E1EBA9EA3693 (XZ's own API doc calls it "the polynomial from the
+        # ECMA-182 standard"), not the 0x42F0B113DF78E16E that circulates for it.
+        if rev_bits(p["poly"], p["width"]) != p["rev_poly"]:
+            bad.append("%s: rev(%0*X) = %0*X != rev_poly %0*X"
+                       % (key, p["width"] // 4, p["poly"], p["width"] // 4,
+                          rev_bits(p["poly"], p["width"]),
+                          p["width"] // 4, p["rev_poly"]))
         rows = crc_table(p["rev_poly"], p["width"],
                          SLICES if key == "crc64-xz" else 1)
         got = catalogue_check(rows, p["width"], p["init"], p["xorout"])

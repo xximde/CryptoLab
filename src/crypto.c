@@ -44,6 +44,10 @@ static const crypto_crc_params cf_crc32_params = {
 static const crypto_crc_params cf_crc32c_params = {
     0x1EDC6F41ull, 0xFFFFFFFFull, 0xFFFFFFFFull, 32u, 1u, 1u, 0xE3069283ull,
 };
+static const crypto_crc_params cf_crc64_xz_params = {
+    0x42F0E1EBA9EA3693ull, 0xFFFFFFFFFFFFFFFFull, 0xFFFFFFFFFFFFFFFFull, 64u,
+    1u, 1u, 0x995DC9BBDF1939FAull,
+};
 #endif
 
 static const crypto_algorithm crypto_registry[] = {
@@ -1110,6 +1114,22 @@ static const crypto_algorithm crypto_registry[] = {
             .ctx_update = cf_crc32c_ctx_update,
             .ctx_finalize = cf_crc32c_ctx_finalize,
             .ctx_clear = cf_crc32c_ctx_clear,
+        },
+    },
+    {
+        .name = "crc64-xz",
+        .type = CRYPTO_ALG_CHECKSUM,
+        .checksum = {
+            .output_size = CF_CRC64_XZ_OUT_SIZE,
+            .context_size = CF_CRC64_XZ_CTX_SIZE,
+            .context_alignment = CF_CRC64_XZ_CTX_ALIGN,
+            .params = &cf_crc64_xz_params,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING,
+            .checksum = cf_crc64_xz_checksum,
+            .ctx_init = cf_crc64_xz_ctx_init,
+            .ctx_update = cf_crc64_xz_ctx_update,
+            .ctx_finalize = cf_crc64_xz_ctx_finalize,
+            .ctx_clear = cf_crc64_xz_ctx_clear,
         },
     },
 #endif

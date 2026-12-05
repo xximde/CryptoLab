@@ -5,6 +5,6 @@ src/kernels/** -text
 # SHA-256 digests are pinned in FOUNDATION_MANIFEST.json and in the suites.
 src/foundation/** -text
 tests/foundation/data/** -text
-# Same rule for the test-only oracles (D-3, RD-1): ORACLE_MANIFEST.json pins
-# the upstream bytes, so a checkout must not re-normalise their line endings.
+# Same rule for the test-only oracles (D-3, RD-1, RD-8): ORACLE_MANIFEST.json
+# pins the upstream bytes, so a checkout must not re-normalise their line endings.
 tests/oracle/** -text

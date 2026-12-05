@@ -239,11 +239,28 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
    проверяется независимой bit-by-bit формой и опубликованными KAT'ами
    (`tests/foundation/test_crc.c`), воспроизводимость таблицы — гейтом
    `check_crc_tables`.
-8. **crc64-xz.** `crc64_slow.c` в 5.8.5 нет. Меньший standalone-источник —
-   `src/liblzma/check/crc64_small.c` + `crc64_table_le.h`, с патчем: убрать
-   `__attribute__((__constructor__))` (`:18-20`) и `mythread_once()` (`:43-45`),
-   заменить мутабельный `static uint64_t crc64_table[256]` (`:15`) на const-таблицу.
-   Полином `0xC96C5795D7870F42` (`:24`). **Статус: READY-WITH-PATCH.**
+8. **crc64-xz.** **Закрыто RD-8 (2026-12-05), без единого патча к upstream.**
+   Набросок этого раздела предполагал взять `crc64_small.c` и вычистить в нём
+   `__attribute__((__constructor__))` (`:18-20`), `mythread_once()` (`:43-45`) и
+   мутабельный `static uint64_t crc64_table[256]` (`:15`). Фактически так не
+   сделано: библиотека не содержит кода XZ вообще, поэтому править upstream
+   нечего. Реализация — собственный `src/foundation/wrappers/crc/cf_crc.c` со
+   `static const uint64_t cf_crc64_xz_tab[4][256]`
+   (`cf_crc64_xz_table.h`, дайджест слов
+   `099e9f85a09f5a71641905e3214ac565b63647049baa2dc362102fb16fb0bf77`), а
+   байт-идентичные `crc64_small.c` и `crc64_table_le.h` из
+   xz@`4ff438ec456af147cd881dc2e168c7d555ef5b51` (это **5.8.2beta**, а не 5.8.5,
+   как было написано ниже; `crc64_slow.c` в дереве нет и сейчас) служат только
+   тестовым дифференциалом в `tests/oracle/xz-crc64/`. Конструктор и
+   `mythread_once` в оракуле не трогались: shim-`check.h` оставляет
+   `HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR` неопределённым и заменяет
+   `mythread_once(f)` на безусловный `(f())`, чего достаточно для однопоточного
+   теста без изменения upstream-файла. Полином в дескрипторе —
+   `0x42F0E1EBA9EA3693` (нормальная форма), отражённая форма
+   `0xC96C5795D7870F42` (`crc64_small.c:24` шагает именно ею); значение
+   `0x42F0B113DF78E16E`, которое встречалось в рабочих заметках как нормальная
+   форма XZ, — ошибка транскрипции, `rev64` от неё не даёт константы XZ
+   (раздел 35.4 отчёта). **Статус: INTEGRATED (2026-12-05).**
 9. **xxHash / rapidhash.** xxHash: только `xxhash.{c,h}`, исключаем
    `xxh_x86dispatch.c`; SIMD выбирается препроцессором (`xxhash.h:2688-2725`),
    для `-pedantic` нужен `-DXXH_FORCE_MEMORY_ACCESS=0` (`:1563-1565`, memcpy-форма
@@ -285,7 +302,7 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 | BLAKE3 | shim вместо `blake3_dispatch.c` | READY (own shim) |
 | BearSSL (AES, AES-GCM, AES-CTR) | ECB только через внутренний API | READY |
 | Argon2 | defines + обязанности wrapper'а, вероятный P-A1 | READY-WITH-PATCH |
-| xz crc64 | const-таблица вместо constructor | READY-WITH-PATCH |
+| xz crc64 | const-таблица вместо constructor | **закрыто 2026-12-05 (RD-8)**: библиотека — собственный код, XZ оставлен байт-идентичным только как тестовый оракул; патчей нет |
 | libcrc crc32 | фиксация сгенерированной таблицы | **импортировано 2026-12-05 (RD-7)**: только как Development-time генератор, объектов в библиотеке нет |
 | Ascon | `-D`-ренейминг, v1.3 | READY-WITH-PATCH |
 | SipHash | выбрать veorq vs libsodium | открыт (мелочь) |

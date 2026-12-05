@@ -1,18 +1,21 @@
 /*
- * Foundation wrapper tests: checksum family (crc32, crc32c).
+ * Foundation wrapper tests: checksum family (crc32, crc32c, crc64-xz).
  * Group H suite -- exercises src/foundation/wrappers/crc/ (RD-7, RD-8).
  *
  * Expectation sources, in the order of strength:
  *   1. Published catalogue constants, read back out of the descriptor's own
- *      params: check value CRC("123456789") (0xCBF43926, 0xE3069283), init and
- *      xorout all-ones, refin = refout = 1, and the normal-form polynomial. The
- *      test asserts the params themselves, so a descriptor cannot be quietly
- *      re-pointed at a different catalogue row.
+ *      params: check value CRC("123456789") (0xCBF43926, 0xE3069283,
+ *      0x995DC9BBDF1939FA), init and xorout all-ones for the register width,
+ *      refin = refout = 1, and the normal-form polynomial. The test asserts the
+ *      params themselves, so a descriptor cannot be quietly re-pointed at a
+ *      different catalogue row.
  *   2. Published digests of specific messages: CRC-32("The quick brown fox
  *      jumps over the lazy dog") = 0x414FA339 and CRC-32("abc") = 0x352441C2,
  *      both widely printed alongside the algorithm definition. Only values with
  *      an external source are hard-coded here; nothing is checked against the
- *      implementation that produces it.
+ *      implementation that produces it. CRC-64/XZ has no such widely published
+ *      fox/abc value, so its rows carry NULL anchors and the catalogue check
+ *      value plus the corpus below carry the weight.
  *   3. A table-free, bit-by-bit CRC computed inside this test from the
  *      descriptor parameters alone -- the reversed polynomial is derived from
  *      the normal-form polynomial the catalogue publishes, so this expectation
@@ -22,14 +25,19 @@
  *      index and a 1-bit walking across a 64-byte message.
  *      This is what would catch a wrong table entry, a wrong reflection or a
  *      broken composition rule.
+ *   4. For CRC-64/XZ only: the byte-identical upstream table
+ *      tests/oracle/xz-crc64/crc64_table_le.h is included and all 1024 of its
+ *      words required to equal the shipped ones (owner decision RD-8 pins that
+ *      file as the provenance of the values), and
+ *      tests/foundation/test_oracle_xz_crc64.c drives XZ's own compiled
+ *      lzma_crc64() as a live differential oracle.
  *
- * The frozen table values are checked in-suite by test_tables(): every word is
- * re-derived from the descriptor's polynomial and the whole table is hashed
- * against the SHA-256 recorded in its header. gen_crc_tables.py reproduces the
- * same values from the parameters (and, with --precalc/--xz-table, against the
- * libcrc generator and the pinned upstream XZ header); crc64-xz gets a live
- * differential against XZ's own module in
- * tests/foundation/test_oracle_xz_crc64.c.
+ * The frozen table values are checked in-suite by test_tables() and
+ * test_table64(): every word is re-derived from the descriptor's polynomial and
+ * the whole table is hashed against the SHA-256 recorded in its header.
+ * gen_crc_tables.py reproduces the same values from the parameters (and, with
+ * --precalc/--xz-table, against the libcrc generator and the pinned upstream XZ
+ * header).
  *
  * No constant-time claim: CRCs are unkeyed error-detection codes over public
  * data (class N).
@@ -41,7 +49,13 @@
 #include "cf_crc.h"
 #include "cf_crc32_table.h"
 #include "cf_crc32c_table.h"
+#include "cf_crc64_xz_table.h"
 #include "crypto.h"
+
+/* XZ's own crc64_table_le.h, byte-identical (RD-8 provenance copy). It defines
+ * the const object, not a macro, so this include is what pulls 8 KiB of
+ * upstream table into this test TU; no library object sees it. */
+#include "crc64_table_le.h"
 
 static int fails;
 static int checks;
@@ -61,9 +75,14 @@ static int checks;
  * context without growing this one is a compile error. */
 #define CTX_MAX 32u
 
+/* Wider than any output this family produces: the "oversized output buffer"
+ * probe below needs a length strictly greater than the largest output_size,
+ * which is 8 for CRC-64/XZ. */
+#define OUT_MAX 16u
+
 static uint8_t buf[MAXIN];
-static uint8_t got[8];
-static uint8_t other[8];
+static uint8_t got[OUT_MAX];
+static uint8_t other[OUT_MAX];
 
 struct crc_alg {
     const char *name;
@@ -71,19 +90,28 @@ struct crc_alg {
     size_t ctx_size;
     size_t ctx_align;
     uint64_t poly_normal;
+    uint64_t poly_reflected;
+    uint64_t init_value;
+    uint64_t xor_value;
+    uint32_t width;
     uint64_t check_value;
     const char *fox; /* non-NULL only where a published digest exists */
-    uint32_t fox_crc;
+    uint64_t fox_crc;
     const char *abc;
-    uint32_t abc_crc;
+    uint64_t abc_crc;
 };
 
 static const struct crc_alg algs[] = {
     { "crc32", 4u, CF_CRC32_CTX_SIZE, CF_CRC32_CTX_ALIGN, 0x04C11DB7ull,
-      0xCBF43926ull, "The quick brown fox jumps over the lazy dog",
-      0x414FA339u, "abc", 0x352441C2u },
+      0xEDB88320ull, 0xFFFFFFFFull, 0xFFFFFFFFull, 32u, 0xCBF43926ull,
+      "The quick brown fox jumps over the lazy dog", 0x414FA339ull,
+      "abc", 0x352441C2ull },
     { "crc32c", 4u, CF_CRC32C_CTX_SIZE, CF_CRC32C_CTX_ALIGN, 0x1EDC6F41ull,
-      0xE3069283ull, NULL, 0u, NULL, 0u },
+      0x82F63B78ull, 0xFFFFFFFFull, 0xFFFFFFFFull, 32u, 0xE3069283ull,
+      NULL, 0u, NULL, 0u },
+    { "crc64-xz", 8u, CF_CRC64_XZ_CTX_SIZE, CF_CRC64_XZ_CTX_ALIGN,
+      0x42F0E1EBA9EA3693ull, 0xC96C5795D7870F42ull, 0xFFFFFFFFFFFFFFFFull,
+      0xFFFFFFFFFFFFFFFFull, 64u, 0x995DC9BBDF1939FAull, NULL, 0u, NULL, 0u },
 };
 
 static const crypto_algorithm *alg(const char *name) {
@@ -188,15 +216,13 @@ static void test_descriptors(void) {
               "every advertised op is present");
         /* The catalogue row itself. */
         CHECK(p->polynomial == e->poly_normal, "polynomial matches the catalogue");
-        CHECK(p->width_bits == 32u, "width_bits is 32");
-        CHECK(p->init_value == 0xFFFFFFFFull, "init_value all ones");
-        CHECK(p->xor_value == 0xFFFFFFFFull, "xor_value all ones");
+        CHECK(p->width_bits == e->width, "width_bits matches the catalogue");
+        CHECK(p->init_value == e->init_value, "init_value all ones for the width");
+        CHECK(p->xor_value == e->xor_value, "xor_value all ones for the width");
         CHECK(p->refin == 1u && p->refout == 1u, "refin and refout set");
         CHECK(p->check_value == e->check_value, "check_value published");
         (void)snprintf(tag, sizeof tag, "%s reflected poly", e->name);
-        CHECK(reflect_bits(p->polynomial, p->width_bits) ==
-                  ((e->poly_normal == 0x04C11DB7ull) ? 0xEDB88320ull
-                                                     : 0x82F63B78ull),
+        CHECK(reflect_bits(p->polynomial, p->width_bits) == e->poly_reflected,
               tag);
     }
 }
@@ -398,6 +424,106 @@ static void test_tables(void) {
 }
 
 /* ------------------------------------------------------------------ */
+/* the CRC-64/XZ slice-by-4 table                                      */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The same two expectations as test_tables(), in the shape this table has:
+ * four slices of 256 words of 64 bits. Slice 0 is the byte index table, slice s
+ * is slice s-1 pushed through eight more shift-register steps, which is the
+ * construction that makes a four-byte step equal four one-byte steps. Nothing
+ * here reads the shipped header or the generator.
+ *
+ * The third expectation is the provenance one RD-8 asks for: the upstream
+ * crc64_table_le.h kept in tests/oracle/xz-crc64/ is included above, so all
+ * 1024 of its words are compared with the words that actually ship.
+ */
+static void test_table64(void) {
+    /* The digest RD-8 records in cf_crc64_xz_table.h. */
+    static const char tab64_digest[] =
+        "099e9f85a09f5a71641905e3214ac565b63647049baa2dc362102fb16fb0bf77";
+    static uint64_t derived[4][256];
+    static uint8_t le[4u * 256u * 8u];
+    static uint8_t dg[32];
+    static char hex[65];
+    /* reflect(0x42F0E1EBA9EA3693, 64): the ECMA-182 polynomial XZ documents. */
+    const uint64_t poly = 0xC96C5795D7870F42ull;
+    const crypto_algorithm *s = alg("sha256");
+    char tag[128]; /* room for a full 64-character digest in the message */
+    size_t i, w, n;
+    uint32_t k;
+    SECTION("crc64-xz table");
+    CHECK(s != NULL, "sha256 available for the table digest");
+    for (i = 0; i < 256u; i++) {
+        uint64_t v = (uint64_t)i;
+        for (k = 0; k < 8u; k++) v = (v & 1u) ? ((v >> 1) ^ poly) : (v >> 1);
+        derived[0][i] = v;
+    }
+    for (w = 1u; w < 4u; w++) {
+        for (i = 0; i < 256u; i++) {
+            uint64_t v = derived[w - 1u][i];
+            for (k = 0; k < 8u; k++) v = (v & 1u) ? ((v >> 1) ^ poly) : (v >> 1);
+            derived[w][i] = v;
+        }
+    }
+    /* Slice 0[1] is the value crc64_small.c's own generator prints first after
+     * zero, so this single anchor ties the derivation above to upstream's. */
+    CHECK(derived[0][1] == 0xB32E4CBE03A75F6Full,
+          "slice 0 index 1 is the published CRC-64/XZ step value");
+    n = 0;
+    for (w = 0; w < 4u; w++) {
+        for (i = 0; i < 256u; i++) {
+            checks++;
+            if (cf_crc64_xz_tab[w][i] != derived[w][i]) {
+                fails++;
+                (void)snprintf(tag, sizeof tag,
+                               "cf_crc64_xz_tab[%zu][%zu] = %016llX, polynomial "
+                               "gives %016llX", w, i,
+                               (unsigned long long)cf_crc64_xz_tab[w][i],
+                               (unsigned long long)derived[w][i]);
+                printf("FAIL %s\n", tag);
+            }
+            checks++;
+            if (cf_crc64_xz_tab[w][i] != lzma_crc64_table[w][i]) {
+                fails++;
+                (void)snprintf(tag, sizeof tag,
+                               "cf_crc64_xz_tab[%zu][%zu] != upstream table "
+                               "[%016llX vs %016llX]", w, i,
+                               (unsigned long long)cf_crc64_xz_tab[w][i],
+                               (unsigned long long)lzma_crc64_table[w][i]);
+                printf("FAIL %s\n", tag);
+            }
+            le[n++] = (uint8_t)(cf_crc64_xz_tab[w][i] & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 8) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 16) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 24) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 32) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 40) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 48) & 0xFFu);
+            le[n++] = (uint8_t)((cf_crc64_xz_tab[w][i] >> 56) & 0xFFu);
+        }
+    }
+    CHECK(n == sizeof le, "every word was serialized for the digest");
+    if (s == NULL) return;
+    if (s->hash.hash(dg, 32u, le, sizeof le) != CRYPTO_OK) {
+        fails++;
+        checks++;
+        printf("FAIL sha256 over crc64-xz table rejected\n");
+        return;
+    }
+    for (i = 0; i < 32u; i++) {
+        (void)snprintf(hex + i * 2u, 3, "%02x", (unsigned)dg[i]);
+    }
+    checks++;
+    if (strcmp(hex, tab64_digest) != 0) {
+        fails++;
+        (void)snprintf(tag, sizeof tag, "crc64-xz table digest %s != pinned",
+                       hex);
+        printf("FAIL %s\n", tag);
+    }
+}
+
+/* ------------------------------------------------------------------ */
 /* streaming lifecycle                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -545,6 +671,10 @@ static void test_negative(void) {
 int main(void) {
     _Static_assert(CTX_MAX >= CF_CRC32_CTX_SIZE, "CTX_MAX below crc32 context");
     _Static_assert(CTX_MAX >= CF_CRC32C_CTX_SIZE, "CTX_MAX below crc32c context");
+    _Static_assert(CTX_MAX >= CF_CRC64_XZ_CTX_SIZE,
+                   "CTX_MAX below crc64-xz context");
+    _Static_assert(OUT_MAX > CF_CRC64_XZ_OUT_SIZE,
+                   "OUT_MAX must exceed every output size the oversized probe uses");
     fill_buf();
     CHECK(buf[0] == 0xDBu && buf[1] == 0xF1u && buf[2] == 0x08u &&
               buf[3] == 0x33u && buf[40] == 0x9Bu,
@@ -553,6 +683,7 @@ int main(void) {
     test_anchors();
     test_against_bitwise();
     test_tables();
+    test_table64();
     test_streaming();
     test_negative();
     if (fails == 0) printf("CRC_ALL_PASS checks=%d\n", checks);

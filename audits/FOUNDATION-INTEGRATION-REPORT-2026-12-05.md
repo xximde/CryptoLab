@@ -17,36 +17,44 @@ Foundation-слой CryptoLab собран, собирается и проход
 - Импортировано 11 upstream-компонентов: 112 файлов кода, 45 645 строк
   (раздел 33). Каждый закреплён манифестом `FOUNDATION_MANIFEST.json` с
   ревизией, лицензией и SHA-256 каждого файла; патчей к исходному коду
-  upstream — 0 (раздел 9). Из 11 компонентов 10 участвуют в сборке;
+  upstream — 14 из 129 закреплённых файлов (раздел 9). Из 11 компонентов 10
+  участвуют в сборке;
   `libcrc` импортирован как Development-time генератор таблицы (RD-7) и не
   входит ни в одну цель сборки, поэтому его исходники не создают объектов.
-- Собственный код: 41 wrapper-файл (8 712 строк), 2 файла common (220),
-  публичный API и реестр (2 356), тесты (10 238), гейты (3 820) — раздел 34.
-- В реестре 57 записей: 3 существующие PQ-записи и 54 новых Foundation ID.
+  Вне этих 11 компонентов, только в тестовой подсистеме, лежат 2 файла XZ
+  (580 строк) как дифференциальный оракул RD-8 и 4 файла Monocypher (3 952
+  строки) как оракул RD-1; ни один их символ не попадает в библиотеку
+  (гейт `check_static_link`, разделы 35.3, 35.4).
+- Собственный код: 42 wrapper-файла (9 126 строк), 2 файла common (220),
+  публичный API и реестр (2 376), тесты (10 532), гейты (3 820) — раздел 34.
+- В реестре 58 записей: 3 существующие PQ-записи и 55 новых Foundation ID.
   Ни одного неутверждённого алгоритма, ни одной классической асимметрии кроме
   AES/AES-GCM (D-4) и ни одного нового экспортируемого символа (D-10).
-- 30 тестов CTest в `build-foundation` (перечислено 2026-12-05): 13 наборов
-  Foundation (`test_cf_util` + 12 `test_foundation_*`), oracle-набор
-  `test_oracle_monocypher`, `test_crypto`, 2 PQ-KAT (`test_kat_mlkem`,
-  `test_kat_mldsa`), `test_threads` и 12 гейтов (добавлен
-  `check_crc_tables`). В сборках без
-  Monocypher-оракула — 29. Замерено 2026-12-05
-  после импорта crc32/crc32c: GCC-default 29/30, GCC Release 29/30,
-  Clang Release 29/30, Clang UBSan 29/30, Clang ASan 29/30,
-  `CRYPTO_STACK_USAGE=ON` 29/30; GCC Debug 28/29, Clang Debug 28/29,
-  `CRYPTO_TEST_RNG=ON` 28/29. Единственный FAIL везде один и тот же —
+- 31 тест CTest в `build-foundation` (перечислено 2026-12-05): 13 наборов
+  Foundation (`test_cf_util` + 12 `test_foundation_*`), два oracle-набора
+  (`test_oracle_monocypher`, `test_oracle_xz_crc64`), `test_crypto`,
+  2 PQ-KAT (`test_kat_mlkem`, `test_kat_mldsa`), `test_threads` и 12 гейтов
+  (`check_crc_tables` добавлен RD-7). В сборках без Monocypher-оракула — 30
+  (в `CRYPTO_STACK_USAGE=ON` — 31 за счёт `stack_analysis`), в `build-off` — 14.
+  Замерено 2026-12-05
+  после импорта crc32/crc32c и после RD-8: GCC-default 30/31, GCC Release 30/31,
+  Clang Release 30/31, Clang UBSan 30/31, Clang ASan 30/31,
+  `CRYPTO_STACK_USAGE=ON` 30/31; GCC Debug 29/30, Clang Debug 29/30,
+  `CRYPTO_TEST_RNG=ON` 29/30. Единственный FAIL везде один и тот же —
   `check_portability` с 1140 находками в `src/kernels/sntrup1277/…/cryptoint`,
-  то есть открытое решение владельца; ни импорт xxHash, ни импорт rapidhash
-  находки не добавляют (разделы 32, 35.2). `build-off` (PQ-only) — 13/14, тот же
-  единственный FAIL.
+  то есть открытое решение владельца; ни импорт xxHash, ни импорт rapidhash,
+  ни libcrc, ни XZ-оракул находки не добавляют (разделы 32, 35.2, 35.3, 35.4).
+  `build-off` (PQ-only) — 13/14, тот же единственный FAIL.
 - Локальные upstream-блокеры закрыты (отчёт
   `audits/FOUNDATION-BLOCKERS-2026-12-05.md`), внешние блокеры вынесены в
   раздел 32 как решения владельца.
 - Foundation НЕ объявляется завершённым: часть утверждённых ID остаётся
-  BLOCKED (sha512-224/256, xchacha20*, aes-*-gcm-siv, aegis256) или не
-  начата (crc64-xz — стадия 3 по RD-8; crc32 и crc32c закрыты RD-7), выбор
-  источника SipHash открыт, а обязательные проверки CT и
-  дифференциального оракула для Foundation не выполнены (разделы 20, 21).
+  BLOCKED (sha512-224/256, xchacha20*, aes-*-gcm-siv, aegis256); из позиции
+  стадии 3 закрыты crc32, crc32c (RD-7) и crc64-xz (RD-8); выбор
+  источника SipHash открыт, а обязательная проверка CT для Foundation
+  не выполнена (разделы 20, 21). Дифференциальный оракул закрывает
+  шесть операций Monocypher и crc64-xz против XZ (разделы 35.3, 35.4), но не
+  остальные строки реестра.
   Итоговый статус — PARTIAL.
 
 ---
@@ -83,8 +91,8 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | siphash | veorq/SipHash | 2 | 207 | 3 | blake |
 | xxhash | Cyan4973/xxHash 0.8.4 | 2 | 7 570 | 2 | xxhash |
 | rapidhash | Nicoshev/rapidhash v3 | 1 | 574 | 2 | rapidhash |
-| libcrc | libcrc `7719e2112a9a` (Development-time, RD-7) | 5 | 473 | 4 | crc |
-| **итого** | 11 компонентов | **112** | **45 645** | **41** | 11 наборов + rng |
+| libcrc | libcrc `7719e2112a9a` (Development-time, RD-7) + таблица XZ по значению (RD-8) | 5 | 473 | 5 | crc |
+| **итого** | 11 компонентов | **112** | **45 645** | **42** | 11 наборов + rng |
 
 Собственный слой: `src/foundation/common/` (2 файла: `cf_util.c`, плюс
 заголовки), `src/foundation/wrappers/<component>/`, обёртка системного RNG
@@ -98,7 +106,7 @@ dанных KAT и генераторов таблиц).
 
 ## 4. Полный список registry ID
 
-Из `src/crypto.c`, по факту сборки (57 записей, тип берётся из дескриптора):
+Из `src/crypto.c`, по факту сборки (58 записей, тип берётся из дескриптора):
 
 - KEM/sign (PQ, без изменений): `kem_ml1024`, `sign_ml87`, `kem_sntrup1277`
 - RNG: `system-rng`
@@ -118,9 +126,10 @@ dанных KAT и генераторов таблиц).
   `rapidhash` (добавлен 2026-12-05, RD-9)
 - Checksum: `crc32`, `crc32c` (добавлены 2026-12-05, RD-7; таблица CRC-32
   выведена генератором libcrc, таблица CRC-32C — собственным детерминированным
-  генератором, `crc64-xz` относится к RD-8)
+  генератором) и `crc64-xz` (добавлен 2026-12-05, RD-8; значения таблицы XZ,
+  значения таблицы XZ, slice-by-4, собственный заголовок с символами `cf_*`)
 
-Итого 54 Foundation ID из утверждённого списка §5.1–5.7; ни один не
+Итого 55 Foundation ID из утверждённого списка §5.1–5.7; ни один не
 добавлен по собственной инициативе.
 
 ---
@@ -131,7 +140,7 @@ dанных KAT и генераторов таблиц).
 |---|---|---|
 | `sha512-224`, `sha512-256` | наличие инстанса в выбранной ревизии HACL* не подтверждено | BLOCKED |
 | `crc32`, `crc32c` | закрыто RD-7: таблица выведена генератором libcrc на пин-ревизии (только на этапе разработки), в библиотеке — собственный модуль C17 со `static const` таблицей; воспроизводимость подтверждена и `precalc`, и независимым Python-генератором, дайджесты слов закреплены (раздел 35.3) | INTEGRATED (2026-12-05) |
-| `crc64-xz` | источник и способ фиксации утверждены RD-8; собственный заголовок со значениями таблицы XZ, байт-идентичный upstream-файл как источник происхождения, дифференциал против изолированного upstream-модуля | NOT STARTED (стадия 3, RD-8) |
+| `crc64-xz` | закрыто RD-8: собственный заголовок `cf_crc64_xz_table.h` несёт значения таблицы XZ (4 × 256 слов, slice-by-4) под символом `cf_*`; байт-идентичные `crc64_small.c` и `crc64_table_le.h` закреплены `ORACLE_MANIFEST.json` и служат только дифференциальным оракулом в `test_oracle_xz_crc64`; все 1 024 значения сверяются автоматически тремя независимыми путями, дайджест слов закреплён; инфраструктура XZ в производство не импортирована (раздел 35.4) | INTEGRATED (2026-12-05) |
 | `xchacha20`, `xchacha20-poly1305` | кандидат — libsodium, выбор не утверждён | BLOCKED |
 | `aes-128/192/256-gcm-siv` | upstream-кандидат имеет блокеры (см. FOUNDATION-BLOCKERS §8.1) | BLOCKED |
 | `aegis256` | источник не утверждён | BLOCKED |
@@ -471,6 +480,15 @@ upstream друг от друга (D-6).
   Статус по всем Foundation ID в колонке дифференциальных проверок — NOT RUN,
   а не PASS.
 
+Поправка 2026-12-05 (после RD-1 и RD-8). Раздел написан до импорта оракулов и
+оставлен как запись того момента. Фактическое состояние сейчас:
+`test_oracle_monocypher` — `ORACLE_MONOCYPHER_ALL_PASS checks=3 644` (шесть
+операций: blake2b, blake2b-keyed, poly1305, chacha20, chacha20-poly1305,
+argon2id derive), `test_oracle_xz_crc64` — `ORACLE_XZ_CRC64_PASS checks=130`
+(одна операция: crc64-xz). Оба — только тестовая подсистема, ни один их символ
+не попадает в библиотеку (§35.3, §35.4). Остальные Foundation ID в этой колонке
+по-прежнему NOT RUN, и именно поэтому статус §24 остаётся PARTIAL.
+
 ---
 
 ## 21. Результаты CT validation
@@ -572,8 +590,8 @@ upstream друг от друга (D-6).
 | отсутствие изменяемых глобалов/TLS | гейт | гейт | гейт |
 | два экспорта | гейт | гейт | гейт |
 | ASan/UBSan | PASS | PASS | PASS |
-| CT-аудит | NOT RUN | NOT RUN | INHERITED (отчёлы кампании) |
-| дифференциальный oracle | NOT RUN (Monocypher не добавлен) | — | PASS (65 проверок) |
+| CT-аудит | NOT RUN | NOT RUN | INHERITED (отчёты кампании) |
+| дифференциальный oracle | PASS для 7 записей реестра (6 операций через Monocypher, RD-1; `crc64-xz` через XZ, RD-8), NOT RUN для остальных | — | PASS (65 проверок) |
 | stack usage | PASS (`stack_analysis`) | PASS | PASS |
 
 ---
@@ -603,7 +621,9 @@ upstream друг от друга (D-6).
 cmake -S . -B build-found -G Ninja -DCMAKE_C_COMPILER=F:/System/mingw64/bin/gcc.exe \
       -DCRYPTO_FOUNDATION=ON
 cmake --build build-found
-ctest --test-dir build-found -L foundation              # 10 наборов Foundation
+ctest --test-dir build-found -L foundation              # 18 тестов Foundation
+ctest --test-dir build-found -L crc                     # 3 теста (набор, гейт, оракул)
+ctest --test-dir build-found -L oracle                  # 2 теста (Monocypher, XZ CRC-64)
 ctest --test-dir build-found -L hacl_keccak             # один компонент
 ctest --test-dir build-found -L tier0                   # инфраструктура и гейты
 ctest --test-dir build-found -L pq                      # только PQ, без Foundation
@@ -629,7 +649,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
   `verify_sha256`);
 - ни один из 14 диффов не относится к PQ;
 - `src/crypto.c` вырос массивом реестра: 3 PQ-записи остались на своих местах
-  и с теми же дескрипторами, добавлены 54 Foundation-записи;
+  и с теми же дескрипторами, добавлены 55 Foundation-записи;
 - `src/random.c` изменён в объёме, который не меняет поведение PQ-ядер
   (системный RNG как запись реестра + тот же OS-путь);
 - три PQ-suite (`test_crypto`, `test_kat_mlkem`, `test_kat_mldsa`) и
@@ -665,8 +685,10 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 - CT-утверждения для Foundation не измерены: есть только структурные
   аргументы (раздел 21).
-- Дифференциальный oracle не подключён (раздел 20) — единственная системная
-  брешь в покрытии, кроме заблокированных ID.
+- Дифференциальный oracle покрывает 7 записей реестра из 58: шесть через
+  Monocypher (RD-1) и `crc64-xz` через XZ (RD-8) — раздел 20 с поправкой.
+  Остальные Foundation ID остаются без внешней сверки; это главная брешь в
+  покрытии помимо заблокированных ID.
 - Проверка утечек не выполняется (LSan на Windows нет); OOM-пути собственного
   кода не существует, но upstream-пути с аллокациями под утечки не проверялись.
 - Linux-путь (`getrandom`) не исполнялся: нет WSL/Docker на хосте, только
@@ -688,7 +710,8 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
    спецификаций, реестров, матриц и документации — стадия 4.
 2. ~~`crc32c` — выбор источника~~ — закрыто RD-7: таблица получается
    собственным детерминированным генератором с фиксацией параметров и
-   SHA-256 результата; реализация — стадия 3.
+   SHA-256 результата; реализация выполнена (стадия 3, раздел 35.3). Источник
+   значений `crc64-xz` закрыт тем же этапом по RD-8 (раздел 35.4).
 3. `xchacha20`, `xchacha20-poly1305` — RD-6 утверждает исследование
    изолированного импорта из libsodium (без `sodium_init()`, без скрытой
    глобальной инициализации, без runtime-dispatch); если изолированный импорт
@@ -716,7 +739,8 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
    не используется, семантика зафиксирована векторами (раздел 35.2).
 10. Push — по-прежнему запрещён и не выполнялся. Коммиты разрешены RD-12 и
    выполнены: `1efa11b` (baseline), `27f35f9` (RD-14), `9297797` (гейт D-8),
-   `e6f7224` (RD-1), `e0bd1db` (RD-2).
+   `e6f7224` (RD-1), `e0bd1db` (RD-2), `20b0ee1` (RD-9), `f3796b4` (RD-7);
+   RD-8 оформляется отдельным логическим коммитом, как и просил владелец.
 
 ---
 
@@ -749,23 +773,45 @@ source(s) not part of this configuration» (3 файла, находок 0).
 Отдельно PQ-импорт (без изменений, для полноты картины): 171 файл в
 `src/kernels/**`.
 
+RD-8 не добавляет ни одного компонента в `src/foundation/upstream/` — счётчики
+таблицы выше остаются прежними (пересчёт 2026-12-05 подтвердил 112 / 45 645).
+Исходники XZ для CRC-64 лежат только в тестовой подсистеме,
+`tests/oracle/xz-crc64/`: `crc64_small.c` (57 строк) и `crc64_table_le.h`
+(523 строки) — байт-идентичные upstream-файлы, 580 строк кода upstream; рядом
+лежат собственный шим `check.h` (44 строки), `COPYING.0BSD` и
+`ORACLE_MANIFEST.json`. Ни один из этих файлов не входит ни в одну цель сборки
+библиотеки. В счётчиках §34 они не учтены: копия upstream — не собственный код,
+а `check.h` лежит вне пяти перечисленных там слоёв; из RD-8 в §34 попадают
+только `tests/foundation/test_oracle_xz_crc64.c` (163 строки) и рост
+wrapper/API-слоёв.
+
 ---
 
 ## 34. Количество собственных строк
 
-| Слой | файлов | строк |
-|---|---|---|
-Пересчёт 2026-12-05 после импорта crc32/crc32c (RD-7) физическими строками;
-`tests/foundation/*.c` — это 13 Foundation-наборов плюс oracle Monocypher.
+Пересчёт 2026-12-05 после RD-8 физическими строками; `tests/foundation/*.c` —
+это 13 Foundation-наборов плюс два oracle-набора (Monocypher и XZ CRC-64).
 
 | Слой | файлов | строк |
 |---|---|---|
-| `src/foundation/wrappers/**` | 41 | 8 712 |
+| `src/foundation/wrappers/**` | 42 | 9 126 |
 | `src/foundation/common/**` | 2 | 220 |
-| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 356 |
-| `tests/foundation/*.c` | 14 | 10 238 |
+| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 376 |
+| `tests/foundation/*.c` | 15 | 10 532 |
 | `tests/*.py` (гейты) | 9 | 3 820 |
-| **итого собственного кода** | **74** | **25 346** |
+| **итого собственного кода** | **76** | **26 074** |
+
+Вне этих пяти слоёв лежат собственные генераторы данных под
+`tests/foundation/data/`: `crc/gen_crc_tables.py` (387 строк, RD-7/RD-8) и
+`rapidhash/gen_rapidhash_vectors.py` (282 строки, RD-9) — 2 файла, 669 строк.
+Они не компилируются и не входят ни в один из перечисленных слоёв;
+`check_crc_tables` запускает первый из них как гейт CTest.
+
+Прирост RD-8 к таблице выше: wrapper +1 файл / +414 строк (`cf_crc64_xz_table.h`
+301 новый, `cf_crc.c` 219 → 321, `cf_crc.h` 73 → 84; всего 8 712 → 9 126),
+реестр +20 (`src/crypto.c`), тесты +294 (`test_crc.c` 561 → 692,
+`test_oracle_xz_crc64.c` 163 новый). Итог собственного кода: 74 → 76 файлов,
+25 346 → 26 074 строк.
 
 ---
 
@@ -908,7 +954,7 @@ SHA-256 `7132970cbf93b36b…`). `verify_foundation.py --provenance` перечи
 файлы из bundle: «PROVENANCE libcrc: bundle verified, 6 upstream file(s)
 match», `provenance problems: 0`. Все 6 файлов байт-в-байт равны blob'ам
 `git cat-file -p <rev>:<path>` (архивные пути `precalc/*`, `include/checksum.h`).
-Важная поправка, записанная в манифест: рабочийtree клона на этой машине имеет
+Важная поправка, записанная в манифест: рабочее дерево клона на этой машине имеет
 CRLF из-за глобального `core.autocrlf=true`, поэтому сверка по клону даёт
 другие дайджесты; источником байт-идентичности является архив GitHub и blob
 репозитория, а не checkout.
@@ -929,6 +975,7 @@ SHA-256 по little-endian сериализации слов таблицы: crc
 
 Гейт зарегистрирован в CTest как `check_crc_tables` (метки
 `foundation;crc;tier1`) и вызывает `gen_crc_tables.py check --only crc32,crc32c`
+(в RD-8 суффикс `--only` убран, гейт покрывает все три таблицы — §35.4)
 без внешних файлов-эвиденций, поэтому падает на любом дрейфе заголовка; физическая
 проверка сделана — в `cf_crc32c_table.h` изменён регистр одного слова в шапке,
 гейт `FAILED` (текст шапки входит в сравнение), после восстановления `CHECK_PASS`.
@@ -980,7 +1027,189 @@ NOTE «not part of this configuration». `verify_foundation.py`: 11 компон
 
 Что не проверено: прогонов на Debian нет (стадия 6, RD-13); CT-анализ для
 класса N не проводился — контрольные суммы не являются секретом и не имеют
-секретных входов; `crc64-xz` в этом коммите отсутствует (RD-8).
+секретных входов; `crc64-xz` в этом коммите отсутствует (RD-8 закрыт следующим
+коммитом, раздел 35.4).
+
+### 35.4 Контрольная сумма crc64-xz (RD-8, 2026-12-05)
+
+Решение владельца утверждает: собственный заголовок CryptoLab несёт значения
+таблицы XZ под символами `cf_*`, байт-идентичный upstream-файл остаётся
+источником происхождения и сверяется автоматически по всем 1 024 значениям,
+реализация — портативный C17 с полным slice-by-4, дифференциал против
+изолированного оригинального модуля с документированными зависимостями,
+инфраструктура XZ в производство не импортируется.
+
+Импорт (только тестовая подсистема, `tests/oracle/xz-crc64/`):
+tukaani-project/xz@`4ff438ec456af147cd881dc2e168c7d555ef5b51`, лицензия 0BSD,
+текст `COPYING.0BSD` лежит рядом. Файлы закреплены `ORACLE_MANIFEST.json`
+(схема v3, scope test-only, digest архива `ba57fb50…`):
+`src/liblzma/check/crc64_small.c` → `crc64_small.c` (57 строк,
+`61b3959c…`), `src/liblzma/check/crc64_table_le.h` → `crc64_table_le.h`
+(523 строки, `f1144cf1…`), `COPYING.0BSD` (`0b01625d…`). Четвёртый файл
+каталога — `check.h` (`4f2b04e4…`) — собственный шим CryptoLab
+(`upstream_path: null`). `crc64_small.c` включает ровно один заголовок
+(`#include "check.h"`), и шим даёт ему только то, что модуль действительно
+использует: `stdint/stddef/stdbool` вместо `common.h`, `LZMA_API(x)` как пустое
+объявление вместо механизма видимости/экспорта liblzma и `mythread_once(f)` как
+безусловный вызов `f` вместо `mythread.h`;
+`HAVE_FUNC_ATTRIBUTE_CONSTRUCTOR` остаётся неопределённым, что и выбирает в
+неизменённом upstream-файле путь `mythread_once`. Никаких
+`common.h`/`portability.h`/`sha256.h`/`mythread.h` в дерево не попадает.
+Важно для смысла дифференциала: `crc64_small.c` строит собственную таблицу из
+256 слов в рантайме и идёт побайтно, то есть это независимая реализация той же
+функции, а не копия нашего slice-by-4; `crc64_table_le.h` в оракул не
+компилируется — его `#include`-ит `test_crc.c` для потабличного сверления 1 024
+слов. `not_imported` в манифесте перечисляет
+`crc64_fast.c` (`9e2604c8…`, аппаратный путь с `pclmulqdq`), `crc64_x86.S`,
+внутренний `check.h` upstream (`531ebc42…`) и `api/lzma/check.h` (`a6954d5e…`)
+— ни один не попадает в дерево. `crc64_tablegen.c` (`04069813…`) упомянут как
+upstream-генератор значений и тоже не импортирован: происхождение закреплённых
+значений доказано совпадением, а не воспроизведением генератора.
+
+Библиотечная часть: `cf_crc.c` (219 → 321 строка), `cf_crc.h` (73 → 84) и новый
+`cf_crc64_xz_table.h` (301 строка) — `static const uint64_t
+cf_crc64_xz_tab[4][256]`, ни одного символа наружу, дайджест слов
+`099e9f85a09f5a71641905e3214ac565b63647049baa2dc362102fb16fb0bf77`
+(SHA-256 по little-endian сериализации 1 024 слов по 8 байт, срез за срезом).
+Ядро — `cf_crc64_slice4` (4 байта за шаг, остаток побайтно), один-шот и
+потоковый режим с тем же контрактом, что у `lzma_crc64(buf, size, crc)`:
+состояние хранит финализированное значение, поэтому произвольная нарезка равна
+одному вызову. Контекст 16 байт, выравнивание 8, `_Static_assert` на размер
+контекста и на обе размерности таблицы. Алокаций, глобалов, потоков, `exit()`
+нет; `ctx_clear` затирает `CF_CRC64_XZ_CTX_SIZE` байт. Дескриптор
+`CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING`, выход 8 байт.
+
+Находка, исправленная в ходе работы (не косметика). Изначально в
+`PARAMS["crc64-xz"]` был записан полином нормальной формы `0x42F0B113DF78E16E`
+— это число гуляет по CRC-каталогам для строки CRC-64/XZ. Он не является
+обратным к константе, которой реально шагает регистр (`0xC96C5795D7870F42`):
+`rev64(0x42F0B113DF78E16E) = 0x76871EFBC88D0F42`. Первое же собранное
+утверждение `reflect_bits(polynomial, width) == reflected` в `test_crc.c`
+упало с `CRC_FAIL=347 of 4290` на проверке `crc64-xz reflected poly`, тогда как
+дифференциал против XZ проходил — то есть реализация была верна, а неверна
+запись происхождения. Перебор пар (полином × init/xorout) в Python показал, что
+опубликованное контрольное значение `0x995DC9BBDF1939FA` даёт только
+`rev64(0xC96C5795D7870F42) = 0x42F0E1EBA9EA3693`, и это тот самый ECMA-182
+многочлен, на который ссылается сам XZ в `src/liblzma/api/lzma/check.h`
+(«CRC64 using the polynomial from the ECMA-182 standard»). Третье независимое
+подтверждение — сам пин libcrc: `CRC_POLY_64` в
+`src/foundation/upstream/libcrc/checksum.h:53` равен ровно
+`0x42F0E1EBA9EA3693ull`, а `init_crc64_tab()` (`crc64_table.c:48-71`) строит по
+нему **прямую** таблицу (`crc << 1`, тест по старшему биту), то есть
+CRC-64/WE-семейство. Полином у XZ и у WE один и тот же; различаются отражение и
+init/xorout — что и объясняет, почему строки каталога с одинаковым полиномом
+дают разные таблицы. Исправлено в
+`gen_crc_tables.py`, `cf_crc64_xz_table.h` (шапка), `src/crypto.c`
+(`cf_crc64_xz_params.polynomial`), `test_crc.c` (строка таблицы) и
+`ORACLE_MANIFEST.json`. Постоянный контроль добавлен в генератор:
+`selftest()` теперь для каждой строки каталога требует
+`rev_bits(poly, width) == rev_poly`, поэтому подобная ошибка транскрипции
+ловится на генерации, а не в поставленном дескрипторе; на пин-ревизии контроль
+проходит для всех трёх строк, с ошибочным значением он падал.
+
+Реестр: запись `crc64-xz` типа `CRYPTO_ALG_CHECKSUM`, пять ops,
+`CRYPTO_FOUNDATION_ALGS` 54 → 55, всего в реестре 58 записей (55 Foundation +
+3 PQ). Тип `checksum` и публичный API не менялись (§11 остаётся верен).
+
+Проверки (замерено 2026-12-05, логи `.scratch/g3/crc/negctl8.log`,
+`.scratch/g3/crc/gates.log`, `.scratch/g3/crc/matrix.log`):
+
+- `test_foundation_crc` — `CRC_ALL_PASS checks=4290` (было 1 666 до RD-8) во
+  всех девяти Foundation-деревьях; новая секция `test_table64()` сверяет все
+  1 024 слова тремя независимыми путями: повторный вывод из полинома
+  дескриптора, сравнение с `lzma_crc64_table[w][i]` из включённого
+  байт-идентичного upstream-заголовка и SHA-256 от лежащих в заголовке слов
+  против закреплённого дайджеста.
+- `test_oracle_xz_crc64` — `ORACLE_XZ_CRC64_PASS checks=130`: 32 длины
+  один-шот, 18 точек реза на буфере 1 023 байта против
+  `lzma_crc64(buf+cut, n-cut, lzma_crc64(buf, cut, 0))`, потайтовая цепочка по
+  одному байту против одного вызова, оба каталожных вектора. Объект оракула
+  собирается с `CRYPTO_FOUNDATION_UPSTREAM_FLAGS` (без `-pedantic-errors`, как и
+  остальные импортированные файлы — D-8 в исправленной формулировке), а
+  портативность выбирается не флагами, а самим составом импорта: взят
+  `crc64_small.c`, а не `crc64_fast.c` с `pclmulqdq`, и это записано в
+  `not_imported`.
+- Гейт `check_crc_tables` больше не сужается флагом `--only`: проверяются все
+  три таблицы, `CHECK_PASS` при совпадении байт в байт.
+- Внешние сверки генератора прогнаны вручную после исправления полинома:
+  `gen_crc_tables.py check --repo . --precalc .scratch/g3/crc/gentab32.inc
+  --xz-table tests/oracle/xz-crc64/crc64_table_le.h` даёт `SELFTEST ok: three
+  catalogue check values reproduced`, `PRECALC ok: 256/256 CRC-32 values equal
+  the imported generator`, `XZTABLE ok: 1024/1024 CRC-64/XZ values equal the
+  pinned file`, три `OK` и `CHECK_PASS`. Это четвёртый независимый путь к 1 024
+  значениям: значения XZ подтверждены совпадением с закреплённым upstream-файлом
+  на уровне самого генератора, а не только из C.
+- Матрица: 31 тест зарегистрирован в `build-foundation`, `build-m-gcc-rel`,
+  `build-m-clang-rel`, `build-m-ubsan`, `build-m-asan` и (с `stack_analysis`
+  вместо Monocypher) в `build-m-su`; 30 — в `build-m-gcc-debug`,
+  `build-m-clang-debug`, `build-m-testrng`; 14 — в `build-off`. Результат:
+  30/31, 30/31, 30/31, 30/31, 30/31, 30/31 и 29/30, 29/30, 29/30; `build-off`
+  13/14. Единственный FAIL везде — прежний `check_portability` (1 140 находок
+  sntrup1277, открытое решение владельца); RD-8 к ним не добавляет ничего.
+- Гейты свойств: `check_noalloc` — 120 объектов (coff 120): harness 23,
+  kernel 72, own 25, `CHECK_NOALLOC_OK`; `check_globals` — 97 объектов, OK;
+  `check_exports` — ровно 2 экспорта; `check_static_link` — 97 объектов,
+  805 определённых глобалов, 196 вне префиксов CryptoLab, **50 oracle-символов
+  исключено**, problems 0; `verify_sha256` — 158 оригинальных файлов +
+  13 патченных, **9 test-only oracle-файлов проверено**, mismatches 0;
+  `verify_foundation` — 11 компонентов, 129 закреплённых файлов (14 патченных),
+  problems 0, d-8 текстовых NOTE 6; `check_infra_negative` — OK;
+  `check_portability` — 120 транслируемых единиц активной конфигурации, 367
+  досягнутых файлов проекта, 31 разрешённый барьер, 97 библиотечных объектов,
+  problems 1 140 (все — sntrup1277; libcrc по-прежнему 3 файла NOTE «not part of
+  this configuration»).
+- Изоляция подтверждена напрямую: `llvm-nm --extern-only --defined-only` по
+  `build-foundation/static/libcryptolab.a` и
+  `build-foundation/shared/cryptolab.dll` даёт 0 совпадений по `lzma` и ровно
+  15 символов `cf_crc*` (5 ops × 3 алгоритма); `lzma_crc64` определён только в
+  `test_oracle_xz_crc64.exe`.
+- Стёк (`build-m-su`, `-fstack-usage`): максимум по `cf_crc.c` — 96 байт у
+  `cf_crc64_slice4`; остальные записи 80 (`*_checksum`, `cf_crc64_xz_ctx_update`),
+  64 (`cf_crc32_ctx_update`, `cf_crc32_ctx_finalize` и аналоги), 48
+  (`ctx_init`), 8 (`ctx_clear`). Три статических helper-а
+  (`cf_crc32_reflected`, `cf_crc_check_ctx`, `cf_crc_check_out`) в `.su`
+  отсутствуют — они инлайнятся, что и объясняет 16 записей при 19 определениях
+  в файле.
+
+Отрицательные контроля (физические инъекции, полный вывод в
+`.scratch/g3/crc/negctl8.log`; после каждого файла восстанавливались из
+абсолютных копий, финальный прогон — снова `CRC_ALL_PASS` /
+`ORACLE_XZ_CRC64_PASS` / `CHECK_PASS`):
+
+| Контроль | Что изменено | suite | oracle | гейт `check_crc_tables` |
+|---|---|---|---|---|
+| A | одна шестнадцатеричная цифра последнего слова среза 3 | `CRC_FAIL=59 of 4290` | `ORACLE_XZ_CRC64_FAIL=9 of 130` | `CHECK_FAIL` |
+| B | только текст шапки (регистр слова «TABLE») | `CRC_ALL_PASS checks=4290` | `ORACLE_XZ_CRC64_PASS checks=130` | `CHECK_FAIL` |
+| C | в цикле срез `3` заменён на `0` (значения таблицы не тронуты) | `CRC_FAIL=110 of 4290` | `ORACLE_XZ_CRC64_FAIL=47 of 130` | `CHECK_PASS` |
+| D | хвостовой байт подаётся в срез `1` вместо `0` | `CRC_FAIL=295 of 4290` | `ORACLE_XZ_CRC64_FAIL=41 of 130` | `CHECK_PASS` |
+
+B доказывает, что гейт сравнивает файл байт в байт, а не только числа; C и D —
+что ошибки цикла (правильные значения, неверный срез) гейту невидны и ловятся
+именно перекрёстной сверкой вывода с реализацией и живым дифференциалом; A
+ловится всеми тремя путями сразу.
+
+Изменённые файлы RD-8 (`git diff --numstat` на момент коммита, 9 изменённых и
+3 новых пути):
+`CMakeLists.txt` (+69/−4), `.gitattributes` (+2/−2, комментарий: правило
+`tests/oracle/** -text` теперь действует и для RD-8), `src/crypto.c` (+20/−0),
+`src/foundation/wrappers/crc/cf_crc.c` (+112/−10),
+`src/foundation/wrappers/crc/cf_crc.h` (+13/−2),
+`tests/foundation/data/crc/gen_crc_tables.py` (+31/−1),
+`tests/foundation/test_crc.c` (+157/−26), `tests/test_crypto.c` (+2/−2);
+новые `src/foundation/wrappers/crc/cf_crc64_xz_table.h` (301 строка),
+`tests/foundation/test_oracle_xz_crc64.c` (163 строки), `tests/oracle/xz-crc64/`
+(2 upstream-файла + шим + лицензия + манифест). Документация в том же коммите:
+`README.md`, `THIRD_PARTY_NOTICES.md`, этот отчёт и
+`audits/FOUNDATION-BLOCKERS-2026-12-05.md`.
+
+Что не проверено: прогонов на Debian нет (стадия 6, RD-13); CT-анализ класса N
+не проводился (контрольные суммы не являются секретом и секретных входов не
+имеют); сверка 1 024 значений с upstream-генератором `crc64_tablegen.c` не
+делалась — файл не импортирован, а происхождение закреплённых значений закрыто
+совпадением с опубликованным заголовком XZ и независимым выводом из полинома;
+дифференциал против собранного `liblzma` (вместо изолированного модуля) не
+выполнялся — утверждённая формулировка допускает обе формы, выбрана
+изолированная, чтобы не тянуть сборочную систему XZ.
 
 ---
 
@@ -998,6 +1227,18 @@ $ git diff --stat
 Commit и push не выполнялись — разрешения владельца не было (§25, §32).
 История Git не изменялась, существовавшие незакоммиченные правки владельца не
 откатывались.
+
+Что произошло после этого замера (решение RD-12 разрешает коммиты, push
+по-прежнему запрещён): `e6f7224` (оракул Monocypher, RD-1), `20b0ee1`
+(rapidhash, RD-9), `f3796b4` (crc32/crc32c, RD-7). RD-8 — отдельный
+логический коммит. Его код-часть измерена по `git diff --numstat`:
++404/−45 в семи существующих файлах (`CMakeLists.txt`, `src/crypto.c`,
+`cf_crc.c`, `cf_crc.h`, `gen_crc_tables.py`, `test_crc.c`, `test_crypto.c`)
+плюс три новых пути (`cf_crc64_xz_table.h` 301 строка,
+`test_oracle_xz_crc64.c` 163, `tests/oracle/xz-crc64/` — 2 upstream-файла,
+шим, лицензия и манифест). Документация (`README.md`,
+`THIRD_PARTY_NOTICES.md`, этот отчёт, `audits/FOUNDATION-BLOCKERS-2026-12-05.md`)
+входит в тот же коммит. Push не выполнялся.
 
 ---
 
@@ -1066,7 +1307,7 @@ NOT RUN — проверка не выполнялась; NOT APPLICABLE — п�
 | rapidhash | Nicoshev/rapidhash | bc4b4baa48a15f… (tag rapidhash_v3) | `src/foundation/wrappers/rapidhash/cf_rapidhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | crc32 | libcrc (только генератор таблицы, RD-7) | `7719e2112a9a…` (v2.0-34), импорт байт-в-байт, в сборку не входит | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc32_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | crc32c | собственный детерминированный генератор (RD-7) | upstream-источника нет | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc32c_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
-| crc64-xz | таблица XZ (RD-8) | `4ff438ec456a…` (5.8.5), таблица без инфраструктуры XZ | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
+| crc64-xz | таблица XZ (RD-8) | xz@`4ff438ec456af147…` (5.8.2beta), импорт байт-в-байт только как тестовый оракул; значения таблицы в собственном `cf_crc64_xz_table.h` | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc64_xz_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | system-rng | собственный код | — | `src/random.c` | PASS | PASS | NOT APPLICABLE | LANDED |
 | kem_ml1024 | P1 FINAL | c27bb9afef9257… (список 559 файлов) | `src/kernels/mlkem1024` | PASS | PASS | INHERITED² | LANDED (без изменений) |
 | sign_ml87 | P1 FINAL | тот же пин | `src/kernels/mldsa87` | PASS | PASS | INHERITED² | LANDED (без изменений) |
@@ -1087,10 +1328,12 @@ wrapper-слое и отсутствие не-портящейся ветки в
 ## Итог
 
 Foundation собран, воспроизводится и проходит собственные проверки; реализовано
-54 утверждённых ID из реестра. Заблокированы решениями владельца 8
-идентификаторов в 6 строках матрицы (sha512-224, sha512-256,
-xchacha20, xchacha20-poly1305, aes-128/192/256-gcm-siv, aegis256); ещё
-1 позиция (crc64-xz) относится к стадии 3 по RD-8.
-Две обязательные категории проверок (CT, дифференциальный oracle для
-Foundation) не выполнены. По критерию §24 статус — **PARTIAL**:
+55 утверждённых ID из реестра (58 записей вместе с тремя PQ). Заблокированы
+решениями владельца 8 идентификаторов в 6 строках матрицы (sha512-224,
+sha512-256, xchacha20, xchacha20-poly1305, aes-128/192/256-gcm-siv, aegis256);
+позиция стадии 3 по RD-8 (crc64-xz) закрыта 2026-12-05 вместе с crc32/crc32c
+(RD-7). Дифференциальный оракул закрывает шесть операций Monocypher (RD-1) и
+crc64-xz против XZ (RD-8), но не остальные строки реестра; обязательная
+проверка CT для Foundation не выполнена ни для одного компонента слоя.
+По критерию §24 статус — **PARTIAL**:
 завершённым Foundation объявлять нельзя.

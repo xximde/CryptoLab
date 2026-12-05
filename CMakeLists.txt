@@ -26,6 +26,7 @@ option(CRYPTO_SANITIZE_UNDEFINED "Build library and tests with UndefinedBehavior
 option(CRYPTO_STACK_USAGE "Emit -fstack-usage files and run the per-operation stack analysis test" OFF)
 option(CRYPTO_FOUNDATION "Build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG)" OFF)
 option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decision D-3)" OFF)
+option(CRYPTO_TEST_ORACLE_XZ_CRC64 "Link XZ's crc64_small.c into the test harness as the CRC-64/XZ differential oracle (never into the library; owner decisions D-3, RD-8)" ON)
 
 # Build configurations. The validation matrix requires every suite to run in
 # both Debug and Release, so the two names are declared here; the default stays
@@ -217,6 +218,32 @@ if(CRYPTO_TEST_ORACLE_MONOCYPHER)
             "CRYPTO_TEST_ORACLE_MONOCYPHER=ON also needs CRYPTO_FOUNDATION=ON: "
             "test_oracle_monocypher drives the Foundation descriptors that "
             "crypto_get_alg only exposes when the Foundation layer is built.")
+    endif()
+endif()
+
+if(CRYPTO_TEST_ORACLE_XZ_CRC64)
+    # D-3 + RD-8, same shape as the Monocypher oracle above. ON by default
+    # because the imported module is one 1 KiB upstream file plus a table
+    # header, so the differential costs nothing to build; the check that it
+    # agrees with the wrapper is the provenance evidence RD-8 asked for, and a
+    # silently skipped oracle would be a formally passed gate with no content.
+    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/xz-crc64/crc64_small.c)
+        message(FATAL_ERROR
+            "CRYPTO_TEST_ORACLE_XZ_CRC64=ON needs tests/oracle/xz-crc64/"
+            "crc64_small.c (XZ 5.8.2beta, test-only per D-3); the import is "
+            "pinned by tests/oracle/xz-crc64/ORACLE_MANIFEST.json. Use "
+            "-DCRYPTO_TEST_ORACLE_XZ_CRC64=OFF to build without it.")
+    endif()
+    if(NOT CRYPTO_FOUNDATION)
+        # Without the Foundation layer there is no crc64-xz registry entry, so
+        # the oracle has no subject: this is the one case where turning the
+        # knob off by itself is correct rather than a silent skip. Reported, not
+        # fatal, because a plain -DCRYPTO_FOUNDATION=OFF build must configure.
+        message(STATUS
+            "CRYPTO_TEST_ORACLE_XZ_CRC64=ON has no effect without "
+            "CRYPTO_FOUNDATION=ON (crc64-xz is a Foundation registry entry); "
+            "the oracle is not built in this configuration.")
+        set(CRYPTO_TEST_ORACLE_XZ_CRC64 OFF)
     endif()
 endif()
 
@@ -699,22 +726,60 @@ if(CRYPTO_BUILD_TESTS)
                 LABELS "foundation;${cf_suite};tier1")
         endforeach()
 
+        # RD-8: test_crc.c includes XZ's byte-identical crc64_table_le.h so all
+        # 1024 shipped words are compared with the provenance copy of the
+        # upstream table. The file lives in the test tree, so this pulls in no
+        # library dependency; the ORACLE-SYMBOL rule in check_static_link.py
+        # keeps lzma_crc64_table out of every shipped object.
+        target_include_directories(test_foundation_crc PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/xz-crc64)
+
         # RD-7: the frozen CRC tables have a stated derivation, and this gate
         # re-runs it. gen_crc_tables.py in check mode re-derives every word from
         # the catalogue polynomial, re-emits the header and requires the file on
         # disk to match byte for byte, so a hand-edit, a truncation or a changed
         # parameter fails the suite even where the values still decode. The
         # script also self-tests the published check values of all three
-        # algorithms. --only lists the tables this configuration ships; RD-8
-        # drops it once crc64-xz is in the tree.
+        # algorithms and compares the CRC-64/XZ slice words with the pinned
+        # upstream header.
         if(Python3_Interpreter_FOUND)
             add_test(NAME check_crc_tables
                 COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/crc/gen_crc_tables.py
-                check --repo ${CMAKE_CURRENT_SOURCE_DIR}
-                --only crc32,crc32c)
+                check --repo ${CMAKE_CURRENT_SOURCE_DIR})
             set_tests_properties(check_crc_tables PROPERTIES
                 LABELS "foundation;crc;tier1" TIMEOUT 120)
+        endif()
+
+        # RD-8 (owner decision D-3): XZ's own size-optimized CRC-64 module as the
+        # differential oracle for crc64-xz. Test subsystem only, exactly as the
+        # Monocypher block below: the upstream file is compiled into its own
+        # object target, only tests/foundation/test_oracle_xz_crc64.c links it,
+        # nothing below tests/oracle/ reaches a shipped artifact, and
+        # check_static_link.py fails with ORACLE-SYMBOL if lzma_crc64 does. The
+        # upstream file is compiled with the upstream flag set (D-8 revised: the
+        # oracle keeps its own dialect, tabs and // comments included); the
+        # shim check.h is CryptoLab-authored and sits in the same include dir.
+        if(CRYPTO_TEST_ORACLE_XZ_CRC64)
+            add_library(crypto_oracle_xz_crc64 OBJECT
+                tests/oracle/xz-crc64/crc64_small.c)
+            target_include_directories(crypto_oracle_xz_crc64 PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/xz-crc64)
+            target_compile_options(crypto_oracle_xz_crc64 PRIVATE
+                ${CRYPTO_FOUNDATION_UPSTREAM_FLAGS})
+
+            add_executable(test_oracle_xz_crc64
+                tests/foundation/test_oracle_xz_crc64.c)
+            target_link_libraries(test_oracle_xz_crc64 PRIVATE crypto)
+            target_sources(test_oracle_xz_crc64 PRIVATE
+                $<TARGET_OBJECTS:crypto_oracle_xz_crc64>)
+            target_include_directories(test_oracle_xz_crc64 PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_options(test_oracle_xz_crc64 PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_oracle_xz_crc64 COMMAND test_oracle_xz_crc64)
+            set_tests_properties(test_oracle_xz_crc64 PROPERTIES
+                LABELS "foundation;oracle;xz-crc64;crc;tier1" TIMEOUT 300)
         endif()
 
         # RD-1 (owner decision D-3): Monocypher 4.0.3 as an external
