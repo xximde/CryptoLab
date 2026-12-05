@@ -145,12 +145,12 @@ identifiers. The set built in this tree, by registry type:
 | `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128`, `rapidhash` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decisions RD-2 and RD-9); `rapidhash` is one-shot only, because the pinned upstream revision has no streaming interface |
 | `checksum` | `crc32`, `crc32c`, `crc64-xz` — unkeyed error-detection codes, class N: no constant-time claim and no secret input is expected (owner decisions RD-7 and RD-8). All three are one-shot and streaming, the tables are frozen `static const` words with no runtime generation and no initialization, and the catalogue parameters (polynomial, init, xorout, refin/refout, check value) are readable back from the descriptor. `crc64-xz` processes four bytes per step from a 4 x 256 slice-by-4 table |
 
-Still pending: `crc32`, `crc32c` (RD-7), `crc64-xz` (RD-8) and
-`rapidhash` (RD-9) landed on 2026-12-05, and
-`sha512-224`,
-`sha512-256`, `xchacha20`, `xchacha20-poly1305`,
-`aes-128/192/256-gcm-siv` and `aegis256` are BLOCKED until the owner rules (the
-rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5).
+Landed on 2026-12-05: `crc32`, `crc32c` (RD-7), `crc64-xz` (RD-8) and
+`rapidhash` (RD-9). Still BLOCKED until the owner rules are
+`xchacha20`, `xchacha20-poly1305`, `aes-128/192/256-gcm-siv` and `aegis256`;
+`sha512-224` and `sha512-256` are EXCLUDED from the planned composition by RD-3
+(2026-12-05) and are no longer counted as a coverage gap. The rows and reasons
+are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
 Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
 `hkdf-*`, `chacha20`, `poly1305` and `chacha20-poly1305`. See
 `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for what each blocker needs. A Foundation-OFF build registers the three

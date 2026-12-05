@@ -190,8 +190,9 @@ shims — neutralize with the own fail-stop documented in
 something that calls `exit`. Memzero: provide `Lib_Memzero0_memzero` yourself in
 the wrapper directory calling `cf_scrub`; do not import upstream `Memzero0.c`
 (Windows `Lib_Memzero0.c` pulls `<windows.h>`). `sha512-224`/`sha512-256`:
-confirmed absent in this HACL* revision — report them as BLOCKED unless you
-find a supported entry point.
+confirmed absent in this HACL* revision. Closed by RD-3 on 2026-12-05: both are
+EXCLUDED from the planned composition, so no entry point is being sought and no
+source is imported for them.
 
 ### Group C — XKCP (`upstream/xkcp/`)
 
