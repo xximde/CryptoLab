@@ -39,7 +39,20 @@ symbols is done with the upstream mechanism
 (`MLK_CONFIG_NAMESPACE_PREFIX`, `MLD_CONFIG_NAMESPACE_PREFIX`) rather than by
 renaming (D-7).
 
-## 2. Planned Foundation components
+## 2. Foundation components
+
+Rows below carry two states, and the table itself does not distinguish them: an
+**imported** component has its files on disk with a manifest and is verified by
+the gates; a **planned** one only has an approved provenance intent. As of
+2026-12-05:
+
+- imported and linked into `libcrypto` (9 components, 106 code files,
+  44 598 lines): HACL*, XKCP, BearSSL, BLAKE2, BLAKE3, SipHash, Ascon, Argon2,
+  xxHash;
+- imported for testing only, never linked (D-3): Monocypher, under
+  `tests/oracle/monocypher/` with `ORACLE_MANIFEST.json`;
+- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV, rapidhash, libcrc,
+  xz / liblzma.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
 |---|---|---|---|---|
@@ -54,7 +67,7 @@ renaming (D-7).
 | Ascon | https://github.com/ascon/ascon-c | `446347f21b20` | CC0 1.0 | ascon-aead128 |
 | AEGIS | https://github.com/jedisct1/libaegis | `f26dfc4abaf3` | MIT | aegis256 |
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
-| xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67` (tag v0.8.4; the local clone sits at dev-HEAD `2ec67caeb18e`, so the import must check out the tag) | BSD-2-Clause (+ MIT for the library build) | xxh32, xxh64, xxh3-64, xxh3-128 |
+| xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
 | rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a1` (tag rapidhash_v3) | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |
 | libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a` | MIT | crc32, crc32c |
 | xz / liblzma | https://github.com/tukaani-project/xz | `4ff438ec456a` (5.8.5) | 0BSD (liblzma) | crc64-xz |
@@ -63,9 +76,17 @@ renaming (D-7).
 Every imported file must appear in its component's
 `src/foundation/upstream/<component>/FOUNDATION_MANIFEST.json` with its
 upstream and repository SHA-256 and its exact `upstream_path` inside the
-archive, and the whole set is re-verified by `tests/verify_foundation.py`,
-which additionally rejects assembly sources, hardware intrinsics, target
-attributes and CPU-feature dispatch (D-8) and requires the allocation contract of
+archive, and the whole set is re-verified by `tests/verify_foundation.py`.
+That gate rejects assembly sources and untracked files as hard problems and
+reports platform text (hardware intrinsics, target attributes, CPU-feature
+macros) as a visible `FOUNDATION_NOTE` inventory — it reads files as bytes, so
+it cannot tell a branch the build disables from one that is live. The D-8
+verdict is `tests/check_portability.py`, which scans the preprocessed view of
+each imported file under the flags actually recorded in
+`compile_commands.json` and then the disassembly of the shipped objects; its
+bidirectional controls live in `tests/test_infra_negative.py` and
+`check_portability_selftest` (owner decision D-8 as revised 2026-12-05).
+`verify_foundation.py` additionally requires the allocation contract of
 each component to be documented (D-0). The manifest shape is the RD-14 schema
 (`schema_version: 3`): a Git source is pinned by the full commit SHA, an archive
 release by version + canonical URL + `archive_sha256`, local edits are declared
@@ -85,11 +106,11 @@ that ref (a nonexistent ref returns an error body, not a tarball), and BearSSL
 has no git pin at all — its 0.6 release is pinned by tarball digest, with the
 SHA-512 cross-checked against the value pkgsrc publishes.
 
-No component in this table has been imported yet at the time of writing: the
-`src/foundation/upstream/` tree is populated wave by wave, and each import has
-to produce its own `FOUNDATION_MANIFEST.json`, verified by
-`tests/verify_foundation.py`. A row here is provenance intent, not evidence
-that code landed.
+The imported rows above are the ones whose files, manifests and digests are in
+this repository and re-checked by the gates; the remaining rows are provenance
+intent only — a license position settled before code lands, not evidence that
+code landed. `src/foundation/upstream/` is populated wave by wave and each
+import has to produce its own `FOUNDATION_MANIFEST.json`.
 
 
 ## 3. Not used

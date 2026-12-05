@@ -23,6 +23,7 @@
 #include "foundation/wrappers/rng/cf_rng.h"
 #include "foundation/wrappers/siphash/cf_siphash.h"
 #include "foundation/wrappers/xkcp/cf_xkcp.h"
+#include "foundation/wrappers/xxhash/cf_xxhash.h"
 #endif
 
 static const crypto_algorithm crypto_registry[] = {
@@ -957,6 +958,84 @@ static const crypto_algorithm crypto_registry[] = {
             .decrypt_detached = cf_hacl_chacha20poly1305_decrypt_detached,
             .encrypt_combined = cf_hacl_chacha20poly1305_encrypt_combined,
             .decrypt_combined = cf_hacl_chacha20poly1305_decrypt_combined,
+        },
+    },
+    /*
+     * Non-cryptographic hashes (owner decision RD-2). Seeded variants take
+     * the public uint64_t seed; XXH32 refuses anything above 32 bits rather
+     * than truncating. These are distribution helpers: not collision
+     * resistant, not integrity protection, not for secret inputs.
+     */
+    {
+        .name = "xxh32",
+        .type = CRYPTO_ALG_FAST_HASH,
+        .fast_hash = {
+            .output_size = CF_XXH32_OUT_SIZE,
+            .context_size = CF_XXH32_CTX_SIZE,
+            .context_alignment = CF_XXH32_CTX_ALIGN,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING |
+                            CRYPTO_CAP_SEEDED,
+            .hash = cf_xxh32_hash,
+            .hash_seeded = cf_xxh32_hash_seeded,
+            .ctx_init = cf_xxh32_ctx_init,
+            .ctx_init_seeded = cf_xxh32_ctx_init_seeded,
+            .ctx_update = cf_xxh32_ctx_update,
+            .ctx_finalize = cf_xxh32_ctx_finalize,
+            .ctx_clear = cf_xxh32_ctx_clear,
+        },
+    },
+    {
+        .name = "xxh64",
+        .type = CRYPTO_ALG_FAST_HASH,
+        .fast_hash = {
+            .output_size = CF_XXH64_OUT_SIZE,
+            .context_size = CF_XXH64_CTX_SIZE,
+            .context_alignment = CF_XXH64_CTX_ALIGN,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING |
+                            CRYPTO_CAP_SEEDED,
+            .hash = cf_xxh64_hash,
+            .hash_seeded = cf_xxh64_hash_seeded,
+            .ctx_init = cf_xxh64_ctx_init,
+            .ctx_init_seeded = cf_xxh64_ctx_init_seeded,
+            .ctx_update = cf_xxh64_ctx_update,
+            .ctx_finalize = cf_xxh64_ctx_finalize,
+            .ctx_clear = cf_xxh64_ctx_clear,
+        },
+    },
+    {
+        .name = "xxh3-64",
+        .type = CRYPTO_ALG_FAST_HASH,
+        .fast_hash = {
+            .output_size = CF_XXH3_64_OUT_SIZE,
+            .context_size = CF_XXH3_CTX_SIZE,
+            .context_alignment = CF_XXH3_CTX_ALIGN,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING |
+                            CRYPTO_CAP_SEEDED,
+            .hash = cf_xxh3_64_hash,
+            .hash_seeded = cf_xxh3_64_hash_seeded,
+            .ctx_init = cf_xxh3_64_ctx_init,
+            .ctx_init_seeded = cf_xxh3_64_ctx_init_seeded,
+            .ctx_update = cf_xxh3_64_ctx_update,
+            .ctx_finalize = cf_xxh3_64_ctx_finalize,
+            .ctx_clear = cf_xxh3_64_ctx_clear,
+        },
+    },
+    {
+        .name = "xxh3-128",
+        .type = CRYPTO_ALG_FAST_HASH,
+        .fast_hash = {
+            .output_size = CF_XXH3_128_OUT_SIZE,
+            .context_size = CF_XXH3_CTX_SIZE,
+            .context_alignment = CF_XXH3_CTX_ALIGN,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING |
+                            CRYPTO_CAP_SEEDED,
+            .hash = cf_xxh3_128_hash,
+            .hash_seeded = cf_xxh3_128_hash_seeded,
+            .ctx_init = cf_xxh3_128_ctx_init,
+            .ctx_init_seeded = cf_xxh3_128_ctx_init_seeded,
+            .ctx_update = cf_xxh3_128_ctx_update,
+            .ctx_finalize = cf_xxh3_128_ctx_finalize,
+            .ctx_clear = cf_xxh3_128_ctx_clear,
         },
     },
 #endif

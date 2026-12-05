@@ -100,7 +100,14 @@ NON_BASELINE = (
     r'|aes[a-z]+|gf2p8[a-z]+|bextr|bzhi|pdep|pext|blsr|blsi[a-z]*'
     r'|andn|mulx|shlx|shrx|sarx|rorx|rolx|rdrnd|rdseed')
 ISA = re.compile(r'^\s*(?:[0-9a-f]{1,16}:\s+)?(?:[0-9a-f]{2}\s+)*('
-                 + NON_BASELINE + r')\b', re.I | re.M)
+                 + NON_BASELINE + r')[lwqbd]?\b', re.I | re.M)
+# The optional single letter is the operand-size suffix llvm-objdump writes and
+# GNU objdump does not: `crc32l %eax, %ecx` for the same bytes binutils prints as
+# `crc32 %eax,%ecx`. Without it the object layer is blind to exactly the
+# instructions it exists to catch whenever the tree is built with clang. The
+# suffix is restricted to the sizes x86 encodes (b, w, l, q, d) and no baseline
+# mnemonic is a flagged mnemonic plus one of those letters, so it cannot widen
+# the false-positive side.
 DISPATCH_SYMS = re.compile(r'\b__cpu_(?:indicator_init|model|supports)\b|\.symver\b'
                            r'|\b__builtin_cpu_\w+\b|\bifunc\b', re.I)
 
@@ -486,6 +493,13 @@ OBJ_TEXT_CONTROLS = [
     ("  401180:   pshufb %xmm1,%xmm0", True),
     ("  401190:   pblendw $0x3,%xmm1,%xmm0", True),
     ("  4011a0:   crc32  %eax,%ecx", True),
+    # The same instructions as llvm-objdump writes them, which is what
+    # ${CMAKE_OBJDUMP} resolves to in a clang tree: operand-size suffix on the
+    # mnemonic, a space after the comma, tab before the mnemonic. Both spellings
+    # must fire, and the baseline SSE2 form in LLVM spelling must not.
+    ("       0:\tcrc32l\t%eax, %ecx", True),
+    ("       5:\tretq", False),
+    ("      10:\tpsrldq\t$0x8, %xmm1", False),
     ("00000000 a .symver KeccakP1600_version144,KeccakP1600OptimizeLane", True),
     ("00000000                 UNDEF   .text:__cpu_indicator_init", True),
 ]

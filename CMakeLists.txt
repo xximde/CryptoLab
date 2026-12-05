@@ -409,6 +409,24 @@ if(CRYPTO_FOUNDATION)
             src/foundation/wrappers/hacl/cf_hacl_aead.c
         UPSTREAM_FLAGS -include cf_hacl_namespace.h)
 
+    # Group H (owner decision RD-2): xxHash v0.8.4 for the four registered
+    # fast hashes. The upstream ships no separate XXH3 unit at this revision
+    # (xxh3.h is a retirement stub; the XXH3 implementation lives inside
+    # xxhash.h), so the whole scalar backend is one translation unit. The
+    # defines below are what the revised D-8 asks for: XXH_VECTOR pins the
+    # portable scalar computational path (an SSE2/AVX2/AVX512 branch would
+    # otherwise be selected from host macros), XXH_FORCE_MEMORY_ACCESS=0 keeps
+    # every word load on the memcpy form, XXH_NO_STDLIB removes the malloc
+    # path that XXH*_createState would otherwise reach, and XXH_NAMESPACE is
+    # the upstream namespacing mechanism (D-7 (a)), recorded in
+    # tests/static_link_baseline.json rather than renamed away. xxh_x86dispatch
+    # is not imported: it is the runtime CPU dispatch D-8 forbids.
+    crypto_foundation_component(xxhash
+        UPSTREAM_SOURCES src/foundation/upstream/xxhash/xxhash.c
+        OWN_SOURCES src/foundation/wrappers/xxhash/cf_xxhash.c
+        DEFINES XXH_NAMESPACE=CFLAB_ XXH_VECTOR=XXH_SCALAR
+                XXH_FORCE_MEMORY_ACCESS=0 XXH_NO_STDLIB=1)
+
     # Component test suites include their wrapper headers for the context-size
     # and limit macros, which are wrapper-side and not part of the public
     # header; the Argon2 suite additionally reads the upstream headers it
@@ -424,6 +442,7 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/argon2
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xkcp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/hacl
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xxhash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/src)
 
@@ -433,7 +452,8 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/ascon
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/blake
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/hacl
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp)
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xxhash)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -634,7 +654,7 @@ if(CRYPTO_BUILD_TESTS)
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
         # private entry point.
-        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak)
+        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash)
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)

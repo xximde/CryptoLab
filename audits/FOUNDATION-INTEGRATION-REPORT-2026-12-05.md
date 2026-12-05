@@ -14,23 +14,29 @@ BLOCKED.
 Foundation-слой CryptoLab собран, собирается и проходит полный набор
 собственных проверок на Windows/MinGW в восьми конфигурациях матрицы.
 
-- Импортировано 8 upstream-компонентов: 104 файла кода, 37 028 строк
+- Импортировано 9 upstream-компонентов: 106 файла кода, 44 598 строк
   (раздел 33). Каждый закреплён манифестом `FOUNDATION_MANIFEST.json` с
   ревизией, лицензией и SHA-256 каждого файла; патчей к исходному коду
   upstream — 0 (раздел 9).
-- Собственный код: 33 wrapper-файла (7 669 строк), 2 файла common (220),
-  публичный API и реестр (2 203), тесты (8 188), гейты (2 434) — раздел 34.
-- В реестре 50 записей: 3 существующие PQ-записи и 47 новых Foundation ID.
+- Собственный код: 35 wrapper-файлов (8 189 строк), 2 файла common (220),
+  публичный API и реестр (2 282), тесты (9 326), гейты (3 820) — раздел 34.
+- В реестре 54 записи: 3 существующие PQ-записи и 51 новый Foundation ID.
   Ни одного неутверждённого алгоритма, ни одной классической асимметрии кроме
   AES/AES-GCM (D-4) и ни одного нового экспортируемого символа (D-10).
-- 10 тестовых наборов Foundation + 4 PQ + 9 инфраструктурных = 23 теста, 23/23
-  PASS во всех конфигурациях; в конфигурации стека — 24/24.
+- 11 тестовых наборов Foundation + 4 PQ + 1 тред-набор + 11 гейтов = 27
+  тестов CTest. Замерено 2026-12-05: GCC-default 26/26 и Clang-Release 26/26,
+  конфигурация стека (stack-usage) 26/26 — единственный FAIL во всех трёх это
+  `check_portability` с 1140 находками в `src/kernels/sntrup1277/…/cryptoint`,
+  то есть открытое решение владельца, а не следствие импорта xxHash (раздел 32).
+  UBSan и ASan прогнаны только для `test_foundation_xxhash` и `test_crypto`;
+  полная матрица из восьми конфигураций пересчитывается на стадии 5.
 - Локальные upstream-блокеры закрыты (отчёт
   `audits/FOUNDATION-BLOCKERS-2026-12-05.md`), внешние блокеры вынесены в
   раздел 32 как решения владельца.
 - Foundation НЕ объявляется завершённым: часть утверждённых ID остаётся
-  BLOCKED (sha512-224/256, crc32c, xchacha20*, aes-*-gcm-siv, aegis256,
-  xxh32/xxh64, выбор источника SipHash), а обязательные проверки CT и
+  BLOCKED (sha512-224/256, crc32c, xchacha20*, aes-*-gcm-siv, aegis256) или не
+  начата (rapidhash, crc32, crc64-xz — стадия 3), выбор источника SipHash
+  открыт, а обязательные проверки CT и
   дифференциального оракула для Foundation не выполнены (разделы 20, 21).
   Итоговый статус — PARTIAL.
 
@@ -66,12 +72,14 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | blake2 | BLAKE2/BLAKE2 | 4 | 1 095 | 3 | blake |
 | ascon | ascon-c | 9 | 561 | 2 | ascon |
 | siphash | veorq/SipHash | 2 | 207 | 3 | blake |
-| **итого** | 8 компонентов | **104** | **37 028** | **33** | 8 наборов + rng |
+| xxhash | Cyan4973/xxHash 0.8.4 | 2 | 7 570 | 2 | xxhash |
+| **итого** | 9 компонентов | **106** | **44 598** | **35** | 9 наборов + rng |
 
 Собственный слой: `src/foundation/common/` (2 файла: `cf_util.c`, плюс
 заголовки), `src/foundation/wrappers/<component>/`, обёртка системного RNG
-`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 175 файлов,
-под `tests/foundation/` 35 файлов (10 наборов тестов + 25 файлов данных KAT).
+`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 181 файл,
+под `tests/foundation/` 38 файлов (11 наборов тестов + 26 файлов данных KAT
+и генераторов таблиц).
 
 Группы интеграции и их параллельность — `audits/FOUNDATION-GROUPS-2026-12-05.md`.
 
@@ -95,8 +103,9 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 - Cipher: `aes-128`, `aes-192`, `aes-256`, `chacha20`
 - AEAD: `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `chacha20-poly1305`,
   `ascon-aead128`
+- Fast hash: `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` (добавлены 2026-12-05, RD-2)
 
-Итого 47 Foundation ID из утверждённого списка §5.1–5.7; ни один не
+Итого 51 Foundation ID из утверждённого списка §5.1–5.7; ни один не
 добавлен по собственной инициативе.
 
 ---
@@ -110,7 +119,7 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | `xchacha20`, `xchacha20-poly1305` | кандидат — libsodium, выбор не утверждён | BLOCKED |
 | `aes-128/192/256-gcm-siv` | upstream-кандидат имеет блокеры (см. FOUNDATION-BLOCKERS §8.1) | BLOCKED |
 | `aegis256` | источник не утверждён | BLOCKED |
-| `xxh32`, `xxh64` | guarded-SIMD против байт-идентичности (D-7/D-8), решение не принято | BLOCKED |
+| `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` | закрыто RD-2 и исправленной D-8: файл остаётся байт-идентичным, скалярная форма выбирается `-DXXH_VECTOR=XXH_SCALAR` | INTEGRATED (2026-12-05) |
 | SipHash как отдельный выбор источника | используется veorq/SipHash; альтернатива не утверждена | LANDED (источник зафиксирован) |
 | классическая асимметрия (RSA/ECDSA/Ed25519) | вне области решения | NOT APPLICABLE |
 | FrodoKEM, HQC, Falcon, другие PQ | прямой запрет §25 | NOT APPLICABLE |
@@ -331,7 +340,10 @@ unattributable (строжайший класс). Пустой, неизвест
 ## 16. Результаты GCC и Clang
 
 Матрица stage 4, все конфигурации собраны с нуля (`sh .scratch/matrix.sh`,
-`CRYPTO_FOUNDATION=ON`), прогон `ctest` целиком:
+`CRYPTO_FOUNDATION=ON`), прогон `ctest` целиком. Показания ниже сняты до
+импорта xxHash, когда CTest содержал 23 теста; после импорта набор — 27
+тестов, и таблица пересчитывается на стадии 5 (что там уже известно — в
+абзаце под таблицей и в разделе 1).
 
 | Конфигурация | компилятор | тип | тесты |
 |---|---|---|---|
@@ -346,6 +358,19 @@ unattributable (строжайший класс). Пустой, неизвест
 
 Предупреждений `-Wall -Wextra` в собственной коде нет; `-pedantic-errors`
 включён для всех `*_own` и test-целей (D-2).
+
+После импорта xxHash (2026-12-05, набор 27 тестов) пересчитаны три
+конфигурации: `build-foundation` (GCC, тип сборки по умолчанию) — 26 PASS /
+1 FAIL, `build-m-clang-rel` (clang, Release) — 26 PASS / 1 FAIL и
+`build-m-su` (GCC, Release, `-DCRYPTO_STACK_USAGE=ON`, теперь тоже 27 тестов,
+`stack_analysis` проходит) — 26 PASS / 1 FAIL. Единственный FAIL во всех трёх
+— `check_portability` из-за 1140 находок в
+`src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int32.h`:
+предыстория, границы и варианты решения — открытое решение владельца
+(`audits/D8-PORTABILITY-GATE-2026-12-05.md`); xxHash не добавляет ни одной
+находки. UBSan- и ASan-дерева пересобраны с новым компонентом, в них прогнаны
+`test_foundation_xxhash` (586 проверок) и `test_crypto`; полные прогоны
+остальных конфигураций относятся к стадии 5.
 
 ## 17. Результаты Debug и Release
 
@@ -579,7 +604,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
   `verify_sha256`);
 - ни один из 14 диффов не относится к PQ;
 - `src/crypto.c` вырос массивом реестра: 3 PQ-записи остались на своих местах
-  и с теми же дескрипторами, добавлены 47 Foundation-записей;
+  и с теми же дескрипторами, добавлена 51 Foundation-запись;
 - `src/random.c` изменён в объёме, который не меняет поведение PQ-ядер
   (системный RNG как запись реестра + тот же OS-путь);
 - три PQ-suite (`test_crypto`, `test_kat_mlkem`, `test_kat_mldsa`) и
@@ -598,7 +623,10 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 - `AGENTS.md` — правила репозитория: скоуп контракта, классификация гейтов по
   пути, что НЕ было пересмотрено;
 - `LICENSE` (Apache-2.0, D-1), `THIRD_PARTY_NOTICES.md` — тексты лицензий и
-  attribution по всем 8 компонентам;
+  attribution по всем 9 импортированным компонентам плюс oracle Monocypher; в
+  §2 добавлено разделение «imported / planned» и исправлено описание того, что
+  именно решает `verify_foundation.py` по D-8 (текстовый флаг против вердикта
+  `check_portability.py` на активной конфигурации);
 - `include/crypto.h` — contract-комментарии, в том числе формулировка
   caller-owning и отсутствия аллокаций со стороны API;
 - отчёты этапа: `audits/PREFLIGHT-FOUNDATION-2026-12-05.md`,
@@ -637,7 +665,11 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
    (продвинутый вариант — реализовать XChaCha через уже импортированный
    HACL* ChaCha20 и собственный HS17-обёртывающий слой).
 4. SipHash — оставить veorq/SipHash или взять другой источник.
-5. `xxh32`, `xxh64` — guarded-SIMD против байт-идентичности (конфликт D-7/D-8).
+5. ~~`xxh32`, `xxh64` — guarded-SIMD против байт-идентичности (конфликт D-7/D-8)~~ —
+   закрыто 2026-12-05: RD-2 утверждает импорт, исправленная D-8 требует портативный
+   скалярный путь в активной конфигурации, а не правку upstream-файла;
+   `-DXXH_VECTOR=XXH_SCALAR` даёт именно это. Остаётся открытый лицензионный
+   вопрос о происхождении KAT-чисел (FOUNDATION-BLOCKERS, заметка про xxHash).
 6. `aes-*-gcm-siv` — кандидату line/aes-gcm-siv нужен отдельный аудит
    блокеров; альтернатива — реализация на уже импортированных AES+GCM.
 7. `aegis256` — выбор источника.
@@ -649,7 +681,9 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 ## 33. Количество импортированных строк
 
-`.c` + `.h` под `src/foundation/upstream/`: **37 028 строк в 104 файлах**.
+`.c` + `.h` под `src/foundation/upstream/`: **44 598 строк в 106 файлах**
+(пересчитано 2026-12-05 физическими строками; License-файлы и манифесты не
+входят в подсчёт кода).
 
 | Компонент | файлов | строк |
 |---|---|---|
@@ -661,6 +695,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 | blake2 | 4 | 1 095 |
 | ascon | 9 | 561 |
 | siphash | 2 | 207 |
+| xxhash | 2 | 7 570 |
 
 Отдельно PQ-импорт (без изменений, для полноты картины): 171 файл в
 `src/kernels/**`.
@@ -671,12 +706,17 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 | Слой | файлов | строк |
 |---|---|---|
-| `src/foundation/wrappers/**` | 33 | 7 669 |
+Пересчёт 2026-12-05 физическими строками; `tests/foundation/*.c` — это 11
+Foundation-наборов плюс oracle Monocypher.
+
+| Слой | файлов | строк |
+|---|---|---|
+| `src/foundation/wrappers/**` | 35 | 8 189 |
 | `src/foundation/common/**` | 2 | 220 |
-| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 203 |
-| `tests/foundation/*.c` | 10 | 8 188 |
-| `tests/*.py` (гейты) | 8 | 2 434 |
-| **итого собственного кода** | **61** | **20 714** |
+| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 282 |
+| `tests/foundation/*.c` | 12 | 9 326 |
+| `tests/*.py` (гейты) | 9 | 3 820 |
+| **итого собственного кода** | **66** | **23 837** |
 
 ---
 
@@ -695,6 +735,23 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 `tests/static_link_baseline.json`, `audits/*FOUNDATION*` (4 файла + этот
 отчёт), весь `src/foundation/` (175 файлов), весь `tests/foundation/`
 (35 файлов). Всего новых файлов: 223 с учётом каталогов документации.
+
+### 35.1 Состояние дерева после baseline-коммита (импорт xxHash, RD-2)
+
+Разделы 35 и 36 выше описывают состояние на момент написания отчёта (до
+коммита `1efa11b`) и оставлены как историческая запись. Для импорта xxHash
+замерено заново 2026-12-05:
+
+- новые файлы (8): `src/foundation/upstream/xxhash/FOUNDATION_MANIFEST.json`,
+  `LICENSE`, `xxhash.c`, `xxhash.h`; `src/foundation/wrappers/xxhash/cf_xxhash.c`,
+  `cf_xxhash.h`; `tests/foundation/data/xxhash/cf_xxh_vectors.h`;
+  `tests/foundation/test_xxhash.c`;
+- изменённые файлы (10): `CMakeLists.txt`, `README.md`, `THIRD_PARTY_NOTICES.md`,
+  `audits/FOUNDATION-BLOCKERS-2026-12-05.md`, этот отчёт, `src/crypto.c`,
+  `tests/check_portability.py`, `tests/static_link_baseline.json`,
+  `tests/test_crypto.c`, `tests/verify_foundation.py`;
+- счётчики разделов 1, 3, 33 и 34 пересчитаны скриптом по живым файлам, а не
+  увеличены арифметически.
 
 ---
 
@@ -776,7 +833,7 @@ NOT RUN — проверка не выполнялась; NOT APPLICABLE — п�
 | xchacha20-poly1305 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | aes-*-gcm-siv | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | aegis256 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
-| xxh32, xxh64 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
+| xxh32, xxh64, xxh3-64, xxh3-128 | xxHash | c87183a77d67f7… (v0.8.4) | `src/foundation/wrappers/xxhash/cf_xxhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | crc32c | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | system-rng | собственный код | — | `src/random.c` | PASS | PASS | NOT APPLICABLE | LANDED |
 | kem_ml1024 | P1 FINAL | c27bb9afef9257… (список 559 файлов) | `src/kernels/mlkem1024` | PASS | PASS | INHERITED² | LANDED (без изменений) |
@@ -797,8 +854,11 @@ wrapper-слое и отсутствие не-портящейся ветки в
 
 ## Итог
 
-Foundation собран, воспроизводится и проходит собственные проверки; 47
-утверждённых ID реализованы, 9 позиций заблокированы решениями владельца,
-две обязательные категории проверок (CT, дифференциальный oracle для
+Foundation собран, воспроизводится и проходит собственные проверки; реализован
+51 утверждённый ID из реестра. Заблокированы решениями владельца 9
+идентификаторов в 7 строках матрицы (sha512-224, sha512-256, crc32c,
+xchacha20, xchacha20-poly1305, aes-128/192/256-gcm-siv, aegis256); ещё
+3 позиции (rapidhash, crc32, crc64-xz) не начаты и относятся к стадии 3.
+Две обязательные категории проверок (CT, дифференциальный oracle для
 Foundation) не выполнены. По критерию §24 статус — **PARTIAL**:
 завершённым Foundation объявлять нельзя.

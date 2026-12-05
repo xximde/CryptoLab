@@ -21,13 +21,21 @@ For each src/foundation/upstream/<component>/FOUNDATION_MANIFEST.json:
    manifest itself) must be declared, either as an imported file or as a patch
    record, so an import can never add code or a patch the manifest does not
    account for.
-4. Portability (D-8, current formulation). No assembly sources, inline
-   assembler, compiler intrinsics, target attributes or CPU-feature dispatch may
-   be imported; dynamic loading is rejected for the same reason the runtime
-   gates reject it. This scan reads the file as bytes, which is deliberately
-   stricter than the revised D-8 and is being replaced by the
-   active-configuration check (stage 2); until that lands, an inert platform
-   branch is still a failure here.
+4. Portability text scan (D-8 context, not the D-8 verdict). Imported C files
+   are scanned for inline assembler, intrinsic headers, target attributes,
+   CPU-feature macros, runtime dispatch and dynamic loading, and the hits are
+   reported as FOUNDATION_NOTE rather than as problems. They are not failures,
+   because this scan reads bytes: it cannot tell an inert platform branch from a
+   live one, and the revised D-8 (owner, 2026-12-05) keeps upstream extensions,
+   empty-operand optimizer barriers and platform headers while requiring only
+   that the *active* configuration be portable. tests/check_portability.py is
+   the authority: it preprocesses each imported file with the flags recorded in
+   compile_commands.json, so a backend the build disables passes and a backend
+   the build compiles fails, with negative controls for both directions in
+   tests/test_infra_negative.py. An assembly source anywhere in an imported tree
+   stays a hard failure, because that is a file the manifest must explain rather
+   than a configuration question. The note scan is kept so the inventory of
+   platform-bearing text stays visible; what changed is that it decides nothing.
 5. Provenance (--provenance <dir>, optional). With the upstream bundles present
    in <dir>, each `archive_sha256` is recomputed from the bundle and every
    `sha256_upstream` is compared against the declared `upstream_path` member of
@@ -85,9 +93,11 @@ PATCH_ID = re.compile(r"^(CL-[A-Z0-9]+-\d{2}|[A-Za-z0-9_][A-Za-z0-9_.-]*\.diff)$
 ASM_EXT = (".s", ".S", ".asm", ".sx", ".Sx")
 C_EXT = (".c", ".h")
 
-# D-8: portable reference C only. Each pattern is a family of hardware or
-# dynamic-loading escape hatches that must never enter the shipped library.
-BANNED = [
+# D-8 context: families of hardware or dynamic-loading text that may appear in
+# imported upstream code. Reported as notes, not problems -- tests/
+# check_portability.py decides the question on the preprocessed, active
+# configuration. See docstring item 4.
+TEXT_FLAGS = [
     (re.compile(rb"(^|[^\w$])__?asm__?\b", re.M), "inline assembler"),
     (re.compile(rb"#\s*include\s*[<\"](immintrin|x86intrin|[a-z0-9_]*mmintrin"
                  rb"|nmmintrin|tmmintrin|smmintrin|avx[a-z0-9_]*intrin"
@@ -290,7 +300,7 @@ def schema_problems(m, label):
     return p
 
 
-def check_manifest(comp_dir, problems):
+def check_manifest(comp_dir, problems, notes=None):
     """Verify one component; return (files_checked, patched, notes)."""
     mpath = os.path.join(comp_dir, MANIFEST_NAME)
     with open(mpath, encoding="utf-8") as f:
@@ -339,7 +349,10 @@ def check_manifest(comp_dir, problems):
             if e.get("sha256_patch") != disk:
                 problems.append(f"{label}: PATCH HASH MISMATCH {pf}")
 
-    # Completeness plus the D-8 content scan over everything actually present.
+    if notes is None:
+        notes = []
+    # Completeness, the hard file-shape rules, and the D-8 text inventory (the
+    # last one reported as notes: check_portability.py owns the verdict).
     for root, dirs, names in os.walk(comp_dir):
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for name in sorted(names):
@@ -354,17 +367,19 @@ def check_manifest(comp_dir, problems):
             elif rel.endswith(C_EXT):
                 with open(full, "rb") as f:
                     body = f.read()
-                for pat, why in BANNED:
+                for pat, why in TEXT_FLAGS:
                     if pat.search(body):
-                        problems.append(f"{label}: NON-PORTABLE ({why}) {rel}")
+                        notes.append(f"{label}: platform text present ({why}) {rel}")
     return len(listed), patched
 
 
 def verify(repo):
+    """Returns (components, files, patched, problems, notes)."""
     root = os.path.join(repo, *UPSTREAM_ROOT.split("/"))
     if not os.path.isdir(root):
-        return 0, 0, 0, [f"missing directory {UPSTREAM_ROOT}"]
+        return 0, 0, 0, [f"missing directory {UPSTREAM_ROOT}"], []
     problems = []
+    notes = []
     comps = files = patched = 0
     for name in sorted(os.listdir(root)):
         d = os.path.join(root, name)
@@ -374,10 +389,10 @@ def verify(repo):
             problems.append(f"{name}: imported directory has no {MANIFEST_NAME}")
             continue
         comps += 1
-        f, p = check_manifest(d, problems)
+        f, p = check_manifest(d, problems, notes)
         files += f
         patched += p
-    return comps, files, patched, problems
+    return comps, files, patched, problems, notes
 
 
 def load_manifest(comp_dir):
@@ -485,7 +500,9 @@ def selftest():
             return verify(tmp)
 
         cases = []
-        cases.append(("clean tree passes", not build(lambda m, f: None)[3]))
+        clean = build(lambda m, f: None)
+        cases.append(("clean tree passes", not clean[3]))
+        cases.append(("clean tree produces no d-8 notes", not clean[4]))
 
         def drift(m, f):
             f["demo.c"] = GOOD_SRC + "// edited\n"
@@ -503,12 +520,21 @@ def selftest():
                                "status": "identical"})
         cases.append(("assembly file caught", bool(build(asm_file)[3])))
 
+        # Bidirectional control for docstring item 4: platform text in an
+        # imported C file is inventoried as a note and must not fail this gate
+        # (revised D-8 -- an inert branch is not a verdict), while the hard
+        # rules around it still fire. That the *live* branch does fail is proved
+        # in tests/test_infra_negative.py against check_portability.py, which is
+        # where the D-8 verdict lives.
         def intrinsics(m, f):
             src = '#include <immintrin.h>\nint cf_demo(void){return 0;}\n'
             h = sha(src)
             f["demo.c"] = src
             m["files"][0].update({"sha256_upstream": h, "sha256_final": h})
-        cases.append(("intrinsics caught", bool(build(intrinsics)[3])))
+        r = build(intrinsics)
+        cases.append(("intrinsic header noted, not fatal",
+                      not r[3] and any("immintrin" in n or "hardware intrinsic" in n
+                                       for n in r[4])))
 
         def dispatch(m, f):
             src = ('#ifdef __AVX2__\nint cf_demo(void){return 0;}\n'
@@ -516,7 +542,10 @@ def selftest():
             h = sha(src)
             f["demo.c"] = src
             m["files"][0].update({"sha256_upstream": h, "sha256_final": h})
-        cases.append(("cpu dispatch caught", bool(build(dispatch)[3])))
+        r = build(dispatch)
+        cases.append(("hardware-feature macro noted, not fatal",
+                      not r[3] and any("hardware-specific macro" in n
+                                       for n in r[4])))
 
         def noalloc(m, f):
             del m["allocation"]["oom_channel"]
@@ -694,7 +723,7 @@ def main():
             print("FOUNDATION_PROBLEM", x)
         print(f"provenance problems: {len(problems)}")
         return 1 if problems else 0
-    comps, files, patched, problems = verify(repo)
+    comps, files, patched, problems, notes = verify(repo)
     # Registered only when CRYPTO_FOUNDATION=ON, so an empty Foundation tree is
     # a gate failure rather than a silent pass (owner decision: no target may
     # escape the checks by not existing yet).
@@ -702,8 +731,13 @@ def main():
         problems.append("Foundation enabled but no upstream component imported")
     for p in problems:
         print("FOUNDATION_PROBLEM", p)
+    for n in notes:
+        print("FOUNDATION_NOTE", n)
     print(f"checked {comps} foundation components, {files} pinned files "
-          f"({patched} locally patched), problems: {len(problems)}")
+          f"({patched} locally patched), problems: {len(problems)}, "
+          f"d-8 text notes: {len(notes)}")
+    print("D8_AUTHORITY tests/check_portability.py "
+          "(active configuration; notes above are not a verdict)")
     return 1 if problems else 0
 
 

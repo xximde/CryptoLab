@@ -1,0 +1,58 @@
+{
+  "schema_version": 3,
+  "component": "xxhash",
+  "upstream": "Cyan4973/xxHash",
+  "url": "https://github.com/Cyan4973/xxHash",
+  "version": "0.8.4",
+  "revision": "c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0",
+  "archive_sha256": "ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751",
+  "license": "BSD-2-Clause. At the pinned commit the upstream README splits the repository by path: 'The library files xxhash.c and xxhash.h are licensed under the BSD 2-Clause License (LICENSE). The xxhsum command line utility is licensed under GPLv2 (cli/COPYING).' That is a division, not a dual licence, and nothing under cli/ is imported, so the shipped object code is BSD-2-Clause only. The known-answer vectors under tests/foundation/data/xxhash/ come from tests/sanity_test_vectors.h, which carries no notice of its own and is therefore covered by the same root BSD-2-Clause LICENSE that is imported here; the identical rows also appear in the GPLv2 cli/xsum_sanity_check.c, which is not imported, and serve as a second witness rather than a source.",
+  "namespace_mechanism": "D-7 mechanism (a): the upstream provides its own namespacing switch. -DXXH_NAMESPACE=CFLAB_ is applied to both the imported unit and the wrapper, and xxhash.h rewrites every declared and defined entry point through XXH_IPREF (xxhash.h:462-515 at this revision), so the objects define CFLAB_XXH32, CFLAB_XXH64, CFLAB_XXH3_64bits*, CFLAB_XXH3_128bits*, CFLAB_XXH*_state/create/reset/update/digest/copy/canonical helpers and CFLAB_XXH_versionNumber and nothing unprefixed. No source line was edited for namespacing. The CFLAB_ family is recorded in tests/static_link_baseline.json as an upstream-provided namespace (mechanism 'upstream'), the same way br_ for BearSSL is recorded; check_static_link.py fails if the pattern stops matching, so the entry cannot rot into a blind exemption.",
+  "portability": "portable scalar C only (revised D-8). Imported: xxhash.h and xxhash.c from the repository root, which at 0.8.4 together contain the whole XXH3 family - xxh3.h is a retirement stub ('The source code is now properly integrated within xxhash.h') and importing it would add nothing. Explicitly NOT imported: xxh_x86_dispatch.c/.h (runtime CPUID dispatch, forbidden by D-8 and by the no-mutable-global rule - it caches detected features), cli/ (xxhsum, the benchmark harness, xsum_sanity_check.c: stdio, exit(), getopt, allocation), fuzz/, tests/ (sanity_test.c and the generated vector tables, which are test data and reach stdio/main), Makefile, doc/, and the platform headers it would pull in. Compile definitions fix the active configuration: -DXXH_VECTOR=XXH_SCALAR selects the portable computational path instead of the SSE2/AVX2/AVX512/NEON/VSX/SVE/RVV/LASX/LSX ones that xxhash.h would otherwise choose from host predefined macros (the selection block is around xxhash.h:4004-4045); -DXXH_FORCE_MEMORY_ACCESS=0 forces the memcpy form of every word load, so no unaligned access and no type-punning enters the objects (the form is selected at xxhash.h:2295-2300 and the memcpy definition is the final branch of the chain that opens at xxhash.h:2634); -DXXH_NO_STDLIB=1 removes the stdlib branch so no malloc/free reference is compiled at all (xxhash.h:2357-2391); XXH_X86DISPATCH, XXH_INLINE_ALL, XXH_STATIC_LINKING_ONLY (command line), XXH_DEBUGLEVEL and XXH_NAMESPACE beyond CFLAB_ are never set. Under those definitions the <immintrin.h>/<arm_neon.h>/<altivec.h> includes and the __attribute__((target(...))) blocks sit in branches the preprocessor discards: tests/check_portability.py, which is the authoritative D-8 gate, preprocesses each imported file with the flags recorded in compile_commands.json and scans only what survives, and reports 0 live findings for these files while counting the empty-operand-list optimizer barriers that xxhash.h keeps (XXH_COMPILER_GUARD at xxhash.h:2545, live on GCC and Clang, permitted and counted by the revised D-8; it is a compiler-ordering barrier, not code generation). No assembly file is imported and none is generated. Asserts: XXH_DEBUGLEVEL is 0, so XXH_ASSERT expands to ((void)0) or a compiler hint; there is no abort(), exit(), printf(), signal handling, thread primitive, TLS or dynamic loading in the imported text.",
+  "allocation": {
+    "alloc_policy": "none in the shipped configuration: -DXXH_NO_STDLIB=1 makes the internal XXH_malloc/XXH_free stubs return NULL and do nothing (xxhash.h:2368-2369) instead of including <stdlib.h> and calling malloc/free, so no allocation call survives preprocessing at all. D-0 permits an imported kernel to allocate; this one is configured so that it cannot.",
+    "oom_channel": "not used: nothing can fail to allocate. The allocation-bound entry points (XXH32_createState, XXH64_createState, XXH3_createState and their _freeState/XXH_alignedMalloc helpers) are compiled but never called by CryptoLab, and in this configuration they return NULL; the wrapper reaches states only through caller-owned contexts, so no CRYPTO_ERR_MEMORY path exists.",
+    "ownership": "every XXH32_state_t / XXH64_state_t / XXH3_state_t lives inside a CryptoLab-authored context struct supplied by the caller; upstream never allocates, never retains a pointer past return and never asks the caller to free anything. XXH3_64bits_reset_withSeed copies its derived secret into the state, so a context is self-contained.",
+    "lifecycle": "explicit reset/update/digest inside one call, or XXH*_reset followed by updates and a digest on a caller-owned context. There is no mandatory global initialization function; XXH_versionNumber() is informational. XXH3's streaming state is fully initialised by XXH3_64bits_reset_withSeed / XXH3_128bits_reset_withSeed, which the wrapper calls on the context's own memory.",
+    "freeing": "nothing to free: the public API exposes no deallocation entry point for Foundation algorithms (D-13), and the upstream create/free pair is not exposed through the descriptor.",
+    "partial_init_handling": "XXH32_reset, XXH64_reset, XXH3_64bits_reset_withSeed and XXH3_128bits_reset_withSeed return XXH_errorcode; the wrapper checks it, scrubs the context on failure and surfaces CRYPTO_ERR_INTERNAL. The context is zeroed before init, so a failed init leaves no half-initialised state behind, and the magic word is written only after a successful reset path is taken.",
+    "secret_scrubbing": "the fast-hash inputs are public data by contract (README security position, class N): a seed is a public parameter, not key material, and none of the four registered variants takes a secret (the withSecret entry points are deliberately unregistered). The wrapper still scrubs every context it is given at init (to burn the previous session) and in ctx_clear, and the one-shot paths keep their state in caller memory, so no unscrubbed intermediate survives a call the API treats as finishing.",
+    "resource_limits": "no upstream cap on message length: XXH32 and XXH64 count the total in 64-bit fields (the 32-bit counter in XXH32_state_t is only the small-input fast path, guarded by large_len) and XXH3 carries a 64-bit total_len, so streaming a message up to 2^64-1 bytes is defined by upstream and the wrapper adds no limit. Output length is fixed by the descriptor (4/8/8/16 bytes) and enforced by the wrapper; XXH32's seed is bounded to 32 bits by the wrapper (a wider seed is CRYPTO_ERR_INVALID_ARG, not a silent truncation)."
+  },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/Cyan4973/xxHash/archive/c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0.tar.gz",
+    "bundle": "xxhash.tar.gz",
+    "method": "GitHub archive of the pinned commit (bundle root directory xxHash-c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0). Each imported file was extracted from the bundle and hashed, then compared with the copy placed in this tree.",
+    "verified_on": "2026-12-05",
+    "evidence": "per-member sha256 comparison over the bundle: 3 of 3 match, 0 mismatches (2026-12-05). The version is also self-declared by the imported source: XXH_VERSION_MAJOR/MINOR/RELEASE are 0/8/4 at xxhash.h:549-551, so v0.8.4 does not rest on the tag name alone. The bundle is an archive of the commit rather than a git clone, which is why RD-14 still classifies it as source git: the pin is a full commit SHA (root directory xxHash-c87183a7...), not a release tarball with no revision behind it.",
+    "archive_bytes": 1167704
+  },
+  "patches": [],
+  "files": [
+    {
+      "path": "LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256_upstream": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a",
+      "sha256_final": "6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a",
+      "status": "identical",
+      "note": "the repository root notice, BSD 2-Clause, no mention of a second licence in its own text. The path split the upstream documents in README.md ('library files xxhash.c and xxhash.h are licensed under the BSD 2-Clause License (LICENSE). The xxhsum command line utility is licensed under GPLv2 (cli/COPYING)') is why the vector table under tests/foundation/data/xxhash/ is taken from tests/sanity_test_vectors.h, a file with no notice covered by this licence, rather than from the GPLv2 cli/xsum_sanity_check.c that holds the same rows."
+    },
+    {
+      "path": "xxhash.c",
+      "upstream_path": "xxhash.c",
+      "sha256_upstream": "5c3591fe6e6c86a619eb26760e9520e37a6fd5152882ab5ad93f912e2a855966",
+      "sha256_final": "5c3591fe6e6c86a619eb26760e9520e37a6fd5152882ab5ad93f912e2a855966",
+      "status": "identical",
+      "note": "the instantiation unit: it #defines XXH_STATIC_LINKING_ONLY and XXH_IMPLEMENTATION and includes xxhash.h, so no build-side definition of those is needed (and none is set, to avoid a redefinition warning)"
+    },
+    {
+      "path": "xxhash.h",
+      "upstream_path": "xxhash.h",
+      "sha256_upstream": "3dc8d161e867a62d3417f7885b55fdaded8b7b497e2f165d05c94f4fe24f2ca4",
+      "sha256_final": "3dc8d161e867a62d3417f7885b55fdaded8b7b497e2f165d05c94f4fe24f2ca4",
+      "status": "identical",
+      "note": "both the public declarations and, under XXH_IMPLEMENTATION, the whole scalar and SIMD source of XXH32/XXH64/XXH3-64/XXH3-128; the SIMD sections are discarded by -DXXH_VECTOR=XXH_SCALAR"
+    }
+  ]
+}

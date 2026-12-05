@@ -25,6 +25,14 @@
       "when_built": "src/foundation/upstream/bearssl/",
       "reason": "BearSSL namespaces its whole API with a fixed br_ prefix; that is D-7 mechanism (a), so no rename layer is added. 31 defined globals from the bitsliced aes_ct64 symcipher, the gcm/ghash AEAD glue and the codec helpers used by aes-128/192/256-gcm. Only the wrapper's cf_bearssl_* entry points are reachable through the registry (D-10). A host that also links a system BearSSL would collide here, which is why the object set is re-measured whenever the file list changes.",
       "measured": "2026-12-05, build-found object set"
+    },
+    {
+      "pattern": "^CFLAB_",
+      "component": "xxHash (Foundation, src/foundation/upstream/xxhash)",
+      "mechanism": "upstream",
+      "when_built": "src/foundation/upstream/xxhash/",
+      "reason": "xxHash carries its own renaming facility, XXH_NAMESPACE (xxhash.h:462-515), which the build activates with -DXXH_NAMESPACE=CFLAB_; that is D-7 mechanism (a), so no rename header or patch is added. 49 defined globals, all prefixed by that mechanism: the XXH32/XXH64 one-shot, streaming and canonical entry points, the XXH3 64/128-bit set including the secret-parameterised variants, and XXH_versionNumber. Only the wrapper's cf_xxh* entry points are reachable through the registry (D-10); the withSecret symbols exist in the object because nothing strips them from a static archive, which is why they are named here rather than left to be discovered later. Because the prefix is one CryptoLab chose, a host that also links an unprefixed system xxHash cannot collide with these names.",
+      "measured": "2026-12-05, build-foundation object set (95 objects, 788 defined globals)"
     }
   ]
 }

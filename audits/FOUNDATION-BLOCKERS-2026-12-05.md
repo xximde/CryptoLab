@@ -273,7 +273,8 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 |---|---|---|
 | HACL* (hash/XOF one-shot, HMAC, HKDF, ChaCha20/Poly1305/AEAD) | exit-нейтрализация, отказ от alloc-streaming, shim Memzero0 | READY (defines + own shim, без патчей) |
 | XKCP (cSHAKE/KMAC/TurboSHAKE/KT128/KT256, streaming) | собственный `config.h` | READY (без патчей) |
-| BLAKE2, xxHash, rapidhash | — | READY |
+| BLAKE2, rapidhash | — | READY |
+| xxHash (RD-2: xxh32, xxh64, xxh3-64, xxh3-128) | — | **импортировано 2026-12-05**, см. заметку под таблицей |
 | BLAKE3 | shim вместо `blake3_dispatch.c` | READY (own shim) |
 | BearSSL (AES, AES-GCM, AES-CTR) | ECB только через внутренний API | READY |
 | Argon2 | defines + обязанности wrapper'а, вероятный P-A1 | READY-WITH-PATCH |
@@ -284,3 +285,57 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 | AES-GCM-SIV, AEGIS-256 | табличный AES vs D-4 | **развилка A/B/C, работа не ведётся** |
 | libsodium | объём патча dispatch/misuse | отложен |
 | SHA-512/224, SHA-512/256, crc32c | источника нет | **открыт, возможен BLOCKED** |
+
+## Заметка: xxHash импортирован (2026-12-05, RD-2)
+
+Импорт: `src/foundation/upstream/xxhash/{xxhash.h,xxhash.c,LICENSE}` — три файла
+байт-в-байт из `xxhash.tar.gz` (bundle SHA-256
+`ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`, корень
+архива `xxHash-c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0`); `xxh3.h` в 0.8.4 —
+заглушка («интегрирован в xxhash.h»), поэтому не импортирован. Манифест схемы
+RD-14 содержит ссылки на строки, проверенные по факту этого коммита; строки 2688-2725 /
+1563-1565 / 1744 / 2217 / :71 из пункта 9 выше этому коммиту не соответствуют
+(верно: выбор вектора `xxhash.h:4004-4045`, форма доступа к памяти
+`:2295-2300` и цепочка memcpy с `:2634`, барьер `XXH_COMPILER_GUARD` `:2545`,
+`XXH_NAMESPACE` `:462-515`, версия `:549-551`).
+
+Активная конфигурация сборки: `-DXXH_NAMESPACE=CFLAB_ -DXXH_VECTOR=XXH_SCALAR
+-DXXH_FORCE_MEMORY_ACCESS=0 -DXXH_NO_STDLIB=1`. `XXH_NO_STDLIB` убирает из
+объектов и саму ссылку на malloc/free, то есть гарантирует D-0 сильнее, чем
+требуется.
+
+Результаты гейтов (2026-12-05, локально):
+
+| гейт | результат |
+|---|---|
+| `check_portability` | 0 активных находок в `xxhash.{c,h}`; в дереве 31 разрешённый барьер, 1140 находок — все в `src/kernels/sntrup1277/.../cryptoint/` (открытое решение владельца, xxHash их не меняет) |
+| `check_static_link` | 49 глобалов `CFLAB_` записаны в baseline как D-7 механизм (a); 0 проблем, 95 объектов |
+| `verify_foundation` | 0 проблем, 9 компонентов; `--provenance` — 3/3 файла совпадают с bundle |
+| `test_foundation_xxhash` | 586 проверок, GCC + Clang Release + Clang UBSan + Clang ASan |
+| реестр | +4 идентификатора fast-hash, всего 51 Foundation ID |
+
+Изменение гейта, нужный сопутствующий шаг: `verify_foundation.py` больше не
+считает текстовый скан вердиктом D-8 — попадания переведены в
+`FOUNDATION_NOTE`, жёсткими остаются сборка файлов ассемблера и незаявленные
+файлы; вердикт выносит `check_portability.py` на представлении активной
+конфигурации (препроцессинг), как и требует исправленная D-8. Контроли в обе стороны добавлены в `--selftest`
+(`intrinsic header noted, not fatal`, `hardware-feature macro noted, not
+fatal`, `clean tree produces no d-8 notes`), а живые/мёртвые ветки по-прежнему
+доказывает `check_portability.py --selftest`.
+
+Дефект гейта, найденный при прогоне Clang-дерева: `${CMAKE_OBJDUMP}` в
+clang-конфигурации — это `llvm-objdump`, который пишет мнемоники GPR-форм с
+суффиксом размера (`crc32l`, не `crc32`), поэтому объектный слой молчал на
+инструкциях вне базовой архитектуры. Исправлено в `check_portability.py`
+(опциональный суффикс `[lwqbd]` + контроли на оба написания). На текущем наборе
+объектов вердикт не изменился (1140 → 1140), слепое пятно закрыто на будущее.
+
+Открытый вопрос владельцу (лицензия, не технический): KAT-числа взяты из
+`tests/sanity_test_vectors.h` — файл без собственного лицензионного нотиса,
+покрытый корневым `LICENSE` (BSD-2-Clause, SHA-256
+`6ffedbc0f7878612d2b23589f1ff2ab15633e1df7963a5d9fc750ec5500c7e7a`). Тот же
+набор строк существует в `cli/xsum_sanity_check.c`, который в этом коммите
+GPLv2 (`cli/COPYING`), и именно оттуда взято *селекция* строк; сам GPLv2-файл не импортирован,
+скопированы только числа. Требуется подтверждение владельца
+(или переход на векторы, сгенерированные самой BSD-библиотекой, плюс независимый
+якорь пустого сообщения).

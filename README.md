@@ -142,12 +142,16 @@ identifiers. The set built in this tree, by registry type:
 | `pbkdf` | `argon2id` (Raw derive, PHC encode and PHC verify) |
 | `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block) |
 | `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128` |
+| `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decision RD-2) |
 
-Foundation identifiers still pending integration are the HACL* hash/MAC/KDF
-family (`sha224`…`sha512-256`, `sha3-*`, `shake*`, `hmac-*`, `hkdf-*`,
-`chacha20`, `poly1305`, `chacha20-poly1305`) and the fast-hash and checksum
-groups; see `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for the ones that need
-an owner decision first. A Foundation-OFF build registers the three
+Still pending: `rapidhash` (RD-9), `crc32` (RD-7) and `crc64-xz` (RD-8) are
+owed by the approved decisions and not imported yet, and `sha512-224`,
+`sha512-256`, `crc32c`, `xchacha20`, `xchacha20-poly1305`,
+`aes-128/192/256-gcm-siv` and `aegis256` are BLOCKED until the owner rules (the
+rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5).
+Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
+`hkdf-*`, `chacha20`, `poly1305` and `chacha20-poly1305`. See
+`audits/FOUNDATION-BLOCKERS-2026-12-05.md` for what each blocker needs. A Foundation-OFF build registers the three
 post-quantum algorithms and nothing else, which keeps the PQ artifacts
 identical to the pre-Foundation library.
 
@@ -313,10 +317,21 @@ Actually exercised in this environment; nothing else is claimed:
   LeakSanitizer does not exist on Windows. GCC ASan remains NOT verified —
   this MinGW build ships no ASan runtime.
 - Foundation matrix (owner decision D-0 in force: the allocation ban binds
-  CryptoLab's own components, imported upstream code may allocate): GCC
-  Debug/Release 23/23, Clang Debug/Release 23/23, Clang UBSan 23/23, Clang
-  ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC `CRYPTO_TEST_RNG=ON`
-  23/23. 47 Foundation registry IDs, 8 upstream components pinned by
+  CryptoLab's own components, imported upstream code may allocate): the
+  8-component readings below were recorded before the xxHash import, when CTest
+  held 23 tests -- GCC Debug/Release 23/23, Clang Debug/Release 23/23, Clang
+  UBSan 23/23, Clang ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC
+  `CRYPTO_TEST_RNG=ON` 23/23.
+- After the xxHash import the suite is 27 tests. Re-measured on 2026-12-05 in
+  this environment: GCC (default build type) 26/26 and Clang Release 26/26 with
+  `check_portability` excluded, which is the only failure and reports the 1140
+  pre-existing live-assembler findings inside
+  `src/kernels/sntrup1277/src-libntruprime/cryptoint/` (open owner decision, see
+  `audits/D8-PORTABILITY-GATE-2026-12-05.md`); xxHash adds no finding there.
+  The Clang UBSan and Clang ASan trees were rebuilt with the new component and
+  pass `test_foundation_xxhash` (586 checks) and `test_crypto`; their full
+  27-test runs belong to the stage-5 matrix. 51 Foundation registry IDs,
+  9 upstream components pinned by
   `src/foundation/upstream/*/FOUNDATION_MANIFEST.json`. No constant-time audit
   has been run for this layer; see
   `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §20, §21 and §32.
