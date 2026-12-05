@@ -231,8 +231,14 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
    (`src/crc32.c:49-66`, таблица `extern const` ⇒ mutable global нет), но таблица
    `tab/gentab32.inc` генерируется при сборке, а не лежит в дереве ⇒ импорт
    требует зафиксировать сгенерированный файл отдельно.
-   **Статус crc32c: открыт** (кандидат — `src/liblzma/check/crc32*.c` из xz или
-   собственный const-table вариант; не решать без доказательства).
+   **Статус crc32c: закрыт RD-7 (2026-12-05)** — собственная детерминированная
+   таблица `src/foundation/wrappers/crc/cf_crc32c_table.h`; параметры
+   (`0x1EDC6F41` / reflected `0x82F63B78`, init = xorout = all-ones,
+   refin = refout = 1, check `0xE3069283`) зафиксированы в шапке и в
+   `crypto_crc_params`, дайджест слов — `80e69247cbc7e738…ffb212f`. Реализация
+   проверяется независимой bit-by-bit формой и опубликованными KAT'ами
+   (`tests/foundation/test_crc.c`), воспроизводимость таблицы — гейтом
+   `check_crc_tables`.
 8. **crc64-xz.** `crc64_slow.c` в 5.8.5 нет. Меньший standalone-источник —
    `src/liblzma/check/crc64_small.c` + `crc64_table_le.h`, с патчем: убрать
    `__attribute__((__constructor__))` (`:18-20`) и `mythread_once()` (`:43-45`),
@@ -280,12 +286,12 @@ Mutable global: `int FLAG_clear_internal_memory = 1;` (`core.c:148`) — ниг�
 | BearSSL (AES, AES-GCM, AES-CTR) | ECB только через внутренний API | READY |
 | Argon2 | defines + обязанности wrapper'а, вероятный P-A1 | READY-WITH-PATCH |
 | xz crc64 | const-таблица вместо constructor | READY-WITH-PATCH |
-| libcrc crc32 | фиксация сгенерированной таблицы | READY-WITH-PATCH |
+| libcrc crc32 | фиксация сгенерированной таблицы | **импортировано 2026-12-05 (RD-7)**: только как Development-time генератор, объектов в библиотеке нет |
 | Ascon | `-D`-ренейминг, v1.3 | READY-WITH-PATCH |
 | SipHash | выбрать veorq vs libsodium | открыт (мелочь) |
 | AES-GCM-SIV, AEGIS-256 | табличный AES vs D-4 | **развилка A/B/C, работа не ведётся** |
 | libsodium | объём патча dispatch/misuse | отложен |
-| SHA-512/224, SHA-512/256, crc32c | источника нет | **открыт, возможен BLOCKED** |
+| SHA-512/224, SHA-512/256 | источника нет | **открыт, возможен BLOCKED** |
 
 ## Заметка: rapidhash импортирован (2026-12-05, RD-9)
 

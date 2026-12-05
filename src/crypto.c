@@ -19,12 +19,31 @@
 #include "foundation/wrappers/bearssl/cf_bearssl.h"
 #include "foundation/wrappers/blake2/cf_blake2.h"
 #include "foundation/wrappers/blake3/cf_blake3.h"
+#include "foundation/wrappers/crc/cf_crc.h"
 #include "foundation/wrappers/hacl/cf_hacl.h"
 #include "foundation/wrappers/rapidhash/cf_rapidhash.h"
 #include "foundation/wrappers/rng/cf_rng.h"
 #include "foundation/wrappers/siphash/cf_siphash.h"
 #include "foundation/wrappers/xkcp/cf_xkcp.h"
 #include "foundation/wrappers/xxhash/cf_xxhash.h"
+#endif
+
+#ifdef CRYPTO_FOUNDATION
+/*
+ * CRC parameters exactly as the catalogue records them (owner decisions RD-7,
+ * RD-8). These are the *normal* polynomial forms, the initial register value
+ * and the final xor, plus the published check value for "123456789" -- the
+ * numbers a caller needs to confirm which catalogue variant a descriptor
+ * implements. The implementation itself uses the reflected forms (0xEDB88320,
+ * 0x82F63B78, 0xC96C5795D7870F42) through frozen tables; see
+ * src/foundation/wrappers/crc/ and the CTest gate check_crc_tables.
+ */
+static const crypto_crc_params cf_crc32_params = {
+    0x04C11DB7ull, 0xFFFFFFFFull, 0xFFFFFFFFull, 32u, 1u, 1u, 0xCBF43926ull,
+};
+static const crypto_crc_params cf_crc32c_params = {
+    0x1EDC6F41ull, 0xFFFFFFFFull, 0xFFFFFFFFull, 32u, 1u, 1u, 0xE3069283ull,
+};
 #endif
 
 static const crypto_algorithm crypto_registry[] = {
@@ -1052,6 +1071,45 @@ static const crypto_algorithm crypto_registry[] = {
             .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_SEEDED,
             .hash = cf_rapidhash_hash,
             .hash_seeded = cf_rapidhash_hash_seeded,
+        },
+    },
+    /*
+     * Checksums (owner decisions RD-7, RD-8). Error-detection codes, not MACs:
+     * unkeyed, linear, and trivially forgeable by anyone who may write the
+     * message. They protect against transmission and storage corruption only.
+     * The state is the bare register value, so any update split reproduces the
+     * one-shot result; see src/foundation/wrappers/crc/cf_crc.h.
+     */
+    {
+        .name = "crc32",
+        .type = CRYPTO_ALG_CHECKSUM,
+        .checksum = {
+            .output_size = CF_CRC32_OUT_SIZE,
+            .context_size = CF_CRC32_CTX_SIZE,
+            .context_alignment = CF_CRC32_CTX_ALIGN,
+            .params = &cf_crc32_params,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING,
+            .checksum = cf_crc32_checksum,
+            .ctx_init = cf_crc32_ctx_init,
+            .ctx_update = cf_crc32_ctx_update,
+            .ctx_finalize = cf_crc32_ctx_finalize,
+            .ctx_clear = cf_crc32_ctx_clear,
+        },
+    },
+    {
+        .name = "crc32c",
+        .type = CRYPTO_ALG_CHECKSUM,
+        .checksum = {
+            .output_size = CF_CRC32C_OUT_SIZE,
+            .context_size = CF_CRC32C_CTX_SIZE,
+            .context_alignment = CF_CRC32C_CTX_ALIGN,
+            .params = &cf_crc32c_params,
+            .capabilities = CRYPTO_CAP_ONESHOT | CRYPTO_CAP_STREAMING,
+            .checksum = cf_crc32c_checksum,
+            .ctx_init = cf_crc32c_ctx_init,
+            .ctx_update = cf_crc32c_ctx_update,
+            .ctx_finalize = cf_crc32c_ctx_finalize,
+            .ctx_clear = cf_crc32c_ctx_clear,
         },
     },
 #endif

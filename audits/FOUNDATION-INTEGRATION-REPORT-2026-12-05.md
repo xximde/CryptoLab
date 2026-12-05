@@ -14,24 +14,27 @@ BLOCKED.
 Foundation-слой CryptoLab собран, собирается и проходит полный набор
 собственных проверок на Windows/MinGW в восьми конфигурациях матрицы.
 
-- Импортировано 10 upstream-компонентов: 107 файлов кода, 45 172 строки
+- Импортировано 11 upstream-компонентов: 112 файлов кода, 45 645 строк
   (раздел 33). Каждый закреплён манифестом `FOUNDATION_MANIFEST.json` с
   ревизией, лицензией и SHA-256 каждого файла; патчей к исходному коду
-  upstream — 0 (раздел 9).
-- Собственный код: 37 wrapper-файлов (8 294 строки), 2 файла common (220),
-  публичный API и реестр (2 298), тесты (9 677), гейты (3 820) — раздел 34.
-- В реестре 55 записей: 3 существующие PQ-записи и 52 новых Foundation ID.
+  upstream — 0 (раздел 9). Из 11 компонентов 10 участвуют в сборке;
+  `libcrc` импортирован как Development-time генератор таблицы (RD-7) и не
+  входит ни в одну цель сборки, поэтому его исходники не создают объектов.
+- Собственный код: 41 wrapper-файл (8 712 строк), 2 файла common (220),
+  публичный API и реестр (2 356), тесты (10 238), гейты (3 820) — раздел 34.
+- В реестре 57 записей: 3 существующие PQ-записи и 54 новых Foundation ID.
   Ни одного неутверждённого алгоритма, ни одной классической асимметрии кроме
   AES/AES-GCM (D-4) и ни одного нового экспортируемого символа (D-10).
-- 28 тестов CTest в `build-foundation` (перечислено 2026-12-05): 12 наборов
-  Foundation (`test_cf_util` + 11 `test_foundation_*`), oracle-набор
+- 30 тестов CTest в `build-foundation` (перечислено 2026-12-05): 13 наборов
+  Foundation (`test_cf_util` + 12 `test_foundation_*`), oracle-набор
   `test_oracle_monocypher`, `test_crypto`, 2 PQ-KAT (`test_kat_mlkem`,
-  `test_kat_mldsa`), `test_threads` и 11 гейтов. В сборках без
-  Monocypher-оракула — 27. Замерено 2026-12-05
-  после импорта rapidhash: GCC-default 27/28, GCC Release 27/28,
-  Clang Release 27/28, Clang UBSan 27/28, Clang ASan 27/28,
-  `CRYPTO_STACK_USAGE=ON` 27/28; GCC Debug 26/27, Clang Debug 26/27,
-  `CRYPTO_TEST_RNG=ON` 26/27. Единственный FAIL везде один и тот же —
+  `test_kat_mldsa`), `test_threads` и 12 гейтов (добавлен
+  `check_crc_tables`). В сборках без
+  Monocypher-оракула — 29. Замерено 2026-12-05
+  после импорта crc32/crc32c: GCC-default 29/30, GCC Release 29/30,
+  Clang Release 29/30, Clang UBSan 29/30, Clang ASan 29/30,
+  `CRYPTO_STACK_USAGE=ON` 29/30; GCC Debug 28/29, Clang Debug 28/29,
+  `CRYPTO_TEST_RNG=ON` 28/29. Единственный FAIL везде один и тот же —
   `check_portability` с 1140 находками в `src/kernels/sntrup1277/…/cryptoint`,
   то есть открытое решение владельца; ни импорт xxHash, ни импорт rapidhash
   находки не добавляют (разделы 32, 35.2). `build-off` (PQ-only) — 13/14, тот же
@@ -41,8 +44,8 @@ Foundation-слой CryptoLab собран, собирается и проход
   раздел 32 как решения владельца.
 - Foundation НЕ объявляется завершённым: часть утверждённых ID остаётся
   BLOCKED (sha512-224/256, xchacha20*, aes-*-gcm-siv, aegis256) или не
-  начата (crc32, crc32c, crc64-xz — стадия 3 по RD-7 и RD-8), выбор источника SipHash
-  открыт, а обязательные проверки CT и
+  начата (crc64-xz — стадия 3 по RD-8; crc32 и crc32c закрыты RD-7), выбор
+  источника SipHash открыт, а обязательные проверки CT и
   дифференциального оракула для Foundation не выполнены (разделы 20, 21).
   Итоговый статус — PARTIAL.
 
@@ -80,12 +83,13 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | siphash | veorq/SipHash | 2 | 207 | 3 | blake |
 | xxhash | Cyan4973/xxHash 0.8.4 | 2 | 7 570 | 2 | xxhash |
 | rapidhash | Nicoshev/rapidhash v3 | 1 | 574 | 2 | rapidhash |
-| **итого** | 10 компонентов | **107** | **45 172** | **37** | 10 наборов + rng |
+| libcrc | libcrc `7719e2112a9a` (Development-time, RD-7) | 5 | 473 | 4 | crc |
+| **итого** | 11 компонентов | **112** | **45 645** | **41** | 11 наборов + rng |
 
 Собственный слой: `src/foundation/common/` (2 файла: `cf_util.c`, плюс
 заголовки), `src/foundation/wrappers/<component>/`, обёртка системного RNG
-`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 186 файлов,
-под `tests/foundation/` 41 файл (13 наборов тестов вместе с oracle + 28 файлов
+`src/foundation/wrappers/rng/`. Всего под `src/foundation/` 197 файлов,
+под `tests/foundation/` 43 файла (14 наборов тестов вместе с oracle + 29 файлов
 dанных KAT и генераторов таблиц).
 
 Группы интеграции и их параллельность — `audits/FOUNDATION-GROUPS-2026-12-05.md`.
@@ -94,7 +98,7 @@ dанных KAT и генераторов таблиц).
 
 ## 4. Полный список registry ID
 
-Из `src/crypto.c`, по факту сборки (55 записей, тип берётся из дескриптора):
+Из `src/crypto.c`, по факту сборки (57 записей, тип берётся из дескриптора):
 
 - KEM/sign (PQ, без изменений): `kem_ml1024`, `sign_ml87`, `kem_sntrup1277`
 - RNG: `system-rng`
@@ -112,8 +116,11 @@ dанных KAT и генераторов таблиц).
   `ascon-aead128`
 - Fast hash: `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` (добавлены 2026-12-05, RD-2),
   `rapidhash` (добавлен 2026-12-05, RD-9)
+- Checksum: `crc32`, `crc32c` (добавлены 2026-12-05, RD-7; таблица CRC-32
+  выведена генератором libcrc, таблица CRC-32C — собственным детерминированным
+  генератором, `crc64-xz` относится к RD-8)
 
-Итого 52 Foundation ID из утверждённого списка §5.1–5.7; ни один не
+Итого 54 Foundation ID из утверждённого списка §5.1–5.7; ни один не
 добавлен по собственной инициативе.
 
 ---
@@ -123,7 +130,8 @@ dанных KAT и генераторов таблиц).
 | Позиция | Причина | Статус |
 |---|---|---|
 | `sha512-224`, `sha512-256` | наличие инстанса в выбранной ревизии HACL* не подтверждено | BLOCKED |
-| `crc32`, `crc32c`, `crc64-xz` | источники и способ фиксации таблицы утверждены RD-7 и RD-8; реализация относится к стадии 3 | NOT STARTED |
+| `crc32`, `crc32c` | закрыто RD-7: таблица выведена генератором libcrc на пин-ревизии (только на этапе разработки), в библиотеке — собственный модуль C17 со `static const` таблицей; воспроизводимость подтверждена и `precalc`, и независимым Python-генератором, дайджесты слов закреплены (раздел 35.3) | INTEGRATED (2026-12-05) |
+| `crc64-xz` | источник и способ фиксации утверждены RD-8; собственный заголовок со значениями таблицы XZ, байт-идентичный upstream-файл как источник происхождения, дифференциал против изолированного upstream-модуля | NOT STARTED (стадия 3, RD-8) |
 | `xchacha20`, `xchacha20-poly1305` | кандидат — libsodium, выбор не утверждён | BLOCKED |
 | `aes-128/192/256-gcm-siv` | upstream-кандидат имеет блокеры (см. FOUNDATION-BLOCKERS §8.1) | BLOCKED |
 | `aegis256` | источник не утверждён | BLOCKED |
@@ -219,19 +227,27 @@ OR Apache-2.0 WITH LLVM-exception; xkcp — CC0-1.0.
 
 | Компонент | файлов в манифесте | с status "patched" | идентификаторы |
 |---|---|---|---|
-| argon2 | 15 | 2 | CL-ARGON2-01 (clear-memory flag), CL-ARGON2-02 (переносимость wipe) |
+| argon2 | 13 | 2 | CL-ARGON2-01 (clear-memory flag), CL-ARGON2-02 (переносимость wipe) |
 | ascon | 10 | 0 | — |
-| bearssl | 27 | 1 | CL-BE-01 (отключение не-портящейся ветки, D-4) |
-| blake2 | 7 | 2 | CL-BLAKE2-01, CL-BLAKE2-02 |
-| blake3 | 8 | 1 | CL-BLAKE3-01 |
-| hacl | 44 | 8 | diff на Hacl_Hash_SHA2.c, Hacl_Hash_SHA3.c, Hacl_HMAC.c, Hacl_HKDF.c, Hacl_MAC_Poly1305.c и три krml-заголовка |
+| bearssl | 26 | 1 | CL-BE-01 (отключение не-портящейся ветки, D-4) |
+| blake2 | 5 | 2 | CL-BLAKE2-01, CL-BLAKE2-02 |
+| blake3 | 7 | 1 | CL-BLAKE3-01 |
+| hacl | 36 | 8 | diff на Hacl_Hash_SHA2.c, Hacl_Hash_SHA3.c, Hacl_HMAC.c, Hacl_HKDF.c, Hacl_MAC_Poly1305.c и три krml-заголовка |
+| libcrc | 6 | 0 | — (только Development-time, в сборку не входит) |
+| rapidhash | 2 | 0 | — |
 | siphash | 5 | 0 | — |
 | xkcp | 16 | 0 | — |
-| **итого** | **132** | **14** | диффы лежат в `src/foundation/upstream/*/PATCHES/` |
+| xxhash | 3 | 0 | — |
+| **итого** | **129** | **14** | диффы лежат в `src/foundation/upstream/*/PATCHES/` |
+
+Пересчитано 2026-12-05 прямо из `files`-массивов манифестов (то же множество
+файлов, что проверяет `verify_foundation.py`: «checked 11 foundation
+components, 129 pinned files (14 locally patched)»); таблица до этого
+пересчёта содержала устаревшие 132.
 
 Гейт `verify_foundation.py` требует для каждого patched-файла: ненулевой patch
 id, причину, различающиеся `sha256_upstream` и `sha256_final` и совпадение
-`sha256_final` с тем, что лежит на диске. Остальные 118 файлов обязаны быть
+`sha256_final` с тем, что лежит на диске. Остальные 115 файлов обязаны быть
 байт-идентичными upstream.
 
 Собственный код под `src/kernels/**` не затрагивался: ни один из 171 файла PQ
@@ -613,7 +629,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
   `verify_sha256`);
 - ни один из 14 диффов не относится к PQ;
 - `src/crypto.c` вырос массивом реестра: 3 PQ-записи остались на своих местах
-  и с теми же дескрипторами, добавлена 52 Foundation-записи;
+  и с теми же дескрипторами, добавлены 54 Foundation-записи;
 - `src/random.c` изменён в объёме, который не меняет поведение PQ-ядер
   (системный RNG как запись реестра + тот же OS-путь);
 - три PQ-suite (`test_crypto`, `test_kat_mlkem`, `test_kat_mldsa`) и
@@ -706,7 +722,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 ## 33. Количество импортированных строк
 
-`.c` + `.h` под `src/foundation/upstream/`: **45 172 строки в 107 файлах**
+`.c` + `.h` под `src/foundation/upstream/`: **45 645 строк в 112 файлах**
 (пересчитано 2026-12-05 физическими строками; License-файлы и манифесты не
 входят в подсчёт кода).
 
@@ -714,13 +730,21 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 |---|---|---|
 | bearssl | 25 | 18 704 |
 | hacl | 35 | 9 923 |
+| xxhash | 2 | 7 570 |
 | argon2 | 12 | 3 256 |
 | xkcp | 13 | 2 065 |
 | blake3 | 4 | 1 217 |
 | blake2 | 4 | 1 095 |
+| rapidhash | 1 | 574 |
 | ascon | 9 | 561 |
+| libcrc | 5 | 473 |
 | siphash | 2 | 207 |
-| xxhash | 2 | 7 570 |
+
+`libcrc` — 5 файлов (precalc.c, precalc.h, crc32_table.c, crc64_table.c,
+checksum.h), импортированные RD-7 как Development-time генератор таблицы; ни
+один не компилируется в состав библиотеки, поэтому в `build-foundation` нет ни
+одного libcrc-объекта, а `check_portability` перечисляет их как «imported
+source(s) not part of this configuration» (3 файла, находок 0).
 
 Отдельно PQ-импорт (без изменений, для полноты картины): 171 файл в
 `src/kernels/**`.
@@ -731,17 +755,17 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 | Слой | файлов | строк |
 |---|---|---|
-Пересчёт 2026-12-05 после импорта rapidhash физическими строками;
-`tests/foundation/*.c` — это 12 Foundation-наборов плюс oracle Monocypher.
+Пересчёт 2026-12-05 после импорта crc32/crc32c (RD-7) физическими строками;
+`tests/foundation/*.c` — это 13 Foundation-наборов плюс oracle Monocypher.
 
 | Слой | файлов | строк |
 |---|---|---|
-| `src/foundation/wrappers/**` | 37 | 8 294 |
+| `src/foundation/wrappers/**` | 41 | 8 712 |
 | `src/foundation/common/**` | 2 | 220 |
-| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 298 |
-| `tests/foundation/*.c` | 13 | 9 677 |
+| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 356 |
+| `tests/foundation/*.c` | 14 | 10 238 |
 | `tests/*.py` (гейты) | 9 | 3 820 |
-| **итого собственного кода** | **69** | **24 309** |
+| **итого собственного кода** | **74** | **25 346** |
 
 ---
 
@@ -857,6 +881,109 @@ Stack-usage по `cf_rapidhash.c.su` в `build-m-su`: `cf_rapidhash_hash` 112
 
 ---
 
+### 35.3 Контрольные суммы crc32/crc32c (RD-7, 2026-12-05)
+
+Уточнения владельца к RD-7 выполнены в той формулировке, в которой были
+утверждены: таблица CRC-32 получена исходной программой `precalc` из libcrc на
+пин-ревизии, но только на этапе разработки; в состав библиотеки входит
+собственный модуль C17 со `static const` таблицей; воспроизводимость доказывается
+двумя независимыми путями (запуск `precalc` и собственный детерминированный
+генератор на Python); объекты генератора в продуктовую библиотеку не попадают.
+
+- новые файлы (9): `src/foundation/upstream/libcrc/` (6 файлов: `precalc.c`,
+  `precalc.h`, `crc32_table.c`, `crc64_table.c`, `checksum.h`, `LICENSE`) +
+  `FOUNDATION_MANIFEST.json`; `src/foundation/wrappers/crc/cf_crc.c` (219
+  строк), `cf_crc.h` (73), `cf_crc32_table.h` (65), `cf_crc32c_table.h`
+  (61);
+  `tests/foundation/data/crc/gen_crc_tables.py` (337) и
+  `tests/foundation/test_crc.c` (561).
+- изменённые файлы (6): `CMakeLists.txt`, `src/crypto.c`,
+  `tests/test_crypto.c`, `README.md`, `THIRD_PARTY_NOTICES.md` + этот отчёт и
+  `audits/FOUNDATION-BLOCKERS-2026-12-05.md`.
+
+Происхождение: `lammertb/libcrc`, ревизия
+`7719e2112a9a960b1bba130d02bebdf58e8701f1` (`git describe` = `v2.0-34-g7719e21`,
+2021-04-21), лицензия MIT, bundle `.scratch/g3/crc/libcrc.tar.gz` (27 297 байт,
+SHA-256 `7132970cbf93b36b…`). `verify_foundation.py --provenance` перечитывает
+файлы из bundle: «PROVENANCE libcrc: bundle verified, 6 upstream file(s)
+match», `provenance problems: 0`. Все 6 файлов байт-в-байт равны blob'ам
+`git cat-file -p <rev>:<path>` (архивные пути `precalc/*`, `include/checksum.h`).
+Важная поправка, записанная в манифест: рабочийtree клона на этой машине имеет
+CRLF из-за глобального `core.autocrlf=true`, поэтому сверка по клону даёт
+другие дайджесты; источником байт-идентичности является архив GitHub и blob
+репозитория, а не checkout.
+
+Генератор `gen_crc_tables.py` (режимы `write|check|selftest`): `selftest`
+воспроизводит каталожные check-значения `123456789` для CRC-32 (`0xCBF43926`),
+CRC-32C (`0xE3069283`) и CRC-64/XZ (`0x995DC9BBDF1939FA`), а также
+`crc64-xz` slice0[1] = `0xB32E4CBE03A75F6F`; `check` сравнивает заголовки на
+диске с перегенерированными (байт-в-байт) и с внешней эвиденцией:
+`--precalc .scratch/g3/crc/gentab32.inc` → «PRECALC ok: 256/256 CRC-32 values
+equal the imported generator», `--xz-table tests/oracle/xz-crc64/crc64_table_le.h`
+→ «XZTABLE ok: 1024/1024 CRC-64/XZ values equal the pinned file».
+Канонический дайджест значения (то, что RD-7 называет «SHA-256 результата») —
+SHA-256 по little-endian сериализации слов таблицы: crc32
+`12f3e0576d447eb37b36d82b…29d4c86`, crc32c
+`80e69247cbc7e738ecdb10a5…ffb212f`. Оба записаны в шапке соответствующего
+заголовка и повторно проверяются из C (см. ниже).
+
+Гейт зарегистрирован в CTest как `check_crc_tables` (метки
+`foundation;crc;tier1`) и вызывает `gen_crc_tables.py check --only crc32,crc32c`
+без внешних файлов-эвиденций, поэтому падает на любом дрейфе заголовка; физическая
+проверка сделана — в `cf_crc32c_table.h` изменён регистр одного слова в шапке,
+гейт `FAILED` (текст шапки входит в сравнение), после восстановления `CHECK_PASS`.
+CRC-32C в libcrc отсутствует (замер по пин-дереву: `castagnoli|crc32c|0x82f63b78|1EDC6F41`
+— 0 совпадений; единственный 32-битный полином `CRC_POLY_32 = 0xEDB88320`,
+`include/checksum.h:52`), поэтому таблица crc32c выводится только генератором, а её
+происхождение — параметры в шапке заголовка (poly `0x1EDC6F41`, reflected
+`0x82F63B78`, init = xorout = all-ones, refin = refout = 1) плюс дайджест.
+Отдельно зафиксировано, что `crc64_table.c` libcrc реализует CRC-64/WE, а не
+CRC-64/XZ: файл нужен только чтобы `precalc` собирался (ссылка на
+`init_crc64_tab`), и он не является источником таблицы RD-8.
+
+Wrapper (`cf_crc.c`): один общий reflected-ход `(reg >> 8) ^ tab[(reg ^ byte) &
+0xFF]`, две таблицы, один-шот и потоковый режим. Потоковое состояние хранит
+*финализированное* значение (`crc = ~fold(~crc, part) ^ all_ones`), поэтому
+произвольная нарезка равна одному вызову; тот же контракт, что у
+`lzma_crc64(buf, size, crc)`. Контекст 16 байт, выравнивание 4, `_Static_assert`
+на размере и на длине таблицы; тег `magic` (`"CRCR"` + вариант алгоритма)
+отделяет чужой контекст (`CRYPTO_ERR_CONTEXT`), флаг `FINALIZED` запрещает
+update/finalize после финализации. Алокаций, глобалов, потоков и `exit()` нет;
+`ctx_clear` затирает CF_*_CTX_SIZE байт. Код собственный, C17,
+`-pedantic-errors`, собирается без предупреждений GCC 16.2 и clang 23.1.5.
+
+Реестр: две записи `crc32`, `crc32c` типа `CRYPTO_ALG_CHECKSUM`,
+`.capabilities = ONESHOT | STREAMING`, пять ops; `crypto_crc_params` — полиномы
+`0x04C11DB7`/`0x1EDC6F41`, init = xorout = `0xFFFFFFFF`, width 32,
+refin = refout = 1, check `0xCBF43926`/`0xE3069283`. Записи защищены
+`CRYPTO_FOUNDATION`; `CRYPTO_FOUNDATION_ALGS` 52 → 54, всего в реестре 57.
+
+Проверка таблиц вшиты в набор, а не вынесены в отдельный скрипт: `test_crc.c`
+включает оба заголовка (они `static const`, символа не появляется), заново
+выводит все 256 слов каждого из полинома дескриптора и хеширует little-endian
+сериализацию *лежащих в заголовке* слов через `sha256` из самого реестра,
+сравнивая с закреплённым дайджестом. Отрицательная контрольная проверка
+выполнена физически: в `cf_crc32c_table.h` изменён один младший разряд слова
+`[1]` → набор падает на 23 проверках, среди них
+`crc32c table[1] = F26B8302, polynomial gives F26B8303` и
+`crc32c table digest 511cbb53… != pinned`; после восстановления файла
+`gen_crc_tables.py check` снова даёт `OK`, а `ctest` — зелёный результат.
+Счёт набора: 1 666 проверок, секции descriptors / anchors / bitwise cross-check
+/ frozen tables / streaming / negative; проходит во всех девяти
+Foundation-деревьях (GCC default, GCC Rel/Debug, Clang Rel/Debug, UBSan, ASan,
+stack-usage, RNG-fail) и в 29/30 CTest везде единственный FAIL — прежний
+`check_portability` (1140 находок sntrup1277, открытое решение владельца).
+`check_noalloc`: 118 объектов, own-класс 25, находок 0. `check_portability`:
+118 транслируемых единиц, libcrc добавляет 0 находок и 0 барьеров, 3 файла —
+NOTE «not part of this configuration». `verify_foundation.py`: 11 компонентов,
+129 файлов, problems 0.
+
+Что не проверено: прогонов на Debian нет (стадия 6, RD-13); CT-анализ для
+класса N не проводился — контрольные суммы не являются секретом и не имеют
+секретных входов; `crc64-xz` в этом коммите отсутствует (RD-8).
+
+---
+
 ## 36. Итоговый git diff summary
 
 ```
@@ -937,8 +1064,8 @@ NOT RUN — проверка не выполнялась; NOT APPLICABLE — п�
 | aegis256 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | xxh32, xxh64, xxh3-64, xxh3-128 | xxHash | c87183a77d67f7… (v0.8.4) | `src/foundation/wrappers/xxhash/cf_xxhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | rapidhash | Nicoshev/rapidhash | bc4b4baa48a15f… (tag rapidhash_v3) | `src/foundation/wrappers/rapidhash/cf_rapidhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
-| crc32 | libcrc (генератор таблицы, RD-7) | `7719e2112a9a…` — на момент замера не импортирован | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
-| crc32c | собственный детерминированный генератор (RD-7) | — | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
+| crc32 | libcrc (только генератор таблицы, RD-7) | `7719e2112a9a…` (v2.0-34), импорт байт-в-байт, в сборку не входит | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc32_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
+| crc32c | собственный детерминированный генератор (RD-7) | upstream-источника нет | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc32c_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | crc64-xz | таблица XZ (RD-8) | `4ff438ec456a…` (5.8.5), таблица без инфраструктуры XZ | — | NOT RUN | NOT RUN | NOT RUN | NOT STARTED (стадия 3) |
 | system-rng | собственный код | — | `src/random.c` | PASS | PASS | NOT APPLICABLE | LANDED |
 | kem_ml1024 | P1 FINAL | c27bb9afef9257… (список 559 файлов) | `src/kernels/mlkem1024` | PASS | PASS | INHERITED² | LANDED (без изменений) |
@@ -959,12 +1086,11 @@ wrapper-слое и отсутствие не-портящейся ветки в
 
 ## Итог
 
-Foundation собран, воспроизводится и проходит собственные проверки; реализован
-52 утверждённый ID из реестра. Заблокированы решениями владельца 8
+Foundation собран, воспроизводится и проходит собственные проверки; реализовано
+54 утверждённых ID из реестра. Заблокированы решениями владельца 8
 идентификаторов в 6 строках матрицы (sha512-224, sha512-256,
 xchacha20, xchacha20-poly1305, aes-128/192/256-gcm-siv, aegis256); ещё
-3 позиции (crc32, crc32c, crc64-xz) не начаты и относятся к стадии 3 по RD-7
-и RD-8.
+1 позиция (crc64-xz) относится к стадии 3 по RD-8.
 Две обязательные категории проверок (CT, дифференциальный oracle для
 Foundation) не выполнены. По критерию §24 статус — **PARTIAL**:
 завершённым Foundation объявлять нельзя.

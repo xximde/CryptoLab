@@ -1,0 +1,82 @@
+{
+  "schema_version": 3,
+  "component": "libcrc",
+  "upstream": "lammertb/libcrc",
+  "url": "https://github.com/lammertb/libcrc",
+  "version": "v2.0-34-g7719e21 (34 commits after the only tag in the repository, v2.0 of 2016-11-27; the pinned commit is dated 2021-04-21 and carries no release tag of its own)",
+  "revision": "7719e2112a9a960b1bba130d02bebdf58e8701f1",
+  "archive_sha256": "7132970cbf93b36b80b465d9b65d3a780ab508b2fed1144aefa5d1ca8d40eece",
+  "license": "MIT. LICENSE at the repository root, 'Copyright (c) 1999-2016 Lammert Bies'; each imported file also repeats the permission notice in its own header comment, so the notice travels with the code it covers. Recorded in THIRD_PARTY_NOTICES.md.",
+  "namespace_mechanism": "not needed, because nothing here is linked: this component contributes no object file to any target. The imported files are a development-time table generator, and the shipped CRC code is CryptoLab's own src/foundation/wrappers/crc/cf_crc.c with its own cf_crc32_* and cf_crc32c_* names (owner decision D-7 is about names that reach a shipped artifact; no libcrc name does). The upstream library sources that would have carried public symbols -- src/crc32.c, src/crc8.c, src/crc16.c, src/crc64.c, src/crcccitt.c, src/crcdnp.c, src/crckrmit.c, src/crcsick.c, src/nmea-chk.c and their crc_*/update_crc_* entry points -- are deliberately not imported at all: RD-7 approves libcrc only as the origin of the CRC-32 table values, and the library's own module supplies the function surface.",
+  "portability": "not part of the active configuration, which is the point of the design: no file under this directory is compiled or included by any target (CMakeLists.txt declares component crc with OWN_SOURCES only), so tests/check_portability.py reports the three imported .c files as 'imported source(s) not part of this configuration' -- a NOTE, not a finding -- and no libcrc object can enter the library. Measured in build-foundation after this import: 1140 PORTABILITY_PROBLEM lines, all of them the open sntrup1277 owner decision in src/kernels/sntrup1277/src-libntruprime/cryptoint/, zero from crc, libcrc or the new wrapper. The generator itself was run offline for the table evidence, with the host toolchain rather than the library flags: 'gcc -std=c11 -O1 precalc.c crc32_table.c crc64_table.c' -- crc64_table.c is a hard link dependency even for a --crc32 run, because main() dispatches through init_crc64_tab(). That program is an ordinary host application: <stdio.h>, <stdlib.h> and exit() in main(), no threads, no dlopen, no assembler, no intrinsic header and no CPU query anywhere in the text. Line endings: the imported bytes are the LF blobs of the commit, and src/foundation/** is '-text' in .gitattributes so a checkout cannot re-normalise them. That distinction is not cosmetic -- a clone of the same revision checked out with core.autocrlf=true is a different byte stream (LICENSE 1095 with 21 CR against 1074 here, crc32_table.c 2095 against 2030, checksum.h 4784 against 4668), which is why every digest below is taken from the archive bundle and independently cross-checked against the commit's blob objects rather than from a working tree.",
+  "allocation": {
+    "alloc_policy": "none. Neither the generator nor the shipped module allocates: precalc.c uses no malloc/calloc/realloc/free (it writes a FILE*), and src/foundation/wrappers/crc/cf_crc.c works only on caller buffers. The D-0 ban therefore binds this component exactly as it binds the rest of the own layer, and it is enforced by the gate rather than argued: check_noalloc.py classifies every object produced from this directory as 'upstream' by path and would report an allocation as a NOTE, but the directory produces no object at all, and crc_own is classified 'own' and held to the strict rule.",
+    "oom_channel": "not applicable: nothing allocates, so no call can fail for memory reasons. The CRC wrappers have no CRYPTO_ERR_MEMORY path.",
+    "ownership": "the caller owns the input span, the output span and the streaming context; CryptoLab owns nothing and retains nothing. The generator's only output is a source file the developer reads and discards.",
+    "lifecycle": "one-shot and streaming over caller memory, with no mandatory initialization: the tables are compile-time constants, so cf_crc*_ctx_init() only validates and stamps the context. The generator's lifecycle is development-time, outside every build target.",
+    "freeing": "nothing to free. The public API exposes no deallocation entry point for Foundation algorithms (D-13), and the CRC contexts need none.",
+    "partial_init_handling": "cf_crc*_ctx_init() scrubs the whole context before stamping its magic, so a failed or repeated init never leaves a half-valid state, and a context whose magic is absent or belongs to the other variant is refused with CRYPTO_ERR_CONTEXT by every later call.",
+    "secret_scrubbing": "class N (public-data checksums, the same justification RD-2 gives the fast hashes): a CRC carries no key material, so there is no secret to scrub. cf_crc*_ctx_clear() still zeroes the full context through cf_scrub() so a reused buffer cannot be confused with a live session.",
+    "resource_limits": "no upper bound on message length: the byte loop has no counter limit and the state is one register. Output is fixed at 4 bytes for crc32 and crc32c; a short buffer returns CRYPTO_ERR_OUTPUT_TOO_SMALL and a longer one CRYPTO_ERR_INVALID_ARG, as in the other fixed-output descriptors."
+  },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/lammertb/libcrc/archive/7719e2112a9a960b1bba130d02bebdf58e8701f1.tar.gz",
+    "bundle": "libcrc.tar.gz",
+    "method": "GitHub archive of the pinned commit (root directory libcrc-7719e2112a9a960b1bba130d02bebdf58e8701f1), members extracted and hashed; each imported file was then compared byte for byte with its bundle member with cmp.",
+    "verified_on": "2026-12-05",
+    "evidence": "6 of 6 bundle members match the imported files, 0 mismatches (2026-12-05). Independently of the archive, each sha256 below also equals the output of 'git cat-file -p 7719e2112a9a960b1bba130d02bebdf58e8701f1:<upstream_path> | sha256sum' in the pinned clone at H:/code/Projects/_research/upstreams/libcrc, so the recorded digests are the commit's blob contents rather than an artifact of the tar or of a checkout's line-ending policy. The upstream file layout is preserved in the manifest (upstream_path) and flattened here: precalc/precalc.c, precalc/precalc.h, precalc/crc32_table.c, precalc/crc64_table.c and include/checksum.h, because the generator includes checksum.h by bare name and the import keeps the files together.",
+    "archive_bytes": 27297
+  },
+  "patches": [],
+  "files": [
+    {
+      "path": "LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256_upstream": "c0dc875319dab4338ff74e7b02b36541650a7cc0f2a1fd6ec51f90ea958e4d9a",
+      "sha256_final": "c0dc875319dab4338ff74e7b02b36541650a7cc0f2a1fd6ec51f90ea958e4d9a",
+      "status": "identical",
+      "note": "1074 bytes, MIT, LF endings as in the commit blob."
+    },
+    {
+      "path": "precalc.c",
+      "upstream_path": "precalc/precalc.c",
+      "sha256_upstream": "dbac77bdd3d7f5716693b17217a2147c5f91d560bcefc190cabbbc5add907e5f",
+      "sha256_final": "dbac77bdd3d7f5716693b17217a2147c5f91d560bcefc190cabbbc5add907e5f",
+      "status": "identical",
+      "note": "5299 bytes. The driver RD-7 names: 'precalc --crc32 <file>' calls init_crc32_tab(), then prints 256 lines of '0x%08Xul' under the name crc_tab32. gen_crc_tables.py --precalc consumes its output and requires the same 256 values (recorded run: 'PRECALC ok: 256/256 CRC-32 values equal the imported generator'), which is what keeps the frozen table tied to upstream behaviour instead of to a transcription. The CTest gate check_crc_tables re-runs the generator in check mode."
+    },
+    {
+      "path": "precalc.h",
+      "upstream_path": "precalc/precalc.h",
+      "sha256_upstream": "f9134670155cf712c7806ba520da4d45ff29ddfac710699065e47af6110e1129",
+      "sha256_final": "f9134670155cf712c7806ba520da4d45ff29ddfac710699065e47af6110e1129",
+      "status": "identical",
+      "note": "1799 bytes. Declares crc_tab_precalc[256] and the two init_*_tab entry points the driver dispatches over."
+    },
+    {
+      "path": "crc32_table.c",
+      "upstream_path": "precalc/crc32_table.c",
+      "sha256_upstream": "f807b183493f0a30164856e37770f24bc7b1ae2a9c62e9d194444764e5f6e89d",
+      "sha256_final": "f807b183493f0a30164856e37770f24bc7b1ae2a9c62e9d194444764e5f6e89d",
+      "status": "identical",
+      "note": "2030 bytes. init_crc32_tab(): for each byte index, eight iterations of 'crc = (crc & 1) ? (crc >> 1) ^ CRC_POLY_32 : crc >> 1'. CRC_POLY_32 is 0xEDB88320ul (checksum.h:52), the reflected form of the CRC-32 polynomial. This is the code whose output the frozen table reproduces."
+    },
+    {
+      "path": "crc64_table.c",
+      "upstream_path": "precalc/crc64_table.c",
+      "sha256_upstream": "72eb1e7c08e0c2b67647e1056d337b00fe4b3c3a4d730920f45b596cc40e263d",
+      "sha256_final": "72eb1e7c08e0c2b67647e1056d337b00fe4b3c3a4d730920f45b596cc40e263d",
+      "status": "identical",
+      "note": "2223 bytes. Imported only because precalc.c needs it to link (its --crc64 branch is reachable in the object file regardless of the argument passed). The table it produces is CRC-64/WE over polynomial 0x42F0B113 -- it is NOT CRC-64/XZ and it is not used by CryptoLab: RD-8 sources the 64-bit table from XZ instead. Recording the file, and what it is not, is what makes that distinction auditable."
+    },
+    {
+      "path": "checksum.h",
+      "upstream_path": "include/checksum.h",
+      "sha256_upstream": "9c1be2884d0223abe93ab5a0e4d43e87492690bf61df756e9e1c1069400e1f04",
+      "sha256_final": "9c1be2884d0223abe93ab5a0e4d43e87492690bf61df756e9e1c1069400e1f04",
+      "status": "identical",
+      "note": "4668 bytes. The public header of the upstream library: it defines CRC_POLY_32 and declares every crc_* entry point. Needed to compile the generator (crc32_table.c includes it). No CryptoLab file includes it -- the registry's parameter block is CryptoLab's own constant in src/crypto.c, transcribed from the published catalogue and cross-checked against the table by tests/foundation/test_crc.c (bit-by-bit CRC from the descriptor parameters) and by the CTest gate check_crc_tables."
+    }
+  ]
+}

@@ -144,10 +144,13 @@ identifiers. The set built in this tree, by registry type:
 | `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128` |
 | `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128`, `rapidhash` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decisions RD-2 and RD-9); `rapidhash` is one-shot only, because the pinned upstream revision has no streaming interface |
 
-Still pending: `crc32` (RD-7) and `crc64-xz` (RD-8) are owed by the approved
-decisions and not imported yet, `rapidhash` (RD-9) landed on 2026-12-05, and
+| `checksum` | `crc32`, `crc32c` — unkeyed error-detection codes, class N: no constant-time claim and no secret input is expected (owner decision RD-7). Both are one-shot and streaming, the tables are frozen `static const` words with no runtime generation and no initialization, and the catalogue parameters (polynomial, init, xorout, refin/refout, check value) are readable back from the descriptor |
+
+Still pending: `crc64-xz` (RD-8) is owed by the approved decision and not
+implemented yet; `crc32`, `crc32c` (RD-7) and `rapidhash` (RD-9) landed on
+2026-12-05, and
 `sha512-224`,
-`sha512-256`, `crc32c`, `xchacha20`, `xchacha20-poly1305`,
+`sha512-256`, `xchacha20`, `xchacha20-poly1305`,
 `aes-128/192/256-gcm-siv` and `aegis256` are BLOCKED until the owner rules (the
 rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5).
 Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
@@ -340,6 +343,24 @@ Actually exercised in this environment; nothing else is claimed:
   components / 107 upstream code files / 45 172 lines, and
   `nm --extern-only --defined-only` on the wrapper object lists exactly
   `cf_rapidhash_hash` and `cf_rapidhash_hash_seeded`.
+- After the checksum import (owner decision RD-7) the suite is 30 tests; the new
+  one is the CTest gate `check_crc_tables`, which runs
+  `tests/foundation/data/crc/gen_crc_tables.py check` to re-derive every table
+  word and compare the header byte for byte. Re-measured on 2026-12-05:
+  GCC default 29/30, GCC Release 29/30, Clang Release
+  29/30, Clang UBSan 29/30, Clang ASan 29/30 and GCC `CRYPTO_STACK_USAGE=ON`
+  29/30; GCC Debug 28/29, Clang Debug 28/29 and `CRYPTO_TEST_RNG=ON` 28/29,
+  those trees not building the Monocypher oracle. `build-off` (Foundation OFF)
+  is unchanged at 13/14. The single failure in every tree is still
+  `check_portability` with the same 1140 sntrup1277 findings; the libcrc files
+  add no finding and no object — three of them are reported as "imported
+  source(s) not part of this configuration". `test_foundation_crc` passes with
+  1 666 checks in all nine Foundation trees; the stack-usage records for
+  `cf_crc.c` peak at 80 bytes (`cf_crc32_checksum`, `cf_crc32c_checksum`), all
+  ten wrapper symbols are `cf_`-prefixed and the library exports are unchanged.
+  The Foundation registry is 54 IDs (57 with the three PQ entries), the import
+  is 11 components / 112 upstream code files / 45 645 lines, of which libcrc is
+  5 files / 473 lines held only as the development-time table generator.
 - After the xxHash import the suite was 27 tests. Re-measured on 2026-12-05 in
   this environment: GCC (default build type) 26/26 and Clang Release 26/26 with
   `check_portability` excluded, which is the only failure and reports the 1140

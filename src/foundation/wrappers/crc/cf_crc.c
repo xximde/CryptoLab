@@ -1,0 +1,219 @@
+/*
+ * cf_crc.c -- Foundation checksum family: CRC-32, CRC-32C (owner decisions
+ * RD-7, RD-8). Own C17 code; the only upstream contribution is the *values*
+ * of the frozen tables, which are compile-time constants here, so this module
+ * needs no initialization, allocates nothing, holds no mutable global state and
+ * links no imported object.
+ *
+ * The update loop is the reflected table-driven form of the catalogue
+ * definitions (refin = refout = 1):
+ *
+ *   register = (register >> 8) ^ table[(register ^ byte) & 0xFF]
+ *
+ * with init 0xFFFFFFFF and the same all-ones final xor for all three
+ * algorithms. The streaming state stores the value *after* that final xor, the
+ * way the XZ public lzma_crc64() parameter does, so a context split at any
+ * boundary reproduces the one-shot result without a fold at digest time.
+ */
+#include <stdint.h>
+
+#include "cf_crc.h"
+#include "cf_util.h"
+#include "crypto.h"
+
+#include "cf_crc32_table.h"
+#include "cf_crc32c_table.h"
+
+/* Context tags. A wrong tag means the buffer was never initialised by this
+ * wrapper, belongs to the other variant, or was overwritten. */
+#define CF_CRC_MAGIC 0x43464352u /* "CRCR" */
+#define CF_CRC_V32 1u
+#define CF_CRC_V32C 2u
+#define CF_CRC_F_FINALIZED 0x1u
+
+struct cf_crc32_ctx {
+    uint32_t magic;
+    uint32_t flags;
+    uint32_t crc;
+};
+
+struct cf_crc32c_ctx {
+    uint32_t magic;
+    uint32_t flags;
+    uint32_t crc;
+};
+
+_Static_assert(sizeof(cf_crc32_tab) / sizeof(cf_crc32_tab[0]) == 256u,
+               "cf_crc32_table.h must hold exactly 256 values");
+_Static_assert(sizeof(cf_crc32c_tab) / sizeof(cf_crc32c_tab[0]) == 256u,
+               "cf_crc32c_table.h must hold exactly 256 values");
+_Static_assert(sizeof(struct cf_crc32_ctx) <= CF_CRC32_CTX_SIZE,
+               "CF_CRC32_CTX_SIZE too small for struct cf_crc32_ctx");
+_Static_assert(_Alignof(struct cf_crc32_ctx) <= CF_CRC32_CTX_ALIGN,
+               "CF_CRC32_CTX_ALIGN too small for struct cf_crc32_ctx");
+_Static_assert(sizeof(struct cf_crc32c_ctx) <= CF_CRC32C_CTX_SIZE,
+               "CF_CRC32C_CTX_SIZE too small for struct cf_crc32c_ctx");
+_Static_assert(_Alignof(struct cf_crc32c_ctx) <= CF_CRC32C_CTX_ALIGN,
+               "CF_CRC32C_CTX_ALIGN too small for struct cf_crc32c_ctx");
+
+/* ------------------------------------------------------------------ */
+/* shared core                                                         */
+/* ------------------------------------------------------------------ */
+
+static uint32_t cf_crc32_reflected(uint32_t reg, const uint8_t *m, size_t n,
+                                   const uint32_t *tab) {
+    while (n != 0u) {
+        reg = (reg >> 8) ^ tab[(reg ^ *m++) & 0xFFu];
+        --n;
+    }
+    return reg;
+}
+
+/* Fixed-output descriptors: too small is a buffer that cannot hold the
+ * checksum, too large is a request this algorithm does not define. */
+static int cf_crc_check_out(const uint8_t *out, size_t out_len, size_t need,
+                            const uint8_t *in, size_t in_len) {
+    if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len < need) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len > need) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, need, in, in_len)) return CRYPTO_ERR_INVALID_ARG;
+    return CRYPTO_OK;
+}
+
+static int cf_crc_check_ctx(const void *ctx, size_t align, uint32_t want) {
+    const uint32_t *head;
+    if (ctx == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (((uintptr_t)ctx % align) != 0u)
+        return CRYPTO_ERR_INVALID_ARG; /* register would be misaligned */
+    head = (const uint32_t *)ctx;
+    if (head[0] != want) return CRYPTO_ERR_CONTEXT;
+    return CRYPTO_OK;
+}
+
+/* ------------------------------------------------------------------ */
+/* crc32                                                               */
+/* ------------------------------------------------------------------ */
+
+int cf_crc32_checksum(uint8_t *out, size_t out_len, const uint8_t *in,
+                      size_t in_len) {
+    int rc = cf_crc_check_out(out, out_len, CF_CRC32_OUT_SIZE, in, in_len);
+    if (rc != CRYPTO_OK) return rc;
+    cf_store32_le(out, cf_crc32_reflected(0xFFFFFFFFu, in, in_len,
+                                          cf_crc32_tab) ^
+                          0xFFFFFFFFu);
+    return CRYPTO_OK;
+}
+
+int cf_crc32_ctx_init(void *ctx) {
+    struct cf_crc32_ctx *c;
+    if (ctx == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (((uintptr_t)ctx % CF_CRC32_CTX_ALIGN) != 0u)
+        return CRYPTO_ERR_INVALID_ARG;
+    cf_scrub(ctx, CF_CRC32_CTX_SIZE); /* burn any previous session */
+    c = (struct cf_crc32_ctx *)ctx;
+    c->magic = CF_CRC_MAGIC + CF_CRC_V32;
+    c->crc = 0u; /* the checksum of the empty message */
+    return CRYPTO_OK;
+}
+
+int cf_crc32_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
+    struct cf_crc32_ctx *c;
+    int rc = cf_crc_check_ctx(ctx, CF_CRC32_CTX_ALIGN,
+                              CF_CRC_MAGIC + CF_CRC_V32);
+    if (rc != CRYPTO_OK) return rc;
+    if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    c = (struct cf_crc32_ctx *)ctx;
+    if (c->flags != 0u) return CRYPTO_ERR_CONTEXT; /* finalized: no more input */
+    if (in_len == 0u) return CRYPTO_OK;
+    c->crc = cf_crc32_reflected(~c->crc, in, in_len, cf_crc32_tab) ^
+             0xFFFFFFFFu;
+    return CRYPTO_OK;
+}
+
+int cf_crc32_ctx_finalize(void *ctx, uint8_t *out, size_t out_len) {
+    struct cf_crc32_ctx *c;
+    int rc = cf_crc_check_ctx(ctx, CF_CRC32_CTX_ALIGN,
+                              CF_CRC_MAGIC + CF_CRC_V32);
+    if (rc != CRYPTO_OK) return rc;
+    c = (struct cf_crc32_ctx *)ctx;
+    if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (out_len < CF_CRC32_OUT_SIZE) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len > CF_CRC32_OUT_SIZE) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, CF_CRC32_OUT_SIZE, (const uint8_t *)ctx,
+                         CF_CRC32_CTX_SIZE))
+        return CRYPTO_ERR_INVALID_ARG;
+    if (c->flags != 0u) return CRYPTO_ERR_CONTEXT; /* double finalize */
+    cf_store32_le(out, c->crc);
+    c->flags = CF_CRC_F_FINALIZED;
+    return CRYPTO_OK;
+}
+
+void cf_crc32_ctx_clear(void *ctx) {
+    if (ctx == NULL) return;
+    cf_scrub(ctx, CF_CRC32_CTX_SIZE);
+}
+
+/* ------------------------------------------------------------------ */
+/* crc32c                                                              */
+/* ------------------------------------------------------------------ */
+
+int cf_crc32c_checksum(uint8_t *out, size_t out_len, const uint8_t *in,
+                       size_t in_len) {
+    int rc = cf_crc_check_out(out, out_len, CF_CRC32C_OUT_SIZE, in, in_len);
+    if (rc != CRYPTO_OK) return rc;
+    cf_store32_le(out, cf_crc32_reflected(0xFFFFFFFFu, in, in_len,
+                                          cf_crc32c_tab) ^
+                          0xFFFFFFFFu);
+    return CRYPTO_OK;
+}
+
+int cf_crc32c_ctx_init(void *ctx) {
+    struct cf_crc32c_ctx *c;
+    if (ctx == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (((uintptr_t)ctx % CF_CRC32C_CTX_ALIGN) != 0u)
+        return CRYPTO_ERR_INVALID_ARG;
+    cf_scrub(ctx, CF_CRC32C_CTX_SIZE);
+    c = (struct cf_crc32c_ctx *)ctx;
+    c->magic = CF_CRC_MAGIC + CF_CRC_V32C;
+    c->crc = 0u;
+    return CRYPTO_OK;
+}
+
+int cf_crc32c_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
+    struct cf_crc32c_ctx *c;
+    int rc = cf_crc_check_ctx(ctx, CF_CRC32C_CTX_ALIGN,
+                              CF_CRC_MAGIC + CF_CRC_V32C);
+    if (rc != CRYPTO_OK) return rc;
+    if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    c = (struct cf_crc32c_ctx *)ctx;
+    if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
+    if (in_len == 0u) return CRYPTO_OK;
+    c->crc = cf_crc32_reflected(~c->crc, in, in_len, cf_crc32c_tab) ^
+             0xFFFFFFFFu;
+    return CRYPTO_OK;
+}
+
+int cf_crc32c_ctx_finalize(void *ctx, uint8_t *out, size_t out_len) {
+    struct cf_crc32c_ctx *c;
+    int rc = cf_crc_check_ctx(ctx, CF_CRC32C_CTX_ALIGN,
+                              CF_CRC_MAGIC + CF_CRC_V32C);
+    if (rc != CRYPTO_OK) return rc;
+    c = (struct cf_crc32c_ctx *)ctx;
+    if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (out_len < CF_CRC32C_OUT_SIZE) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len > CF_CRC32C_OUT_SIZE) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, CF_CRC32C_OUT_SIZE, (const uint8_t *)ctx,
+                         CF_CRC32C_CTX_SIZE))
+        return CRYPTO_ERR_INVALID_ARG;
+    if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
+    cf_store32_le(out, c->crc);
+    c->flags = CF_CRC_F_FINALIZED;
+    return CRYPTO_OK;
+}
+
+void cf_crc32c_ctx_clear(void *ctx) {
+    if (ctx == NULL) return;
+    cf_scrub(ctx, CF_CRC32C_CTX_SIZE);
+}

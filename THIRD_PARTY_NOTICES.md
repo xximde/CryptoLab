@@ -49,9 +49,13 @@ the gates; a **planned** one only has an approved provenance intent. As of
 - imported and linked into `libcrypto` (10 components, 107 code files,
   45 172 lines): HACL*, XKCP, BearSSL, BLAKE2, BLAKE3, SipHash, Ascon, Argon2,
   xxHash, rapidhash;
+- imported as development-time tooling, never linked (RD-7): libcrc, 5 code
+  files / 473 lines under `src/foundation/upstream/libcrc/`. Only its table
+  generator was run, outside the library build, to fix the CRC-32 lookup words;
+  no libcrc code reaches the shipped objects;
 - imported for testing only, never linked (D-3): Monocypher, under
   `tests/oracle/monocypher/` with `ORACLE_MANIFEST.json`;
-- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV, libcrc,
+- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV,
   xz / liblzma.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
@@ -69,7 +73,7 @@ the gates; a **planned** one only has an approved provenance intent. As of
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
 | xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
 | rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a15ff52ff4725e1ccdcda62815221c` (tag rapidhash_v3), **imported**: `rapidhash-v3.tar.gz`, 119356 bytes, SHA-256 `b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`; 2 files byte-identical, `--provenance` re-derived from the bundle. RD-9 pins this tag and forbids substituting the repository HEAD, which is a different file | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |
-| libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a` | MIT | crc32, crc32c |
+| libcrc | https://github.com/lammertb/libcrc | `7719e2112a9a960b1bba130d02bebdf58e8701f1` (`git describe` = `v2.0-34-g7719e21`, 2021-04-21), **imported for development only**: `libcrc.tar.gz`, 27297 bytes, SHA-256 `7132970cbf93b36b80b465d9b65d3a780ab508b2fed1144aefa5d1ca8d40eece`; 6 files byte-identical to `git cat-file -p <rev>:<path>`, `--provenance` re-derived from the bundle. No file of this component is compiled into the library (RD-7) | MIT | source of the CRC-32 table only — the repository contains **no CRC-32C** (`castagnoli|crc32c|0x82f63b78|1EDC6F41` over the pinned tree: 0 hits; the only 32-bit polynomial is `CRC_POLY_32 = 0xEDB88320` at `include/checksum.h:52`), and its 64-bit row is `CRC_POLY_64 = 0x42F0E1EBA9EA3693` (`:53`) — CRC-64/WE, not CRC-64/XZ |
 | xz / liblzma | https://github.com/tukaani-project/xz | `4ff438ec456a` (5.8.5) | 0BSD (liblzma) | crc64-xz |
 | Argon2 | https://github.com/P-H-C/phc-winner-argon2 | `f57e61e19229e23c4445b85494dbf7c07de721cb` | CC0 OR Apache-2.0 (dual) | argon2id (Raw + PHC encode/verify, D-12) |
 

@@ -441,6 +441,17 @@ if(CRYPTO_FOUNDATION)
     crypto_foundation_component(rapidhash
         OWN_SOURCES src/foundation/wrappers/rapidhash/cf_rapidhash.c)
 
+    # Group H (owner decisions RD-7, RD-8): the CRC checksum family. No
+    # UPSTREAM_SOURCES at all -- the shipped object is CryptoLab's own C17 code
+    # over compile-time tables whose *values* carry the approved provenance.
+    # The imported libcrc files under src/foundation/upstream/libcrc/ are the
+    # development-time table generator: they belong to no target, so no libcrc
+    # object can reach the library (RD-7), and check_portability reports them as
+    # an imported source that is not part of this configuration rather than as
+    # a violation.
+    crypto_foundation_component(crc
+        OWN_SOURCES src/foundation/wrappers/crc/cf_crc.c)
+
     # Component test suites include their wrapper headers for the context-size
     # and limit macros, which are wrapper-side and not part of the public
     # header; the Argon2 suite additionally reads the upstream headers it
@@ -458,6 +469,7 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/hacl
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xxhash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rapidhash
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/crc
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/include
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/upstream/argon2/src)
 
@@ -670,7 +682,7 @@ if(CRYPTO_BUILD_TESTS)
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
         # private entry point.
-        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash)
+        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc)
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)
@@ -686,6 +698,24 @@ if(CRYPTO_BUILD_TESTS)
             set_tests_properties(test_foundation_${cf_suite} PROPERTIES
                 LABELS "foundation;${cf_suite};tier1")
         endforeach()
+
+        # RD-7: the frozen CRC tables have a stated derivation, and this gate
+        # re-runs it. gen_crc_tables.py in check mode re-derives every word from
+        # the catalogue polynomial, re-emits the header and requires the file on
+        # disk to match byte for byte, so a hand-edit, a truncation or a changed
+        # parameter fails the suite even where the values still decode. The
+        # script also self-tests the published check values of all three
+        # algorithms. --only lists the tables this configuration ships; RD-8
+        # drops it once crc64-xz is in the tree.
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME check_crc_tables
+                COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/crc/gen_crc_tables.py
+                check --repo ${CMAKE_CURRENT_SOURCE_DIR}
+                --only crc32,crc32c)
+            set_tests_properties(check_crc_tables PROPERTIES
+                LABELS "foundation;crc;tier1" TIMEOUT 120)
+        endif()
 
         # RD-1 (owner decision D-3): Monocypher 4.0.3 as an external
         # differential oracle. Test subsystem only: the upstream files are
