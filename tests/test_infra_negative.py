@@ -27,7 +27,11 @@ The checkers must fail loudly, not silently pass:
   - the D-8 portability gate must be driven by the build's own compile
     database: a tree without one is reported inconclusive instead of clean,
     hardware-dependent code in the active configuration fails, and a library
-    object that no recorded command explains fails as unattributable.
+    object that no recorded command explains fails as unattributable;
+  - the test-only oracle (D-3, RD-1) must stay out of every shipped object even
+    though its names carry the permitted crypto_ prefix, and its import must
+    stay byte-identical to the hash pin -- with a deleted pin failing rather
+    than leaving the rule unchecked.
 
 Objects are synthesized in-memory (no compiler needed, platform-
 independent) and written to a temporary directory outside the repository.
@@ -43,8 +47,15 @@ import struct
 import subprocess
 import sys
 import tempfile
+import hashlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+# The staged trees below are built from the same constants the gates read, so a
+# renamed manifest cannot turn a control into a vacuous one.
+import check_static_link  # noqa: E402
+import verify_sha256  # noqa: E402
 
 IMG_SYM_CLASS_EXTERNAL = 2
 STB_GLOBAL = 1
@@ -554,6 +565,75 @@ def main():
         assert r.returncode == 1 and "UNATTRIBUTABLE" in r.stdout, (
             "a build object without a recorded compile command must FAIL: "
             + r.stdout + r.stderr)
+
+        # ---- RD-1 / D-3: the test-only oracle stays out of the library -------
+        # Monocypher's public names start with crypto_, which is a permitted
+        # CryptoLab prefix, so the namespace rule cannot see them. The exclusion
+        # is a separate rule driven by the oracle manifest, and both of its
+        # directions are pinned here against a staged build tree.
+        oracle_names = check_static_link.oracle_symbols()
+        assert oracle_names, \
+            "tests/oracle/*/ORACLE_MANIFEST.json must pin the oracle symbols"
+        leaky = sorted(oracle_names)[0]
+        olink = os.path.join(tmp, "oracle_link", "CMakeFiles",
+                             "crypto_sneaky.dir", "src", "kernels", "evil")
+        os.makedirs(olink)
+        oracle_obj = os.path.join(olink, "monocypher.c.obj")
+        empty_baseline = os.path.join(tmp, "baseline_empty.json")
+        with open(empty_baseline, "w", encoding="utf-8") as f:
+            json.dump({"namespaces": []}, f)
+        with open(oracle_obj, "wb") as f:
+            f.write(build_coff64([(leaky, 1, IMG_SYM_CLASS_EXTERNAL)]))
+        r = run("check_static_link.py", os.path.join(tmp, "oracle_link"),
+                empty_baseline)
+        assert r.returncode == 1 and "ORACLE-SYMBOL" in r.stdout, (
+            "an oracle symbol defined by a library object must FAIL: "
+            + r.stdout + r.stderr)
+        # Positive twin: the same tree with a CryptoLab-prefixed name that the
+        # manifest does not list must pass, so the rule is not failing by
+        # construction.
+        with open(oracle_obj, "wb") as f:
+            f.write(build_coff64([("cf_" + leaky, 1, IMG_SYM_CLASS_EXTERNAL)]))
+        r = run("check_static_link.py", os.path.join(tmp, "oracle_link"),
+                empty_baseline)
+        assert r.returncode == 0, (
+            "a non-oracle symbol in the same staged tree must PASS: "
+            + r.stdout + r.stderr)
+
+        # The import itself has to stay byte-identical, and a deleted pin has to
+        # fail instead of leaving the rule unchecked.
+        orepo = os.path.join(tmp, "oracle_repo")
+        kernel_dir = os.path.join(orepo, "src", "kernels")
+        oracle_rel = verify_sha256.ORACLE_MANIFESTS[0].split("/")
+        oracle_dir = os.path.join(orepo, *oracle_rel[:-1])
+        os.makedirs(oracle_dir)
+        os.makedirs(kernel_dir, exist_ok=True)
+        with open(os.path.join(kernel_dir, "EXTRACTION_MANIFEST.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"files": []}, f)
+        for pm_rel in verify_sha256.PATCH_MANIFESTS:
+            pm = os.path.join(orepo, *pm_rel.split("/"))
+            os.makedirs(os.path.dirname(pm), exist_ok=True)
+            with open(pm, "w", encoding="utf-8") as f:
+                json.dump({"files": []}, f)
+        body = b"verbatim upstream file\n"
+        with open(os.path.join(oracle_dir, "LICENCE.md"), "wb") as f:
+            f.write(body)
+        pin = {"scope": "test-only", "import": {"files": [{
+            "path": "LICENCE.md", "sha256": hashlib.sha256(body).hexdigest(),
+            "bytes": len(body)}]}}
+        oman = os.path.join(oracle_dir, oracle_rel[-1])
+        with open(oman, "w", encoding="utf-8") as f:
+            json.dump(pin, f)
+        expect_ok("verify_sha256.py", orepo, "intact oracle import")
+        pin["import"]["files"][0]["sha256"] = "0" * 64
+        with open(oman, "w", encoding="utf-8") as f:
+            json.dump(pin, f)
+        expect_fail("verify_sha256.py", orepo, "ORACLE HASH MISMATCH",
+                    "oracle import that no longer matches its pin")
+        os.remove(oman)
+        expect_fail("verify_sha256.py", orepo, "MISSING ORACLE MANIFEST",
+                    "deleted oracle pin")
 
     print("INFRA_NEGATIVE_OK")
     return 0

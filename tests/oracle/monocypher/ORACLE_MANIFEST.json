@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "component": "monocypher-oracle",
+  "scope": "test-only",
+  "upstream": "LoupVaillant/Monocypher",
+  "url": "https://github.com/LoupVaillant/Monocypher",
+  "version": "4.0.3",
+  "revision": "ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f",
+  "revision_note": "the tag 4.0.3 points at this commit (git describe --tags = 4.0.3, working tree clean); re-verified on 2026-12-05 by hashing each upstream file in the pinned clone and comparing it with the imported copy: all five match the sha256 recorded below",
+  "local_source": "H:/code/Projects/_research/upstreams/monocypher @ ab2b16dd (src/monocypher.{c,h}, src/optional/monocypher-ed25519.{c,h}, LICENCE.md)",
+  "license": "dual 2-clause BSD OR CC0-1.0 (upstream LICENCE.md reproduced verbatim in this directory, file sha256 recorded below)",
+  "owner_decision": "D-3 (external differential oracle, test subsystem only), RD-1",
+  "import": {
+    "method": "verbatim copy of the pinned upstream files; no edit, no rename, no prefix rewrite",
+    "verified_on": "2026-12-05",
+    "verification": "sha256 of each imported file equals sha256 of the corresponding file in the pinned clone (src/monocypher.{c,h}, src/optional/monocypher-ed25519.{c,h}, LICENCE.md)",
+    "files": [
+      { "path": "monocypher.c", "sha256": "91594377d2044c7212e88aeeab7fb5a03078f4face45e50a5b0635b52d8f89b7", "bytes": 105570 },
+      { "path": "monocypher.h", "sha256": "7911a870e0b26d301ec552015b89abc70091ae81e8830385791e936a8f828c65", "bytes": 12498 },
+      { "path": "monocypher-ed25519.c", "sha256": "bdece3b1c55790527fe054fd7230aee0dcfa76cb564ffa6f3129eec0dac9af2a", "bytes": 17029 },
+      { "path": "monocypher-ed25519.h", "sha256": "40d90a7e146929e961ef6900f8c471b6fe1a8c4ce41d0bf063d371e5ffd5baf2", "bytes": 5591 },
+      { "path": "LICENCE.md", "sha256": "035c7355e948ce49e49f7c4e500ebabe79135f1b46080149649d144a02c23fe5", "bytes": 9429 }
+    ]
+  },
+  "usage_constraints": {
+    "linkage": "compiled into the crypto_oracle_monocypher object target, which only tests/foundation/test_oracle_monocypher.c links. No library, kernel or Foundation target references any file below tests/oracle/, so no shipped static or shared artifact can contain an oracle symbol; check_static_link.py reads the defined globals of every non-harness object in the build tree and fails with ORACLE-SYMBOL if any name listed here appears in one, and tests/test_infra_negative.py stages a library object that defines such a name to prove the rule fires.",
+    "api": "the oracle never changes the public API; it is only ever called from the differential test.",
+    "symbols": [
+      "crypto_verify16", "crypto_verify32", "crypto_verify64", "crypto_wipe",
+      "crypto_aead_lock", "crypto_aead_unlock", "crypto_aead_init_x",
+      "crypto_aead_init_djb", "crypto_aead_init_ietf", "crypto_aead_write",
+      "crypto_aead_read", "crypto_blake2b", "crypto_blake2b_keyed",
+      "crypto_blake2b_init", "crypto_blake2b_keyed_init", "crypto_blake2b_update",
+      "crypto_blake2b_final", "crypto_argon2", "crypto_argon2_no_extras",
+      "crypto_x25519", "crypto_x25519_public_key", "crypto_x25519_to_eddsa",
+      "crypto_x25519_inverse", "crypto_x25519_dirty_small",
+      "crypto_x25519_dirty_fast", "crypto_eddsa_key_pair", "crypto_eddsa_sign",
+      "crypto_eddsa_check", "crypto_eddsa_to_x25519", "crypto_eddsa_trim_scalar",
+      "crypto_eddsa_reduce", "crypto_eddsa_mul_add", "crypto_eddsa_scalarbase",
+      "crypto_eddsa_check_equation", "crypto_chacha20_h", "crypto_chacha20_djb",
+      "crypto_chacha20_ietf", "crypto_chacha20_x", "crypto_poly1305",
+      "crypto_poly1305_init", "crypto_poly1305_update", "crypto_poly1305_final",
+      "crypto_elligator_map", "crypto_elligator_rev", "crypto_elligator_key_pair",
+      "crypto_ed25519_pk_to_curve25519", "crypto_ed25519_sign_prehash",
+      "crypto_ed25519_check_prehash"
+    ],
+    "collision_note": "the oracle's names start with crypto_ while CryptoLab's own exported surface is only crypto_get_alg and crypto_get_algorithms; the test binary links both and the differential result is what proves they stayed distinct."
+  },
+  "not_oracle_for": {
+    "argon2id-encode": "Monocypher 4.0.3 exposes no PHC encoder or verifier (crypto_argon2 takes a caller-supplied work area and returns nothing else); the PHC rows are covered by RFC 9106 / reference KAT vectors in tests/foundation/argon2, not by this oracle.",
+    "argon2id-verify_string": "same reason as argon2id-encode.",
+    "chacha20-extended-nonce": "not a registry entry; the XChaCha20 rows matter for RD-6 research, where crypto_chacha20_x and crypto_aead_lock are the relevant oracle functions.",
+    "blake2s, blake3, sha2, sha3, shake, cshake, turboshake, kt128, kt256, kmac, hmac, hkdf, siphash, aes, aes-gcm, ascon, mlkem1024, mldsa87, sntrup1277, system-rng": "no counterpart in Monocypher 4.0.3, or a counterpart whose semantics differ from the registry entry. Name agreement is not treated as compatibility (RD-1)."
+  }
+}

@@ -203,13 +203,20 @@ list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
 
 if(CRYPTO_TEST_ORACLE_MONOCYPHER)
     # D-3: an external differential oracle lives in the test tree only. The
-    # option must never be a silently ineffective knob, so it fails loudly
-    # until the oracle source is actually delivered.
+    # option must never be a silently ineffective knob, so both the missing
+    # import (a partial checkout) and a build that cannot reach the test
+    # executable are configured-time failures rather than a skipped suite.
     if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher/monocypher.c)
         message(FATAL_ERROR
             "CRYPTO_TEST_ORACLE_MONOCYPHER=ON needs tests/oracle/monocypher/"
-            "monocypher.c (Monocypher 4.0.3, test-only per D-3); that import "
-            "has not landed yet.")
+            "monocypher.c (Monocypher 4.0.3, test-only per D-3); the import is "
+            "pinned by tests/oracle/monocypher/ORACLE_MANIFEST.json.")
+    endif()
+    if(NOT CRYPTO_FOUNDATION)
+        message(FATAL_ERROR
+            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON also needs CRYPTO_FOUNDATION=ON: "
+            "test_oracle_monocypher drives the Foundation descriptors that "
+            "crypto_get_alg only exposes when the Foundation layer is built.")
     endif()
 endif()
 
@@ -643,6 +650,42 @@ if(CRYPTO_BUILD_TESTS)
             set_tests_properties(test_foundation_${cf_suite} PROPERTIES
                 LABELS "foundation;${cf_suite};tier1")
         endforeach()
+
+        # RD-1 (owner decision D-3): Monocypher 4.0.3 as an external
+        # differential oracle. Test subsystem only: the upstream files are
+        # compiled into their own object target, which no library, kernel or
+        # Foundation target references, and the resulting objects are linked
+        # into the single test executable below. Their source path lives under
+        # tests/, so the property gates classify them as harness code, and
+        # check_static_link.py fails if any symbol named in
+        # tests/oracle/monocypher/ORACLE_MANIFEST.json reaches a shipped
+        # artifact. Upstream flags apply to the imported sources (D-8 revised:
+        # the oracle keeps its own dialect), the strict Foundation flags to the
+        # CryptoLab-authored test file.
+        if(CRYPTO_TEST_ORACLE_MONOCYPHER)
+            add_library(crypto_oracle_monocypher OBJECT
+                tests/oracle/monocypher/monocypher.c
+                tests/oracle/monocypher/monocypher-ed25519.c)
+            target_include_directories(crypto_oracle_monocypher PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher)
+            target_compile_options(crypto_oracle_monocypher PRIVATE
+                ${CRYPTO_FOUNDATION_UPSTREAM_FLAGS})
+
+            add_executable(test_oracle_monocypher
+                tests/foundation/test_oracle_monocypher.c)
+            target_link_libraries(test_oracle_monocypher PRIVATE crypto)
+            target_sources(test_oracle_monocypher PRIVATE
+                $<TARGET_OBJECTS:crypto_oracle_monocypher>)
+            target_include_directories(test_oracle_monocypher PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher)
+            target_compile_options(test_oracle_monocypher PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_oracle_monocypher COMMAND test_oracle_monocypher)
+            set_tests_properties(test_oracle_monocypher PROPERTIES
+                LABELS "foundation;oracle;monocypher;tier1"
+                TIMEOUT 600)
+        endif()
     endif()
 
     # --- Test selection: Foundation, PQ and infrastructure are separable ---

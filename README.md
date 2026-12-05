@@ -318,8 +318,25 @@ Actually exercised in this environment; nothing else is claimed:
   ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC `CRYPTO_TEST_RNG=ON`
   23/23. 47 Foundation registry IDs, 8 upstream components pinned by
   `src/foundation/upstream/*/FOUNDATION_MANIFEST.json`. No constant-time audit
-  and no differential oracle for the Foundation layer has been run; see
+  has been run for this layer; see
   `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §20, §21 and §32.
+- External differential oracle (owner decision D-3, RD-1): Monocypher 4.0.3 at
+  `ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f`, imported byte-identically into
+  `tests/oracle/monocypher/` and pinned by `ORACLE_MANIFEST.json` (licence:
+  dual 2-clause BSD OR CC0-1.0, text reproduced with the import). It is a
+  test-subsystem dependency only: the `crypto_oracle_monocypher` object target
+  is linked into `test_oracle_monocypher` and into nothing else, and
+  `check_static_link.py` fails with `ORACLE-SYMBOL` if any symbol the manifest
+  lists is defined by a library object. Six registry operations have a
+  semantically matching Monocypher counterpart and are compared there --
+  blake2b, blake2b-keyed, poly1305, chacha20, chacha20-poly1305 and the argon2id
+  derive path (3 644 checks: one-shot, streaming, boundary sizes, parameter and
+  nonce sweeps, plus negative and limit-rejection controls). Argon2 PHC
+  encode/verify has no Monocypher 4.0.3 counterpart and stays covered by the
+  RFC 9106 reference vectors; the excluded rows and their reasons are in the
+  header of `tests/foundation/test_oracle_monocypher.c` and in the manifest.
+  Enabling it is `-DCRYPTO_FOUNDATION=ON -DCRYPTO_TEST_ORACLE_MONOCYPHER=ON`;
+  a differential oracle for the remaining Foundation rows has not been run.
   Re-verified 2026-12-05 with full configure→build→ctest cycles for the three
   configurations whose earlier records were contradictory or unattested: Clang
   UBSan 23/23, Clang ASan 23/23 (`test_foundation_hacl_stream` passes with

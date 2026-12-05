@@ -24,6 +24,12 @@ every library object (own, kernel and imported upstream alike) and checks:
    what keeps this one baseline usable with CRYPTO_FOUNDATION both on and off.
 3. Nothing unaccounted for: an empty object set or an unparseable object is a
    hard FAIL, exactly as in the other property checkers.
+4. Test-only oracles stay in the test tree (owner decision D-3, RD-1). Every
+   ``tests/oracle/*/ORACLE_MANIFEST.json`` names the public symbols of its
+   upstream, and none of them may be defined by a library object. Those names
+   start with ``crypto_``, so rule 2 alone would wave them through: the prefix
+   that identifies CryptoLab's own surface is exactly what makes an imported
+   oracle invisible to it. This rule is the only thing that separates the two.
 
 Attribution is path-first and identical to check_noalloc.py / check_globals.py:
 the build layout mirrors the source tree under <target>.dir.
@@ -31,6 +37,7 @@ the build layout mirrors the source tree under <target>.dir.
 Usage: check_static_link.py <build-object-root> [baseline.json]
        check_static_link.py --selftest
 """
+import glob
 import json
 import os
 import re
@@ -39,6 +46,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
 DEFAULT_BASELINE = os.path.join(HERE, "static_link_baseline.json")
 IMG_SYM_CLASS_EXTERNAL = 2
 SHT_SYMTAB = 2
@@ -227,6 +235,40 @@ def source_of(obj_path):
     return parts[-1]
 
 
+def oracle_symbols(repo_root=None):
+    """{symbol: manifest path} for every test-only oracle import in the tree.
+
+    The names come from the manifest the import pinned, so a new oracle is a
+    data change rather than a new rule here; a manifest that declares itself
+    something other than test-only contributes nothing, because then its
+    symbols are expected to be part of the shipped surface."""
+    out = {}
+    root = repo_root or REPO
+    pattern = os.path.join(root, "tests", "oracle", "*", "ORACLE_MANIFEST.json")
+    for path in sorted(glob.glob(pattern)):
+        with open(path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        if manifest.get("scope") != "test-only":
+            continue
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        for sym in manifest.get("usage_constraints", {}).get("symbols", []):
+            out.setdefault(sym, rel)
+    return out
+
+
+def check_oracle(defs, symbols):
+    """defs: {symbol: {source: strong}} for the library objects only. Every
+    oracle symbol found there is a violation, whichever class the object was
+    attributed to."""
+    problems = []
+    for sym in sorted(symbols):
+        srcs = defs.get(sym)
+        if srcs:
+            problems.append("ORACLE-SYMBOL %s defined by %s (test-only per %s)"
+                            % (sym, ", ".join(sorted(srcs)), symbols[sym]))
+    return problems
+
+
 def check(defs, patterns):
     """defs: {symbol: {source: strong}}. Return (problems, notes, counts)."""
     problems = []
@@ -334,6 +376,19 @@ def selftest():
                   any("STALE" in p for p in check(d7, scoped)[0])))
     d5 = dict(d, cf_weak={"f.c": False, "g.c": True})
     cases.append(("weak+strong tolerated", not check(d5, patterns)[0]))
+    # Rule 4 (RD-1 / D-3). An oracle symbol starts with the permitted crypto_
+    # prefix, so rule 2 alone tolerates it; the oracle rule is what makes the
+    # manifest's symbol list load-bearing in both directions.
+    oracle = {"crypto_blake2b": "tests/oracle/monocypher/ORACLE_MANIFEST.json",
+              "crypto_argon2": "tests/oracle/monocypher/ORACLE_MANIFEST.json"}
+    d6 = dict(d, crypto_blake2b={"monocypher.c [own]": True})
+    cases.append(("prefix rule tolerates an oracle symbol",
+                  not check(d6, patterns)[0]))
+    cases.append(("oracle symbol in a library object caught",
+                  any("ORACLE-SYMBOL" in p for p in check_oracle(d6, oracle))))
+    cases.append(("oracle symbol absent passes", not check_oracle(d, oracle)))
+    cases.append(("imported oracle manifest is parseable and not empty",
+                  len(oracle_symbols()) > 0))
     bad = sum(0 if ok else 1 for _, ok in cases)
     for name, ok in cases:
         print(f"{'PASS' if ok else 'FAIL'} control: {name}")
@@ -380,14 +435,20 @@ def main():
     p, n, outside = check(defs, patterns)
     problems += p
     notes += n
+    osyms = oracle_symbols()
+    if not osyms:
+        notes.append("no test-only ORACLE_MANIFEST.json below tests/oracle/: "
+                     "rule 4 had nothing to match")
+    else:
+        problems += check_oracle(defs, osyms)
     for msg in problems:
         print("FAIL", msg)
     for msg in notes:
         print("NOTE", msg)
     print("checked %d objects (%s), %d defined globals, %d outside the "
-          "CryptoLab prefixes, problems: %d"
+          "CryptoLab prefixes, %d oracle symbols excluded, problems: %d"
           % (len(objects), ", ".join(f"{k} {v}" for k, v in sorted(fmts.items())),
-             len(defs), len(outside), len(problems)))
+             len(defs), len(outside), len(osyms), len(problems)))
     if problems:
         print("CHECK_STATIC_LINK_FAIL")
         return 1

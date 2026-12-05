@@ -22,8 +22,15 @@ is also cross-checked against the live source there; without it the P1
 cross-check is skipped and reported as such. No absolute paths are baked
 into this script.
 
+3. Test-only oracle imports (owner decision D-3, RD-1): each manifest below
+   ``tests/oracle/`` pins the files of an upstream used only as a differential
+   reference. An edited oracle is no longer independent, so the same byte-
+   identity rule applies to it, together with the requirement that the licence
+   text travels with the import.
+
 Usage: verify_sha256.py [repo-root] [p1-kernels-dir]
 """
+import glob
 import hashlib
 import json
 import os
@@ -32,6 +39,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.dirname(HERE)
 MANIFEST = "src/kernels/EXTRACTION_MANIFEST.json"
+ORACLE_MANIFESTS = ["tests/oracle/monocypher/ORACLE_MANIFEST.json"]
 PATCH_MANIFESTS = [
     "src/kernels/sntrup1277/RNG_ERROR_PATCH.json",
     "src/kernels/sntrup1277/SECRET_SCRUB_PATCH.json",
@@ -55,6 +63,68 @@ def manifest_rel_path(production_path):
     return production_path[i + len(MARKER):].replace("\\", "/")
 
 
+def verify_oracles(repo):
+    """Byte identity of every test-only oracle import (D-3, RD-1).
+
+    The oracle is an independent reference only while it is the upstream code:
+    a local edit that makes both sides agree proves nothing. So the import is
+    pinned the same way the kernel extraction is -- sha256 and byte count per
+    file, the licence text included -- and a missing manifest is a failure
+    rather than a skipped rule. Every directory below tests/oracle/ is picked
+    up, so a second oracle cannot arrive without being checked.
+
+    Returns (problems, files_checked)."""
+    bad = 0
+    checked = 0
+    found = sorted(glob.glob(os.path.join(repo, "tests", "oracle", "*",
+                                          "ORACLE_MANIFEST.json")))
+    required = os.path.join(repo, *ORACLE_MANIFESTS[0].split("/"))
+    if required not in found:
+        print("MISSING ORACLE MANIFEST", ORACLE_MANIFESTS[0])
+        return 1, 0
+    for mpath in found:
+        rel_manifest = os.path.relpath(mpath, repo).replace(os.sep, "/")
+        try:
+            with open(mpath, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError) as exc:
+            print("UNREADABLE ORACLE MANIFEST", rel_manifest, exc)
+            bad += 1
+            continue
+        if manifest.get("scope") != "test-only":
+            print("ORACLE SCOPE is not test-only:", rel_manifest)
+            bad += 1
+        files = manifest.get("import", {}).get("files", [])
+        if not files:
+            print("ORACLE MANIFEST LISTS NO FILES", rel_manifest)
+            bad += 1
+        licence = [e for e in files if os.path.splitext(
+            os.path.basename(e.get("path", "")))[0].lower()
+            in ("licence", "license", "copying", "copying.txt")]
+        if not licence:
+            print("ORACLE MANIFEST RECORDS NO LICENCE FILE", rel_manifest)
+            bad += 1
+        for entry in files:
+            name = entry.get("path", "")
+            path = os.path.join(os.path.dirname(mpath),
+                                name.replace("/", os.sep))
+            if not os.path.isfile(path):
+                print("ORACLE FILE MISSING", name, "under", rel_manifest)
+                bad += 1
+                continue
+            checked += 1
+            digest = sha256(path)
+            if digest != entry.get("sha256"):
+                print("ORACLE HASH MISMATCH", name, "under", rel_manifest)
+                bad += 1
+                continue
+            size = entry.get("bytes")
+            if size is not None and os.path.getsize(path) != size:
+                print("ORACLE SIZE MISMATCH", name, "under", rel_manifest)
+                bad += 1
+    return bad, checked
+
+
 def main():
     repo = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_REPO
     p1_src = (sys.argv[2] if len(sys.argv) > 2
@@ -62,6 +132,12 @@ def main():
     manifest = os.path.join(repo, MANIFEST)
     src_tree = os.path.join(repo, "src", "kernels")
 
+    # An absent kernel manifest is a broken tree, not a pass. Without this
+    # guard the script died through an unhandled json.load traceback, which is
+    # a nonzero exit but reports nothing about what is missing.
+    if not os.path.isfile(manifest):
+        print("MISSING", MANIFEST)
+        return 1
     m = json.load(open(manifest, encoding="utf-8"))
 
     orig = {manifest_rel_path(e["production_path"]): e for e in m["files"]}
@@ -132,8 +208,13 @@ def main():
         print("P1 cross-check skipped (no P1 kernels dir provided via "
               "argument or CRYPTOLAB_P1_KERNELS)")
 
+    oracle_bad, oracle_checked = verify_oracles(repo)
+    bad += oracle_bad
+
     print(f"checked {checked} original repo files + {len(patched)} patched files, "
-          f"{cross} P1 source files cross-checked, mismatches: {bad}")
+          f"{cross} P1 source files cross-checked, "
+          f"{oracle_checked} test-only oracle files verified, "
+          f"mismatches: {bad}")
     return 1 if bad else 0
 
 
