@@ -159,8 +159,19 @@ cd ~/cryptolab && python3 tests/check_noalloc.py build-debian/gcc-release/CMakeF
 cd ~/cryptolab && python3 tests/check_globals.py build-debian/gcc-release/CMakeFiles
 cd ~/cryptolab && python3 tests/check_exports.py build-debian/gcc-release
 cd ~/cryptolab && python3 tests/check_static_link.py build-debian/gcc-release
+cd ~/cryptolab && python3 tests/gen_kernel_allowance.py build-debian/gcc-release
+cd ~/cryptolab && ctest --test-dir build-debian/gcc-release -R "test_kat_slhdsa|test_crypto" --output-on-failure
+cd ~/cryptolab && python3 tests/stack_analysis.py build-debian/gcc-stack
+cd ~/cryptolab && grep -ho "fingerprint [0-9a-f]*" results/*/gcc-release/consumer_*.txt results/*/clang-release/consumer_*.txt | sort -u
 cd ~/cryptolab && python3 tests/test_infra_negative.py
 ```
+
+Последняя grep-строка — проверка §7, пункт 7 одним движением: на одном хосте она обязана
+напечатать ровно один distinct fingerprint для четырёх комбинаций (gcc/clang ×
+static/shared). Две строки означают, что реестр собран по-разному; команда
+проверена на этом хосте и печатает `fingerprint 7457081b…` одной строкой.
+`gen_kernel_allowance.py` без `--write` ничего не меняет в дереве — это dry run,
+он печатает `DERIVED_MATCHES_PIN` или расхождение.
 
 (Перед §3.4 дерево должно быть собрано; самый дешёвый способ — `CONFIGS="gcc-release"`
 из §3.2.)
