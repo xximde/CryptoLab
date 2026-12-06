@@ -28,6 +28,10 @@ import os
 import struct
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gate_artifacts  # noqa: E402
+
 IMG_SYM_CLASS_EXTERNAL = 2
 IMG_SYM_CLASS_STATIC = 3
 
@@ -327,6 +331,9 @@ def main():
     if len(sys.argv) < 2:
         print("usage: check_globals.py <CMakeFiles-root or object files...>")
         return 2
+    if gate_artifacts.fail_stale(sys.argv[1:], "CHECK_GLOBALS"):
+        print("CHECK_GLOBALS_STALE=1")
+        return 1
     paths = []
     for arg in sys.argv[1:]:
         if os.path.isdir(arg):

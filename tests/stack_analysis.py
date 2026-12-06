@@ -21,6 +21,10 @@ import re
 import subprocess
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gate_artifacts  # noqa: E402
+
 ROOTS = [
     "crypto_mlkem1024_keygen", "crypto_mlkem1024_encaps",
     "crypto_mlkem1024_decaps", "crypto_mldsa87_keygen", "crypto_mldsa87_sign",
@@ -148,6 +152,11 @@ def main():
         return 2
     build_dir = sys.argv[1]
     objdump = sys.argv[2] if len(sys.argv) > 2 else "objdump"
+    if gate_artifacts.fail_stale([build_dir], "STACK_ANALYSIS"):
+        # A stack figure is a property of the build that produced it; reading
+        # .su records left by an earlier configuration would report numbers that
+        # no longer describe any source in the tree.
+        return 1
 
     frames = parse_su_files(build_dir)
     objects = find_files(build_dir, (".o", ".obj"))

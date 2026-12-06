@@ -28,6 +28,12 @@ The checkers must fail loudly, not silently pass:
     database: a tree without one is reported inconclusive instead of clean,
     hardware-dependent code in the active configuration fails, and a library
     object that no recorded command explains fails as unattributable;
+  - the artifact-freshness preflight (owner decision 6) must stop every gate
+    that reads a build tree when that tree cannot be tied to this checkout: an
+    object older than the source recorded for it, a cache naming another source
+    directory, a missing compile database, and a build tool that does not
+    confirm an up-to-date plan all fail, while a fresh tree passes and a
+    directory that is not a build tree gets no freshness verdict claimed;
   - the test-only oracle (D-3, RD-1) must stay out of every shipped object even
     though its names carry the permitted crypto_ prefix, and its import must
     stay byte-identical to the hash pin -- with a deleted pin failing rather
@@ -242,6 +248,13 @@ def expect_ok(script, path, what):
     assert r.returncode == 0, \
         "%s: expected PASS (exit 0), got exit %d\n%s%s" % (
             what, r.returncode, r.stdout, r.stderr)
+
+
+def wlines(path, lines):
+    """Write a text file with one trailing newline per line."""
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for line in lines:
+            f.write(line + "\n")
 
 
 def main():
@@ -635,7 +648,99 @@ def main():
         expect_fail("verify_sha256.py", orepo, "MISSING ORACLE MANIFEST",
                     "deleted oracle pin")
 
+        # ---- owner decision 6 (2026-12-06): no gate may read stale artifacts --
+        # A gate that inspects a build tree answers about the objects on disk,
+        # and nothing in an object records the source that produced it. So the
+        # freshness preflight (tests/gate_artifacts.py) must stop the check when
+        # the tree cannot be tied to this checkout: a half-failed preparation, a
+        # cleanup that could not remove the old objects, a reconfigured set of
+        # flags. Staged here as real trees, because the property is about the
+        # tree, not about an object image.
+        repo_dir = os.path.dirname(HERE).replace(os.sep, "/")
+        NO_TOOL = sys.executable + ".nope"
+
+        def stage_tree(name, home, with_db=True, tool=NO_TOOL, obj_newer=True):
+            """A configured-looking build tree holding one clean object."""
+            tree = os.path.join(tmp, name)
+            src = os.path.join(tree, "src", "fresh.c")
+            obj = os.path.join(tree, "CMakeFiles", "crypto_fresh.dir",
+                               "src", "fresh.c.obj")
+            os.makedirs(os.path.dirname(obj), exist_ok=True)
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            wlines(src, ["int cf_fresh(void) { return 0; }"])
+            with open(obj, "wb") as f:
+                f.write(build_coff64([("ok_func", 1, IMG_SYM_CLASS_EXTERNAL)]))
+            cache = ["CMAKE_HOME_DIRECTORY:INTERNAL=" + home,
+                     "CMAKE_GENERATOR:INTERNAL=Ninja"]
+            if tool:
+                cache.append("CMAKE_MAKE_PROGRAM:FILEPATH=" + tool)
+            wlines(os.path.join(tree, "CMakeCache.txt"), cache)
+            if with_db:
+                with open(os.path.join(tree, "compile_commands.json"), "w",
+                          encoding="utf-8") as f:
+                    json.dump([{
+                        "directory": tree.replace(os.sep, "/"),
+                        "command": "cc -c -o " + obj.replace(os.sep, "/")
+                                   + " " + src.replace(os.sep, "/"),
+                        "file": src.replace(os.sep, "/")}], f)
+            old_ts, new_ts = 1600000000, 1700000000
+            os.utime(src, (old_ts if obj_newer else new_ts,) * 2)
+            os.utime(obj, (new_ts if obj_newer else old_ts,) * 2)
+            return os.path.join(tree, "CMakeFiles")
+
+        # The same tree addressed as the build directory rather than as its
+        # object root: a gate must not mistake the shape of the argument for an
+        # absent cache, or every hand-run check would skip the preflight.
+        stale_root = stage_tree("tree_stale_root", repo_dir, obj_newer=False)
+        expect_fail("check_globals.py", os.path.dirname(stale_root),
+                    "STALE OBJECTS",
+                    "the build directory passed directly, not its CMakeFiles")
+
+        stale = stage_tree("tree_stale", repo_dir, obj_newer=False)
+        expect_fail("check_globals.py", stale, "STALE OBJECTS",
+                    "an object older than the source recorded for it")
+        expect_fail("check_noalloc.py", stale, "STALE OBJECTS",
+                    "the same tree through the allocation gate")
+
+        fresh = stage_tree("tree_fresh", repo_dir)
+        r = run("check_globals.py", fresh)
+        assert r.returncode == 0, "a fresh tree must PASS, got exit " + str(
+            r.returncode) + ": " + r.stdout + r.stderr
+        assert "PREFLIGHT NOTE" in r.stdout, (
+            "an unavailable build tool must be reported as a coverage gap in the "
+            "strongest signal, not silently: " + r.stdout)
+
+        nodb = stage_tree("tree_nodb", repo_dir, with_db=False)
+        expect_fail("check_globals.py", nodb, "NO COMPILE DATABASE",
+                    "cache present but the compile record is missing")
+
+        foreign = stage_tree("tree_foreign", "G:/other/checkout/CryptoLab")
+        expect_fail("check_globals.py", foreign, "STALE TREE",
+                    "a cache that names a different source tree")
+
+        # The build-plan signal: the tree claims Ninja, and the recorded tool
+        # cannot confirm an up-to-date state. That must stop the gate even when
+        # every object is newer than its own source, because a flag change looks
+        # exactly like a fresh tree to the age check.
+        pending = stage_tree("tree_pending", repo_dir, tool=sys.executable)
+        expect_fail("check_globals.py", pending, "STALE BUILD PLAN",
+                    "a build tool that does not confirm an up-to-date tree")
+
+        # A directory argument with no cache above it is not a build tree, which
+        # is the shape the object-level controls above use: the preflight must
+        # stay out of the way instead of inventing a verdict.
+        adhoc = os.path.join(tmp, "adhoc_objects", "CMakeFiles")
+        obj_dir = os.path.join(adhoc, "crypto_loose.dir", "src")
+        os.makedirs(obj_dir, exist_ok=True)
+        with open(os.path.join(obj_dir, "loose.c.obj"), "wb") as f:
+            f.write(build_coff64([("ok_func", 1, IMG_SYM_CLASS_EXTERNAL)]))
+        r = run("check_globals.py", adhoc)
+        assert r.returncode == 0 and "STALE" not in r.stdout, (
+            "a non-build object directory must not be judged by the preflight: "
+            + r.stdout)
+
     print("INFRA_NEGATIVE_OK")
+
     return 0
 
 

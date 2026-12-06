@@ -6,6 +6,11 @@
 # Per-group scratch used for standalone compile checks (not a deliverable)
 /.scratch/
 
+# Matrix run logs (scripts/verify_matrix.sh). Per-host evidence: compiler
+# versions, configure/build/ctest output and the consumer binaries. The durable
+# reading of a run is the audits/ report it feeds, not the raw logs.
+/results/
+
 # --- CMake / Ninja / CTest artifacts ---
 CMakeCache.txt
 CMakeFiles/

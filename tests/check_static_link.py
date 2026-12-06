@@ -47,6 +47,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import gate_artifacts  # noqa: E402
 DEFAULT_BASELINE = os.path.join(HERE, "static_link_baseline.json")
 IMG_SYM_CLASS_EXTERNAL = 2
 SHT_SYMTAB = 2
@@ -403,6 +405,8 @@ def main():
         print("usage: check_static_link.py <build-object-root> [baseline.json]")
         return 2
     root = os.path.abspath(args[0])
+    if gate_artifacts.fail_stale(args[:1], "CHECK_STATIC_LINK"):
+        return 1
     bpath = args[1] if len(args) > 1 else DEFAULT_BASELINE
     objects = library_object_files(root)
     if not objects:

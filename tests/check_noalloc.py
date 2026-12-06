@@ -37,6 +37,10 @@ import os
 import struct
 import sys
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gate_artifacts  # noqa: E402
+
 ALLOC_FORBIDDEN = {
     "malloc", "calloc", "realloc", "free", "aligned_alloc", "reallocarray",
     "posix_memalign", "memalign", "_aligned_malloc", "_aligned_free",
@@ -259,6 +263,9 @@ def main():
     if len(sys.argv) < 2:
         print("usage: check_noalloc.py <CMakeFiles-root or object files...>")
         return 2
+    if gate_artifacts.fail_stale(sys.argv[1:], "CHECK_NOALLOC"):
+        print("CHECK_NOALLOC_STALE=1")
+        return 1
     paths = []
     for arg in sys.argv[1:]:
         if os.path.isdir(arg):
