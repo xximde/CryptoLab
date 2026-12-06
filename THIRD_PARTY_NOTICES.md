@@ -74,21 +74,34 @@ the gates; a **planned** one only has an approved provenance intent. As of
 - imported (RD-5, owner decision D-8 as revised): aegis-bitsliced, 2 `.c` plus 7
   headers, 2 052 lines, and `LICENSE` under `src/foundation/upstream/aegis/`, one
   patch (`CL-AEGIS-01`, `src/common.c`);
-- planned, no files yet: libsodium as a library component (RD-6, XChaCha20 and
-  XChaCha20-Poly1305);
+- imported (RD-6, owner decisions D-7, D-8 as revised, D-13): libsodium's
+  XChaCha20 / XChaCha20-Poly1305 closure as a library component -- 8 `.c` plus
+  their 22-header include closure and `LICENSE`, 2 878 lines as shipped, under
+  `src/foundation/upstream/libsodium/` in upstream's own relative layout. Eight
+  CryptoLab patches (`CL-SODIUM-01` … `CL-SODIUM-08`, 28 hunks over 9 files,
+  recorded in `FOUNDATION_MANIFEST.json` and reproducible with
+  `git apply -p1`): the `optblocker_u16` localisation, the two dispatchers made
+  stateless and their descriptors `const`, the ten `sodium_misuse()` length
+  guards turned into error returns, the five `*_keygen` entry points removed
+  (D-13), and the stream-side subkey wipe. `sodium_init()`, `runtime.c`,
+  `cpucache.c`, `randombytes.c`, `utils.c` and every SIMD backend are outside the
+  import; the objects reach the own class only through `cf_libsodium_memzero`.
+  D-7's namespace mechanism renames every imported symbol to
+  `cf_libsodium_upstream_*`, which is why the bare `crypto_verify_*` names the
+  AEGIS oracle defines below stay collision-free;
 - excluded by owner decision, no files imported (RD-4): AES-GCM-SIV.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
 |---|---|---|---|---|
 | HACL* | https://github.com/hacl-star/hacl-star | `f557259007db9933442dde10aa995c1b00bd3446` | Apache-2.0 WITH LLVM-exception | SHA-2, SHA-3, SHAKE, HMAC, HKDF, ChaCha20, Poly1305, ChaCha20-Poly1305 |
-| XKCP | https://github.com/XKCP/XKCP | `d789b57c26dd` | Mostly CC0/public domain, per-file exceptions (XKCP license) | cSHAKE, KMAC, TurboSHAKE, KT128/KT256 |
+| XKCP | https://github.com/XKCP/XKCP | `d789b57c26dd7d5f628f7527c2bd006bc33b6a93` | Mostly CC0/public domain, per-file exceptions (XKCP license) | cSHAKE, KMAC, TurboSHAKE, KT128/KT256 |
 | BearSSL | https://www.bearssl.org | release **0.6** (no public git pin): `bearssl-0.6.tar.gz`, 765094 bytes, SHA-256 `6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`, SHA-512 `f9ed25683cfc6c4abe7f1203a2b82ed101ee4c9e0f9ab60755b6a09c8d1e8e4f64d413624e7bb9c4b0033f909a2e4568a1d916cc6ce4736222900691e1f8359a`. Fetched from the MacPorts distfile mirror because bearssl.org served a truncated file from this host; the SHA-512 equals the value pkgsrc records for the upstream release, which is what makes the copy attributable | MIT-style (Thomas Pornin) | portable AES (bitsliced `aes_ct`/`aes_ct64`), AES-GCM |
-| BLAKE2 | https://github.com/BLAKE2/BLAKE2 | `ed1974ea8343` | CC0 1.0 | BLAKE2b, BLAKE2s (keyed variants included) |
-| BLAKE3 | https://github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca4` (C 1.8.9) | CC0 / Apache-2.0 (dual) | BLAKE3, keyed and derive-key modes |
-| libsodium | https://github.com/jedisct1/libsodium | `77e1ce5d6dee871c49ef211222ba18ef0c486bda` (master snapshot at or after 1.0.22; the ChangeLog head of that tree is "Version 1.0.22", `configure.ac` has library 26.4), commit archive `ls-pin.tar.gz`, 2269372 bytes, SHA-256 `58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0` | ISC | **AEGIS-256 differential oracle only, imported and test-only** (D-3, RD-5 requirement 5); the library component for XChaCha20 / XChaCha20-Poly1305 is the RD-6 import, not landed as of this revision |
-| Monocypher | https://github.com/LoupVaillant/Monocypher | `ab2b16dd619a` (tree reports CHANGELOG 4.0.3, 2026-06-15) | 2-clause BSD OR CC0 (dual) | **test oracle only, never linked into the library** (D-3) |
-| SipHash | https://github.com/veorq/SipHash | `32d067603b93` | MIT OR Apache-2.0 OR CC0 (dual/triple) | siphash-2-4 |
-| Ascon | https://github.com/ascon/ascon-c | `446347f21b20` | CC0 1.0 | ascon-aead128 |
+| BLAKE2 | https://github.com/BLAKE2/BLAKE2 | `ed1974ea83433eba7b2d95c5dcd9ac33cb847913` | CC0 1.0 | BLAKE2b, BLAKE2s (keyed variants included) |
+| BLAKE3 | https://github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca48a023da9f20dd458d1dadc3ab895` (C 1.8.9) | CC0 / Apache-2.0 (dual) | BLAKE3, keyed and derive-key modes |
+| libsodium | https://github.com/jedisct1/libsodium | `77e1ce5d6dee871c49ef211222ba18ef0c486bda` (master snapshot at or after 1.0.22; the ChangeLog head of that tree is "Version 1.0.22", `configure.ac` has library 26.4). Two downloads of that one commit exist locally and they are **not** byte-identical: `ls-pin.tar.gz` 2269372 bytes, SHA-256 `58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0`, and `libsodium.tar.gz` 2269252 bytes, SHA-256 `035b97fbbe06cc477a5c192f16f056f4a06bb1d17ba0f150cf7ba8eefbffae87` (recomputed 2026-12-06 by `tests/verify_foundation.py --provenance`, which re-derives every `sha256_upstream` from the bundle: "bundle verified, 31 upstream file(s) match"). That difference is why the binding provenance record is the `git hash-object` identity of each path in the pinned commit's tree, not a tarball digest | ISC | **AEGIS-256 differential oracle, test-only** (D-3, RD-5 requirement 5) and the **XChaCha20 / XChaCha20-Poly1305 library component** (RD-6, landed 2026-12-06) |
+| Monocypher | https://github.com/LoupVaillant/Monocypher | `ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f` (tree reports CHANGELOG 4.0.3, 2026-06-15) | 2-clause BSD OR CC0 (dual) | **test oracle only, never linked into the library** (D-3) |
+| SipHash | https://github.com/veorq/SipHash | `32d067603b93b47828700880649198e0bfbbcffa` | MIT OR Apache-2.0 OR CC0 (dual/triple) | siphash-2-4 |
+| Ascon | https://github.com/ascon/ascon-c | `446347f21b209f3921c65ece70027c366cbe1693` | CC0 1.0 | ascon-aead128 |
 | AEGIS | https://github.com/aegis-aead/aegis-bitsliced | `1ac46c4868b749d67221ef8bc76977705a333389` (no release tags in this repository; the full commit SHA is the pin — owner requirement 4 of RD-5), commit archive `aegis.tar.gz`, 28206 bytes, SHA-256 `465ba480e2dc224443ec5f1277e1021abbd2d432c5ec62beaf742615e825858c`; 10 files byte-identical to the archive (2 `.c` + 7 headers, 2 052 lines, plus `LICENSE`), re-derived by `verify_foundation.py --provenance` on 2026-12-06. One patch: `CL-AEGIS-01` on `src/common.c`. `jedisct1/libaegis@f26dfc4abaf3` was the alternative candidate evaluated in the stage-4 research and is **not** what was imported | MIT | aegis-256 (RFC 10032, detached + combined, 256-bit tag produced, {128, 256}-bit tags accepted) |
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
 | xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
@@ -118,6 +131,7 @@ in a top-level `patches` list with the digest of each patch record, and the
 field set is closed so an undeclared key fails the gate. `--provenance <dir>`
 re-derives every `sha256_upstream` from the pinned archive instead of trusting
 the manifest.
+
 ### 2.1 How these pins were verified (2026-12-05)
 
 GitHub's commits API resolved the short revisions in the table above to full
@@ -136,6 +150,33 @@ intent only — a license position settled before code lands, not evidence that
 code landed. `src/foundation/upstream/` is populated wave by wave and each
 import has to produce its own `FOUNDATION_MANIFEST.json`.
 
+### 2.2 Standards text kept as test data (2026-12-06)
+
+Three specification documents are stored verbatim under
+`tests/foundation/data/`, as the byte-pinned input of the vector generators and
+not as code. None of them is compiled, linked or shipped:
+
+- `aegis/rfc10032-aegis256.txt` (4 973 bytes) — Appendix A.3 of RFC 10032, the
+  AEGIS-256 test vectors, taken from
+  `https://www.rfc-editor.org/rfc/rfc10032.txt`; the source digest of the whole
+  RFC and of the extract are written into `kat_aegis256.h` by
+  `gen_aegis_vectors.py`.
+- `libsodium/xchacha-a3-vectors.txt` — Appendix A.3 of
+  draft-irtf-cfrg-xchacha-03, the byte-pinned input of
+  `gen_xchacha_vectors.py`, taken from
+  `https://www.ietf.org/archive/id/draft-irtf-cfrg-xchacha-03.txt`.
+- `libsodium/draft-irtf-cfrg-xchacha-03.txt` (36 930 bytes) — the same draft in
+  full, kept beside the extract so the framing rules the oracle relies on
+  (HChaCha20 subkey, 64-bit block counter, RFC 7539 Poly1305 padding) can be
+  read without a network fetch.
+
+All three are IETF documents. The draft carries its notice in the file:
+"Copyright (c) 2020 IETF Trust and the persons identified as the document
+authors. All rights reserved.", subject to BCP 78 and the IETF Trust's Legal
+Provisions Relating to IETF Documents
+(https://trustee.ietf.org/license-info), which allow this use. RFC 10032 carries
+the same class of notice in its full text; the stored file is the Appendix A.3
+extract, so the attribution is recorded here instead of in the file itself.
 
 ## 3. Not used
 

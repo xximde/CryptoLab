@@ -140,24 +140,23 @@ identifiers. The set built in this tree, by registry type:
 | `mac` | `blake2b-keyed`, `blake2s-keyed`, `blake3-keyed`, `siphash-2-4`, `kmac128`, `kmac256` |
 | `kdf` | `blake3-derive-key` |
 | `pbkdf` | `argon2id` (Raw derive, PHC encode and PHC verify) |
-| `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block) |
-| `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128`, `aegis-256`, `chacha20-poly1305` |
+| `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block), `xchacha20` (stream, 64-bit block counter) |
+| `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128`, `aegis-256`, `chacha20-poly1305`, `xchacha20-poly1305` |
 | `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128`, `rapidhash` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decisions RD-2 and RD-9); `rapidhash` is one-shot only, because the pinned upstream revision has no streaming interface |
 | `checksum` | `crc32`, `crc32c`, `crc64-xz` — unkeyed error-detection codes, class N: no constant-time claim and no secret input is expected (owner decisions RD-7 and RD-8). All three are one-shot and streaming, the tables are frozen `static const` words with no runtime generation and no initialization, and the catalogue parameters (polynomial, init, xorout, refin/refout, check value) are readable back from the descriptor. `crc64-xz` processes four bytes per step from a 4 x 256 slice-by-4 table |
 
 Landed on 2026-12-05: `crc32`, `crc32c` (RD-7), `crc64-xz` (RD-8) and
-`rapidhash` (RD-9). Landed on 2026-12-06: `aegis-256` (RD-5).
+`rapidhash` (RD-9). Landed on 2026-12-06: `aegis-256` (RD-5), `xchacha20` and
+`xchacha20-poly1305` (RD-6).
 `aes-128-gcm-siv` and `aes-256-gcm-siv` are EXCLUDED from the
 planned composition by RD-4 (2026-12-06): every portable-C source of AES-GCM-SIV
 reads AES and POLYVAL tables indexed by secret data (D-4), and the isolated
 AWS-LC subset cannot be linked without TLS, mutexes and once-controls; the full
 RFC 8452 KAT was not reproduced. `aes-192-gcm-siv` is not offered at all — the
 considered upstream rejects a 24-byte key (`lib/src/aes_gcmsiv.c:163`) and
-RFC 8452 defines only the 128- and 256-bit variants. Still BLOCKED until the
-approved integrations land are `xchacha20` and `xchacha20-poly1305` (RD-6);
-`aegis-256` (RD-5) landed on 2026-12-06; `sha512-224` and `sha512-256` are
-EXCLUDED from the planned composition by RD-3 (2026-12-05) and are no longer
-counted as a coverage gap. The rows and reasons are in
+RFC 8452 defines only the 128- and 256-bit variants. `sha512-224` and
+`sha512-256` are EXCLUDED from the planned composition by RD-3 (2026-12-05) and
+are no longer counted as a coverage gap. The rows and reasons are in
 `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
 `aegis-256` is the RFC 10032 variant with a 32-byte key, a 32-byte nonce and the
 detached and combined forms of all four one-shot operations. It produces a
@@ -167,6 +166,19 @@ accepted set is exactly `{16, 32}` and any other length is refused as
 `CRYPTO_ERR_INVALID_ARG` rather than passed to the kernel — an upstream encrypt
 call with, say, `maclen = 20` silently writes an all-zero tag and reports
 success (`src/aegis256.c:400-402`).
+`xchacha20` and `xchacha20-poly1305` are the draft-irtf-cfrg-xchacha
+construction imported from libsodium (RD-6): the HChaCha20 subkey from the key
+and `nonce[0:16]`, then ChaCha20 over `nonce[16:24]`. The cipher's `counter` is
+the 64-bit ChaCha20 *block* index, not a byte offset, and a call is refused when
+`ceil(len/64)` would carry it past 2^64; both entries are one-shot and support
+in-place operation, which is the shape upstream itself uses. The AEAD has a
+24-byte nonce, a 32-byte key and exactly one 16-byte tag, so `min_tag_size`,
+`max_tag_size` and `tag_size` are equal and the accepted set is not a range. A
+failed verification returns `CRYPTO_ERR_VERIFY` having written no plaintext and
+having zeroed the plaintext span. Overlapping buffers are refused, including the
+detached tag over the ciphertext it is returned beside, which is the one output
+the tag step does not read. `sodium_init()`, runtime CPU detection and the
+`*_keygen` entry points are not part of the imported closure (D-8, D-13).
 Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
 `hkdf-*`, `chacha20`, `poly1305` and `chacha20-poly1305`. See
 `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for what each blocker needs. A Foundation-OFF build registers the three
@@ -341,6 +353,29 @@ Actually exercised in this environment; nothing else is claimed:
   held 23 tests -- GCC Debug/Release 23/23, Clang Debug/Release 23/23, Clang
   UBSan 23/23, Clang ASan 23/23, GCC `CRYPTO_STACK_USAGE=ON` 24/24, GCC
   `CRYPTO_TEST_RNG=ON` 23/23.
+- After the libsodium XChaCha import (owner decision RD-6) the suite is 37 tests
+  in a tree without the Monocypher oracle and 39 with it. Re-measured on
+  2026-12-06: GCC (build-found) 36/37, Clang Release (build-m-clang-rel) 38/39
+  and the two sanitizer trees `build-m-ubsan` / `build-m-asan` 38/39 each, the
+  oracle and both libsodium suites passing under both sanitizers; the only
+  failure in all four being `check_portability` with the same
+  1 140 pre-existing sntrup1277 findings (open owner decision,
+  `audits/D8-PORTABILITY-GATE-2026-12-05.md`) -- the libsodium closure adds no
+  finding there (0 of 1 140) and no library object outside its own target.
+  `test_foundation_libsodium` passes with 145 checks in both compilers,
+  `check_libsodium_vectors` with its 4 published-vector groups,
+  `test_oracle_libsodium_xchacha` with 23 differential checks against
+  Monocypher 4.0.3, and `test_oracle_libsodium_aegis` is unaffected
+  (`checks=22`). Foundation counts re-derived from the manifests on disk:
+  13 components / 170 pinned files / 151 code files / 50 557 code lines /
+  24 patched files under 23 patch IDs, and a registry of 58 Foundation IDs (61
+  with the three PQ entries). Beyond the shipped gates, semantic preservation for
+  this import was measured two more ways: the eight patched translation units
+  versus their pristine originals in one process (968 byte-level assertions,
+  identical output digests, zero `sodium_misuse`/`randombytes_buf`/
+  `sodium_runtime_has_*` calls) and both sides re-anchored on
+  draft-irtf-cfrg-xchacha-03 A.3, so the oracle agreement is with the
+  specification and not only between two implementations.
 - After the rapidhash import (owner decision RD-9) the suite is 28 tests.
   Re-measured on 2026-12-05: GCC default 27/28, GCC Release 27/28, Clang Release
   27/28, Clang UBSan 27/28, Clang ASan 27/28 and GCC `CRYPTO_STACK_USAGE=ON`
