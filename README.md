@@ -146,11 +146,17 @@ identifiers. The set built in this tree, by registry type:
 | `checksum` | `crc32`, `crc32c`, `crc64-xz` — unkeyed error-detection codes, class N: no constant-time claim and no secret input is expected (owner decisions RD-7 and RD-8). All three are one-shot and streaming, the tables are frozen `static const` words with no runtime generation and no initialization, and the catalogue parameters (polynomial, init, xorout, refin/refout, check value) are readable back from the descriptor. `crc64-xz` processes four bytes per step from a 4 x 256 slice-by-4 table |
 
 Landed on 2026-12-05: `crc32`, `crc32c` (RD-7), `crc64-xz` (RD-8) and
-`rapidhash` (RD-9). Still BLOCKED until the owner rules are
-`xchacha20`, `xchacha20-poly1305`, `aes-128/192/256-gcm-siv` and `aegis256`;
-`sha512-224` and `sha512-256` are EXCLUDED from the planned composition by RD-3
-(2026-12-05) and are no longer counted as a coverage gap. The rows and reasons
-are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
+`rapidhash` (RD-9). `aes-128-gcm-siv` and `aes-256-gcm-siv` are EXCLUDED from the
+planned composition by RD-4 (2026-12-06): every portable-C source of AES-GCM-SIV
+reads AES and POLYVAL tables indexed by secret data (D-4), and the isolated
+AWS-LC subset cannot be linked without TLS, mutexes and once-controls; the full
+RFC 8452 KAT was not reproduced. `aes-192-gcm-siv` is not offered at all — the
+considered upstream rejects a 24-byte key (`lib/src/aes_gcmsiv.c:163`) and
+RFC 8452 defines only the 128- and 256-bit variants. Still BLOCKED until the
+approved integrations land are `xchacha20`, `xchacha20-poly1305` (RD-6) and
+`aegis256` (RD-5); `sha512-224` and `sha512-256` are EXCLUDED from the planned
+composition by RD-3 (2026-12-05) and are no longer counted as a coverage gap. The
+rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
 Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
 `hkdf-*`, `chacha20`, `poly1305` and `chacha20-poly1305`. See
 `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for what each blocker needs. A Foundation-OFF build registers the three

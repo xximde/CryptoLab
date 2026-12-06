@@ -226,6 +226,12 @@ class, per the blocker report.
 Deferred: `bearssl-0.6.tar.gz` could not be fetched from bearssl.org in this
 session. Do not start. (Owner fork on AES-GCM-SIV is also still open.)
 
+Update 2026-12-06: this note is stale on both counts. BearSSL was fetched and
+is integrated (`src/foundation/upstream/bearssl/`, 26 files, `aes-128/192/256`,
+`aes-*-gcm` in the registry), and the AES-GCM-SIV fork was closed by RD-4: both
+`aes-128-gcm-siv` and `aes-256-gcm-siv` are EXCLUDED, so no BearSSL-side
+POLYVAL/GCM-SIV work is scheduled. See `FOUNDATION-BLOCKERS-2026-12-05.md` §8.1.
+
 ### Group F (Ascon part only) — `upstream/ascon/`
 
 `ascon/ascon-c` @ `446347f21b209f3921c65ece70027c366cbe1693`, reference C:
@@ -234,6 +240,13 @@ session. Do not start. (Owner fork on AES-GCM-SIV is also still open.)
 Skip XChaCha20 and XChaCha20-Poly1305 (libsodium patch volume unresolved) and
 AEGIS-256 (blocked by D-4 table-AES conflict). Verify against the CAESAR/
 NIST SP 800-232 final KAT vectors (`LWC_AEAD_KAT_128_128.txt`).
+
+Update 2026-12-06: the Ascon import landed as described, and both skips were
+resolved by the owner — RD-6 approves the isolated libsodium import for
+`xchacha20`/`xchacha20-poly1305`, RD-5 replaces the AEGIS source with
+`aegis-aead/aegis-bitsliced`, whose AES core is bitsliced, so the D-4
+table-AES conflict that blocked `jedisct1/libaegis` does not apply to it.
+AEGIS is specified by RFC 10032, not by NIST SP 800-232.
 
 ### Group G — Argon2 (`upstream/argon2/`)
 
