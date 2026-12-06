@@ -36,6 +36,8 @@ UNATTRIBUTABLE instead of passing.
 Usage: check_portability.py <build-dir> [--objdump <path>]
        check_portability.py --selftest [<build-dir>] [--objdump <path>]
 """
+import bisect
+import hashlib
 import json
 import os
 import re
@@ -49,6 +51,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from check_noalloc import UPSTREAM_ROOTS, library_object_files  # noqa: E402
+from check_kernel_integrity import BASELINE_COMMIT as KERNEL_BASELINE  # noqa: E402
+import gate_artifacts  # noqa: E402
 
 IMPORTED = UPSTREAM_ROOTS
 
@@ -83,6 +87,267 @@ LIVE = [
 # Allowed by D-8, and counted so the report shows the gate saw them.
 BARRIER = re.compile(r'(?<![A-Za-z0-9_$])(?:__)?asm__?\s*'
                      r'(?:_{0,2}volatile_{0,2}\s*)?\(\s*""')
+
+# ---------------------------------------------------------------------------
+# PQ kernel assembler policy (owner decision of 2026-12-06, refinement of D-5
+# and D-8).
+#
+# The imported kernels are not to be modified, and the original scalar inline
+# assembler of sntrup1277/cryptoint is part of what was imported, so it is
+# permitted rather than eliminated: replacing it with C would change the code
+# under audit, and forcing the portable fallback through __FILC__ would make the
+# shipped build differ from the reviewed reference. What remains forbidden is
+# anything the refinement did not lift - a hardware computational backend, a
+# runtime CPU query, an instruction outside the baseline of the target
+# architecture, and any edit of a kernel file.
+#
+# So the exemption is a classification of individual regions, not a directory
+# waiver: a region is permitted only while (a) it lives under src/kernels/,
+# (b) its file still hashes to the digest the allowance pinned, (c) its own
+# digest is one the allowance lists, with the listed multiplicity, and (d) its
+# template is scalar assembler by the shape rules below. Drop the kernel patch
+# manifest's protection and (b) fails; add an assembler statement anywhere and
+# (c) fails; turn one into a SIMD form and (d) fails.
+KERNEL = "src/kernels/"
+ASM_WHY = "live inline assembler"
+ALLOWANCE_FILE = os.path.join(HERE, "PQ_KERNEL_ASM_ALLOWANCE.json")
+# One assembler statement, from `asm` through the balanced closing parenthesis.
+# The preprocessed text is scanned rather than the raw source because a region
+# inside a branch the configuration disabled is not active code.
+ASM_STMT = re.compile(r'(?<![A-Za-z0-9_$])(?:__)?asm__?\s*'
+                     r'(?:_{0,2}volatile_{0,2}|volatile|_{0,2}const_{0,2})?\s*\(', re.I)
+# A vector register, in any operand position, is not scalar assembler.
+VECTOR_REG = re.compile(r'%(?:[xyz]mm\d*|mm\d|k[1-7])\b|\b(?:[xyz]mm\d+|mm\d)\b', re.I)
+# Assembler directives: the kernels use none, and `.arch`/`.cpu`/`.cpu_aux` are
+# exactly how a source asks for an optional instruction set.
+ASM_DIRECTIVE = re.compile(r'\.\w+')
+# The instruction set the policy calls scalar: integer data movement, integer
+# arithmetic, logic, shifts, compares, branches, stack and function plumbing.
+# Anything absent from this list - including every packed mnemonic, however
+# baseline it is - makes the region unclassified, and then a problem.
+#
+# Order carries meaning here: Python's alternation stops at the first branch that
+# matches, and every branch below is anchored by the closing `)$`, so a shorter
+# prefix listed first would swallow the longer forms after it (`cmp` hiding
+# `cmovb`, `j[a-z]{2,3}` hiding `jz`). The general spellings come last for that
+# reason; the shape controls in selftest keep both directions honest.
+# The condition codes x86 defines, so `setb` and `cmovb` are recognised without
+# opening a wildcard that would also accept `setall` or `cmovez`.
+COND = r'(?:o|no|b|nae|c|nb|ae|nc|e|z|ne|nz|be|na|a|nbe|g|nge|ge|l|nle|le|ng|p|np|pe|mpo|s)'
+SCALAR_MNEMONIC = re.compile(
+    r'^(?:mov(?:[bwlq]|sx|zx)?|movabs[bwlq]?|lea[bwlq]?|push[bwlqf]?|pop[bwlqf]?'
+    r'|add[bdwlq]?|adc[bdwlq]?|sub[bdwlq]?|sbb[bdwlq]?|neg[bdwlq]?'
+    r'|imul[bdlqw]?|mul[bdlqw]?|idiv[bdlqw]?|div[bdlqw]?'
+    r'|not[bwlq]?|test[bwlq]?|cmp[bwlq]?|and[bwlq]?|or[bwlq]?|xor[bwlq]?'
+    r'|set' + COND + r'|cmov' + COND + r'[bdwql]?'
+    r'|(?:shl|shr|sar)[bdw]?|(?:shl|shr|sar|rol|ror)d[bdlwq]?'
+    r'|(?:shl|shr|sar|rol|ror)c?[bdlwq]?|(?:shl|shr|rol|ror)[cbdlwq]?'
+    r'|xchg[bwlq]?|stos[bdlqw]?|lod[bdlqw]?|scas[bdlqw]?'
+    r'|jrcxz|loope|loopne|loop|j' + COND + r'|j[a-z]{2,3}'
+    r'|call|ret|leave|nop|int|into|iret|ud2|hlt'
+    r'|(?:cl|cd|cw|cq)to?|(?:cbw|cwtl|cwde|cwd|cltd|cqo)'
+    r'|bt[cso]?|bs[f|r][bwdlq]?|bswap|inc[bwlq]?|dec[bwlq]?'
+    r'|(?:rep|repe|repne|repz|repnz))$', re.I)
+
+
+def balanced_asm(text, open_at):
+    """(statement, end) for the asm(...) whose '(' is at `open_at`."""
+    depth = 0
+    in_str = False
+    i = open_at
+    while i < len(text):
+        ch = text[i]
+        if in_str:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return text[open_at:i + 1], i + 1
+        i += 1
+    return text[open_at:], len(text)
+
+
+def asm_template(stmt):
+    """The format string of one asm statement, normalised.
+
+    Only the part before the first top-level colon: everything after it is the
+    operand list, whose constraint strings ("+r", "=r", "cc", "memory") are the
+    compiler's vocabulary, not instructions, and must not reach the digest.
+    Concatenated literals are joined, which is how the kernels write a
+    multi-line template.
+    """
+    body = stmt[stmt.find("(") + 1:stmt.rfind(")")]
+    depth = 0
+    in_str = False
+    cut = len(body)
+    i = 0
+    while i < len(body):
+        ch = body[i]
+        if in_str:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            cut = i
+            break
+        i += 1
+    parts = re.findall(r'"((?:[^"\\]|\\.)*)"', body[:cut])
+    # The kernels write multi-instruction templates as one literal with \n
+    # escapes, and a template is one instruction per line for the shape rule, so
+    # the escapes are resolved before the whitespace of each line is normalised.
+    raw = "".join(parts).replace("\\n", "\n").replace("\\t", "\t")
+    return "\n".join(" ".join(line.split())
+                     for line in raw.split("\n")).strip()
+
+
+def region_shape(template):
+    """(mnemonics, reason) - reason is None when the text is scalar assembler."""
+    if VECTOR_REG.search(template):
+        return [], "names a vector register"
+    if ASM_DIRECTIVE.search(template):
+        return [], "contains an assembler directive"
+    mnemonics = []
+    for piece in re.split(r"[;\n]+", template):
+        # AT&T comments, and the `\#` spelling a template uses to survive cpp.
+        piece = re.split(r"(?<!\\)#", piece, maxsplit=1)[0]
+        words = piece.split()
+        if not words:
+            continue
+        head = words[0]
+        if head.startswith("{") or head.startswith("$") or head.startswith("%"):
+            continue          # an operand, not an instruction, in this spelling
+        if not re.match(r"^[A-Za-z][A-Za-z0-9]*$", head):
+            return mnemonics, f"unreadable instruction token {head!r}"
+        if not SCALAR_MNEMONIC.match(head):
+            return mnemonics, f"{head!r} is not a scalar baseline mnemonic"
+        mnemonics.append(head.lower())
+    return mnemonics, None
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:24]
+
+
+def load_allowance():
+    """The pinned regions, or None when the allowance cannot be used at all."""
+    try:
+        with open(ALLOWANCE_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except OSError as e:
+        return None, f"{os.path.basename(ALLOWANCE_FILE)} is unreadable: {e}"
+    files = data.get("files")
+    if not isinstance(files, dict) or not files:
+        return None, f"{os.path.basename(ALLOWANCE_FILE)} lists no kernel regions"
+    return data, None
+
+
+def kernel_asm_sites(rows):
+    """[(rel, line, template)] for every active asm statement under src/kernels/.
+
+    Attributed through the preprocessor line markers, so a region in a branch the
+    configuration disabled is absent, and a region in a kernel header reached
+    through a glue include is attributed to the header it was written in.
+    """
+    sites = []
+    by_file = {}
+    for rel, lineno, text in rows:
+        if rel and rel.startswith(KERNEL):
+            by_file.setdefault(rel, []).append((lineno, text))
+    for rel, chunks in sorted(by_file.items()):
+        starts = []
+        pos = 0
+        for _lineno, ln in chunks:
+            starts.append(pos)
+            pos += len(ln) + 1
+        text = "\n".join(ln for _lineno, ln in chunks)
+        for m in ASM_STMT.finditer(text):
+            open_at = m.end() - 1              # the regex ends on the '('
+            stmt, _ = balanced_asm(text, open_at)
+            template = asm_template(stmt)
+            if not template:
+                continue            # the empty-template barrier, counted separately
+            lo = bisect.bisect_right(starts, m.start()) - 1
+            sites.append((rel, chunks[lo][0], template))
+    return sites
+
+
+def kernel_policy(rel, sites, allow, problems):
+    """Classify the kernel assembler regions of one file against the pin.
+
+    Returns the number of sites permitted. Every site that is not permitted is
+    appended to `problems` with the reason, and nothing here exempts a file: an
+    unlisted region, a changed digest, or a non-scalar shape stays a problem.
+    """
+    entry = allow["files"].get(rel)
+    if entry is None:
+        problems.append(f"KERNEL ASM WITHOUT ALLOWANCE {rel}: {len(sites)} "
+                        f"assembler region(s) are active in an imported kernel "
+                        f"but the allowance lists no entry for this file, so "
+                        f"they are not covered by the D-8 refinement")
+        return 0
+    full = os.path.join(REPO, rel.replace("/", os.sep))
+    try:
+        with open(full, "rb") as f:
+            live = hashlib.sha256(f.read()).hexdigest()
+    except OSError as e:
+        problems.append(f"KERNEL ASM UNVERIFIABLE {rel}: {e}")
+        return 0
+    if live != entry["sha256"]:
+        problems.append(f"KERNEL ALLOWANCE REVOKED {rel}: the file hashes to "
+                        f"{live}, the allowance pinned {entry['sha256']}, so the "
+                        f"kernel source changed and none of its regions are "
+                        f"permitted any more")
+        return 0
+    pinned = {}
+    for r in entry["regions"]:
+        pinned[r["digest"]] = r
+    seen = {}
+    permitted = 0
+    for _rel, lineno, template in sites:
+        d = digest(template)
+        seen[d] = seen.get(d, 0) + 1
+        if d not in pinned:
+            problems.append(f"KERNEL ASM REGION NOT PINNED {rel}:{lineno} :: "
+                            f"{template[:60]} :: digest {d} is not in the "
+                            f"allowance for this file")
+            continue
+        _mn, why = region_shape(template)
+        if why:
+            problems.append(f"KERNEL ASM NOT SCALAR {rel}:{lineno} :: "
+                            f"{template[:60]} :: {why}")
+            continue
+        permitted += 1
+    for d, r in sorted(pinned.items()):
+        if seen.get(d, 0) > r["count"]:
+            problems.append(f"KERNEL ASM REGION COUNT {rel}: the allowance pins "
+                            f"{r['count']} occurrence(s) of digest {d}, this "
+                            f"configuration produced {seen.get(d, 0)}")
+    return permitted
+
+
+# An include whose name says "this is the version for one instruction set".
+# The gate counts these against the imported file set rather than trusting a
+# sentence in a review; see closure_report().
+ISA_INCLUDE = re.compile(
+    r'^\s*#\s*include\s*[<"]([^>"]*'
+    r'(?:dolbeau|avx|avx2|avx512|sse2|sse3|ssse3|sse4|neon|sve|vsx|altivec'
+    r'|mips|mmt|gem|vector)[^>"]*)[>"]', re.I | re.M)
 
 # x86-64 ships SSE2, so SSE2 mnemonics are the baseline auto-vectorisation is
 # allowed to produce; everything below needs an optional CPU feature, which the
@@ -282,8 +547,71 @@ def imported_sources():
     return set(out)
 
 
+def closure_report(claims, problems):
+    """Turn closure_claims() output into the gate's numbers and findings.
+
+    "This component has no hardware backend because the SIMD implementation
+    units were never imported" is an assertion about files. As prose it decays
+    into an exemption nobody re-runs, so the gate states it as a count and
+    checks both directions of it: a referenced header that is absent keeps the
+    branch unreachable (NOTE), and one that is present means the basis no longer
+    covers the file, which is a finding unless a real-build control for that
+    source proves a flag keeps the path off.
+    """
+    absent = [c for c in claims if not c[2]]
+    present = [c for c in claims if c[2]]
+    controlled = {rel for rel, _incs, _flag in REAL_BUILD_CONTROLS}
+    for rel, hdr, _ in sorted(absent):
+        print(f"NOTE closure: {rel} references {hdr}, which is not in the "
+              f"imported tree; that branch cannot run - an active configuration "
+              f"would stop on the missing include, not select a vector path")
+    for rel, hdr, _ in sorted(present):
+        if rel in controlled:
+            continue
+        problems.append(f"CLOSURE BASIS CHANGED {rel}: {hdr} is in the tree, so "
+                        f"\"not imported\" no longer describes this path; add a "
+                        f"real-build control that proves the build flag keeps "
+                        f"it off")
+    return len(absent), len(present)
+
+
+def closure_claims(entries, roots=None):
+    """[(source, header, present)] for hardware units an imported file mentions.
+
+    Every include is taken from the source text, including the ones inside
+    branches the preprocessor discarded, because the question is what the
+    upstream tree reaches for, not what this build compiles. `present` is
+    resolved against the directories the recorded command actually searched.
+    """
+    claims = []
+    roots = roots or [REPO]
+    for entry in entries:
+        src = entry.get("file") or ""
+        rel = under_any(src, roots)
+        if not rel or not rel.startswith(IMPORTED) or not src.endswith(".c"):
+            continue
+        try:
+            with open(src, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        dirs = [os.path.dirname(os.path.abspath(src))]
+        argv = compile_argv(entry) or []
+        for i, t in enumerate(argv):
+            if t.startswith("-I") and len(t) > 2:
+                dirs.append(t[2:])
+            elif t in ("-I", "--include-dir") and i + 1 < len(argv):
+                dirs.append(argv[i + 1])
+        for m in ISA_INCLUDE.finditer(text):
+            hdr = m.group(1)
+            found = any(os.path.isfile(os.path.join(d, hdr)) for d in dirs)
+            claims.append((rel, hdr, found))
+    return sorted(set(claims))
+
+
 def run_gate(build_dir, objdump):
-    """Returns ((units, barriers, objects), problems, files_reached).
+    """Returns ((units, barriers, objects, permitted_regions, kernel_files),
+    problems, files_reached).
 
     `units == None` means the active configuration could not be evaluated, which
     is reported as inconclusive rather than as a pass.
@@ -298,6 +626,12 @@ def run_gate(build_dir, objdump):
     units = 0
     reached = set()
     compiled = set()
+    # Kernel assembler regions are collected across every unit and classified
+    # once, deduplicated by source line and text: the same cryptoint region
+    # reached through eleven glue includes is one region of one file, not eleven
+    # exemptions.
+    kernel_sites = {}
+    allow, allow_err = load_allowance()
     # The tree the gate is pointed at is the tree it audits: sources normally sit
     # under the repository, but a control tree passed as the build directory has
     # to be attributed the same way, or a violation in it would read as clean.
@@ -328,7 +662,11 @@ def run_gate(build_dir, objdump):
             # the imported roots are where an upstream platform branch lives.
             barriers += scan_active(rows, found, IMPORTED)
             for f_, why, ln, snip in found:
+                if why == ASM_WHY and f_.startswith(KERNEL):
+                    continue     # classified per region, never waived by prefix
                 problems.append(f"NON-PORTABLE ({why}) {f_}:{ln} :: {snip}")
+            for rel, ln, template in kernel_asm_sites(rows):
+                kernel_sites.setdefault(rel, set()).add((ln, template))
         # The hard coverage rule runs the other way round than a source walk:
         # every object the build produced must be explainable by a recorded
         # compile command. That is what stops a build change from slipping a
@@ -353,6 +691,25 @@ def run_gate(build_dir, objdump):
         # An imported source the build neither compiles nor includes contributes
         # nothing to this configuration; it is reported, not failed.
         visible = compiled | reached
+        permitted = 0
+        if kernel_sites:
+            if allow is None:
+                # Without a pin there is no permission: the regions are reported
+                # as problems, exactly as they were before the refinement, so a
+                # missing or corrupt allowance cannot widen the exemption.
+                for rel in sorted(kernel_sites):
+                    problems.append(
+                        f"KERNEL ALLOWANCE UNUSABLE {rel}: {allow_err}, so the "
+                        f"{len(kernel_sites[rel])} active assembler region(s) of "
+                        f"this kernel file are not permitted")
+            else:
+                for rel in sorted(kernel_sites):
+                    sites = [(rel, ln, tmpl) for ln, tmpl in sorted(kernel_sites[rel])]
+                    permitted += kernel_policy(rel, sites, allow, problems)
+                stale = [rel for rel in allow["files"] if rel not in kernel_sites]
+                for rel in sorted(stale):
+                    print(f"NOTE allowance entry {rel} produced no active "
+                          f"assembler region in this configuration")
         dormant = sorted(i for i in imported_sources()
                          if i.endswith(".c") and i not in visible)
         unreached = sorted(i for i in imported_sources()
@@ -364,13 +721,23 @@ def run_gate(build_dir, objdump):
             print("NOTE object layer skipped: no objdump available")
         for path, why, ln, snip in obj_found:
             problems.append(f"OBJECT ({why}) {path} :: {snip}")
+        # The closure claim, measured from the imported file set: how many
+        # hardware-named units a dispatcher reaches for, and how many of those
+        # files are actually here.
+        claims = closure_claims(entries, roots)
+        if claims:
+            n_absent, n_present = closure_report(claims, problems)
+            print(f"CLOSURE {len(claims)} hardware-named include(s) in imported "
+                  f"sources: {n_absent} absent from the tree (unreachable), "
+                  f"{n_present} present")
         if dormant:
             print(f"NOTE {len(dormant)} imported source(s) not part of this "
                   f"configuration (first: {dormant[0]})")
         if unreached:
             print(f"NOTE {len(unreached)} imported header(s) not reached by this "
                   f"configuration (first: {unreached[0]})")
-        return (units, barriers, len(objects)), problems, reached
+        return (units, barriers, len(objects), permitted,
+                len(kernel_sites)), problems, reached
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -399,6 +766,18 @@ int cf_synth(int x) { return x; }
 __m512i cf_secret(void) { return _mm512_set1_epi32(1); }
 #else
 int cf_synth(int x) { return x; }
+#endif
+''',
+    # The shape of the libsodium stream dispatch (owner decision 1 of
+    # 2026-12-06): the width test is a conjunction, so the fixture proves the
+    # scanner does not treat the closure's "disabled by configure" argument as a
+    # standing exemption. With only -DHAVE_EMMINTRIN_H the conjunct is unmet and
+    # the scalar arm is what survives; with both, the vector arm is live and has
+    # to be reported.
+    "libsodium_shape.c": '''#if defined(HAVE_AVX2INTRIN_H) && defined(HAVE_EMMINTRIN_H)
+static int cf_shape(void) { return (int) _mm256_or_si256; }
+#else
+static int cf_shape(void) { return 0; }
 #endif
 ''',
     "target_attr.c": '''__attribute__((target("avx2"))) int cf_synth(int x) { return x; }
@@ -453,6 +832,8 @@ CONTROLS = [
     ("inert_platform.c", ["-D__AVX512F__"], False),
     ("live_vector.c", ["-DCL_CAN_VECTOR"], False),
     ("live_vector.c", [], True),
+    ("libsodium_shape.c", ["-DHAVE_EMMINTRIN_H"], True),
+    ("libsodium_shape.c", ["-DHAVE_AVX2INTRIN_H", "-DHAVE_EMMINTRIN_H"], False),
     ("target_attr.c", [], False),
     ("intrinsic_avx.c", [], False),
     ("intrinsic_sse2.c", [], True),
@@ -470,6 +851,45 @@ REAL_BUILD_CONTROLS = [
      ["src/foundation/upstream/aegis",
       "src/foundation/upstream/aegis/src"],
      "AEGIS_NO_VECTOR_SBOX"),
+]
+# (source path, include dirs, defines, header that must be missing)
+#
+# The libsodium closure (RD-6) carries no hardware backend for a different
+# reason than the AEGIS kernel above: its SIMD translation units were never
+# imported, so no define can make a vector path live. "It was not imported" is
+# an assertion about files, and an assertion nobody re-runs becomes an
+# exemption, so each dispatcher is pinned in two directions instead:
+#
+#   1. under the flags this build uses, the file preprocesses and the active
+#      view is clean by the rules above;
+#   2. under the flags an autoconf build would set on a vector host, the file
+#      does not preprocess at all, because the header that branch reaches is not
+#      in the repository. The control requires that specific diagnostic, so a
+#      failure for any other reason - a typo, a moved include path - does not
+#      read as a pass.
+#
+# If someone later imports the missing header, direction 2 stops reporting it
+# and starts reporting a hardware intrinsic instead, which is also a finding.
+# Either way the gate keeps answering, and the answer never becomes "trusted".
+LIBSODIUM_INCS = [
+    "include", "src", "src/foundation/common",
+    "src/foundation/upstream/libsodium",
+    "src/foundation/wrappers/libsodium",
+    "src/foundation/upstream/libsodium/src/libsodium/include",
+    "src/foundation/upstream/libsodium/src/libsodium/include/sodium",
+]
+CLOSURE_CONTROLS = [
+    ("src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/stream_chacha20.c",
+     LIBSODIUM_INCS,
+     ["HAVE_AVX2INTRIN_H", "HAVE_EMMINTRIN_H", "HAVE_TMMINTRIN_H",
+      "HAVE_SMMINTRIN_H"],
+     "dolbeau/chacha20_dolbeau-avx2.h"),
+    ("src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/stream_chacha20.c",
+     LIBSODIUM_INCS, ["HAVE_EMMINTRIN_H", "HAVE_TMMINTRIN_H"],
+     "dolbeau/chacha20_dolbeau-ssse3.h"),
+    ("src/foundation/upstream/libsodium/src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c",
+     LIBSODIUM_INCS, ["HAVE_TI_MODE", "HAVE_EMMINTRIN_H"],
+     "sse2/poly1305_sse2.h"),
 ]
 # (file, must_be_flagged) for the disassembly layer, proven by compiling.
 OBJ_CONTROLS = [
@@ -514,15 +934,103 @@ OBJ_TEXT_CONTROLS = [
 ]
 
 
-def cache_compiler(build_dir):
+def cache_setting(build_dir, key):
     cache = os.path.join(build_dir, "CMakeCache.txt") if build_dir else None
     if not cache or not os.path.isfile(cache):
         return None
     with open(cache, encoding="utf-8", errors="replace") as f:
         for line in f:
-            if line.startswith("CMAKE_C_COMPILER:"):
+            if line.startswith(key + ":"):
                 return line.split("=", 1)[1].strip()
     return None
+
+
+def cache_compiler(build_dir):
+    return cache_setting(build_dir, "CMAKE_C_COMPILER")
+
+
+def cache_triple(build_dir):
+    """The --target= triple this tree compiles for, if the cache states one.
+
+    Needed because a reconstructed flag set must preprocess the same way the
+    build does. On Windows, clang defaults to the MSVC target, which defines
+    _MSC_VER, and libsodium's private/common.h switches its HAVE_*INTRIN_H
+    block on under that macro alone. Trees that pass the triple in
+    CMAKE_C_FLAGS rather than CMAKE_C_COMPILER_TARGET are read from there.
+    """
+    triple = cache_setting(build_dir, "CMAKE_C_COMPILER_TARGET")
+    if triple:
+        return triple
+    flags = cache_setting(build_dir, "CMAKE_C_FLAGS") or ""
+    toks = flags.split()
+    for i, t in enumerate(toks):
+        if t.startswith("--target="):
+            return t.split("=", 1)[1]
+        if t == "--target" and i + 1 < len(toks):
+            return toks[i + 1]
+    return None
+
+
+def real_flags(build_dir, rel, compiler, repo, incs, std, drop=()):
+    """Preprocessor arguments for a control that reads a real imported file.
+
+    `drop` names defines to remove from whatever flag set is used. A
+    two-direction control needs this: the recorded command already carries the
+    component's own switch, so "without the flag" cannot mean "the recorded
+    command as-is" - it means the recorded command with that one definition
+    taken out, which is the edit that would actually break the build.
+
+    The flags the build recorded for that translation unit are used whenever the
+    file belongs to this configuration, because the flags - not the include paths
+    this script guesses - are what decide which branch of an imported file is
+    active. The distinction is not theoretical: a clang tree configured with
+    `--target=x86_64-w64-mingw32` in CMAKE_C_FLAGS preprocesses libsodium's
+    `private/common.h` differently from a bare clang invocation, which defaults
+    to the MSVC target, defines `_MSC_VER`, and therefore turns that header's own
+    `HAVE_*INTRIN_H` block on. Reconstructing the include path by hand would test
+    a configuration the build never used, in one direction or the other.
+
+    Returns (argv, how, recorded). `argv` includes -E; the caller appends
+    the control's defines, the output path and the input file. `recorded` says
+    whether these are the flags this configuration really used, which decides
+    whether a clean active view is a fact about the build or only about a
+    plausible reconstruction.
+    """
+    def strip(tokens):
+        kept = []
+        for t in tokens:
+            if t.startswith("-D"):
+                name = t[2:].split("=", 1)[0]
+                if name in drop:
+                    continue
+            kept.append(t)
+        return kept
+
+    cmds = read_commands(build_dir) if build_dir else None
+    if cmds:
+        for e in cmds:
+            src = e.get("file") or ""
+            if not src or to_rel(src) != rel:
+                continue
+            argv = compile_argv(e)
+            if not argv:
+                continue
+            cc = argv[0]
+            if os.path.exists(cc) or os.path.exists(cc.replace("/", os.sep)):
+                return strip(preprocess_flags(argv)), \
+                    "the recorded compile command", True
+    args = [compiler, "-E"]
+    triple = cache_triple(build_dir)
+    if triple:
+        args.append("--target=" + triple)
+    args.append(std)
+    for i in incs:
+        args += ["-I", os.path.join(repo, *i.split("/"))]
+    return strip(args), ("flags reconstructed from the cache compiler, its "
+                         "--target= triple and the component include dirs"
+                         if triple else
+                         "flags reconstructed from the cache compiler and the "
+                         "component include dirs (no --target= in the cache)"), False
 
 
 def selftest(build_dir, compiler=None, objdump=None):
@@ -541,6 +1049,10 @@ def selftest(build_dir, compiler=None, objdump=None):
               "the active-configuration controls were not run")
         return bad + 1
     objdump = objdump or shutil.which("objdump")
+    if build_dir and gate_artifacts.fail_stale([build_dir], "PORTABILITY"):
+        # The selftest is not a place to be lenient: a tree whose artifacts are
+        # not reproducible cannot support the coverage control either.
+        bad += 1
     if build_dir:
         stats, problems, reached = run_gate(build_dir, objdump)
         imported_seen = sum(1 for r in reached if r.startswith(IMPORTED))
@@ -605,12 +1117,11 @@ def selftest(build_dir, compiler=None, objdump=None):
                 print(f"NOTE control: {rel} is not in this tree, the "
                       f"{flag} direction was not exercised")
                 continue
-            args = [compiler, "-std=c11"]
-            for i in incs:
-                args += ["-I", os.path.join(repo, *i.split("/"))]
+            args, how, _rec = real_flags(build_dir, rel, compiler, repo, incs,
+                                         "-std=c11", drop=(flag,))
             for defines, expect_clean in (([], False), (["-D" + flag], True)):
                 out = os.path.join(tmp, os.path.basename(rel) + ".i")
-                res = run(args + defines + ["-E", src, "-o", out])
+                res = run(args + defines + ["-o", out, src])
                 if res.returncode != 0 or not os.path.isfile(out):
                     print(f"FAIL control: {rel} [{flag or 'no define'}] "
                           f"preprocess failed: {res.stderr.strip()[:160]}")
@@ -622,10 +1133,115 @@ def selftest(build_dir, compiler=None, objdump=None):
                 scan_active(rows, found)
                 ok = bool(found) != expect_clean
                 print(f"{'PASS' if ok else 'FAIL'} control: real source "
-                      f"{rel} {'with' if defines else 'without'} -D{flag} -> "
+                      f"{rel} {'with' if defines else 'without'} -D{flag} "
+                      f"({how}) -> "
                       f"{found[0][1] if found else 'clean'} (expected "
                       f"{'clean' if expect_clean else 'a violation'})")
                 bad += 0 if ok else 1
+        # The closure controls, on the real imported dispatchers. A missing
+        # component file is a FAIL here, not a NOTE: unlike the AEGIS control,
+        # this one asserts a property of the import set, so a tree that lost the
+        # import has lost the property and must say so.
+        for rel, incs, defines, missing in CLOSURE_CONTROLS:
+            src = os.path.join(repo, *rel.split("/"))
+            tag = " ".join("-D" + d for d in defines)
+            if not os.path.isfile(src):
+                print(f"FAIL control: closure source {rel} is absent, so the "
+                      f"claim that {missing} was not imported cannot be checked")
+                bad += 1
+                continue
+            args, how, recorded = real_flags(build_dir, rel, compiler, repo,
+                                             incs, "-std=c17")
+            out = os.path.join(tmp, "closure-" + os.path.basename(rel) + ".i")
+            res = run(args + ["-o", out, src])
+            if res.returncode != 0 or not os.path.isfile(out):
+                # Only a configuration that really compiles this file can be
+                # blamed for not being able to preprocess it. Where the file is
+                # not part of the build, the flag set is a reconstruction, so the
+                # direction is reported rather than counted; the clean-view and
+                # missing-header checks below still run against it.
+                level = "FAIL" if recorded else "NOTE"
+                print(f"{level} control: closure {os.path.basename(rel)} "
+                      f"without {tag} does not preprocess under {how} "
+                      f"(this configuration does not compile the file, so the "
+                      f"flag set is not the build's): "
+                      f"{res.stderr.strip()[:150]}")
+                bad += 1 if recorded else 0
+            else:
+                with open(out, encoding="utf-8", errors="replace") as f:
+                    rows, _seen = active_lines(f.read(), src, [repo])
+                found = []
+                scan_active(rows, found)
+                ok = not found
+                print(f"{'PASS' if ok else 'FAIL'} control: closure "
+                      f"{os.path.basename(rel)} without {tag} ({how}) -> "
+                      f"{found[0][1] if found else 'clean active view'} "
+                      f"(expected clean)")
+                bad += 0 if ok else 1
+            out2 = out + ".host"
+            res = run(args + ["-D" + d for d in defines] + ["-o", out2, src])
+            err = (res.stderr or "").replace("\\", "/")
+            ok = res.returncode != 0 and missing in err
+            print(f"{'PASS' if ok else 'FAIL'} control: closure "
+                  f"{os.path.basename(rel)} with {tag} -> "
+                  + (f"preprocess stops on the unimported {missing}" if ok else
+                     f"NO missing-header error for {missing}; the vector branch "
+                     f"is reachable ({err.strip()[:120] or 'preprocess succeeded'})"))
+            bad += 0 if ok else 1
+        # The closure counter needs both directions too: absent must stay a
+        # NOTE, present must stop being one. A control that only proves the
+        # passing side would let the whole check be satisfied by a regex that
+        # matches nothing.
+        missing = [("src/foundation/upstream/libsodium/x/d.c",
+                    "dolbeau/x_dolbeau-avx2.h", False)]
+        appeared = [("src/foundation/upstream/libsodium/x/d.c",
+                    "sse2/x_sse2.h", True)]
+        covered = [(REAL_BUILD_CONTROLS[0][0], "aes-neon.h", True)]
+        out_p = []
+        n_abs, n_pre = closure_report(missing, out_p)
+        ok_abs = n_abs == 1 and n_pre == 0 and not out_p
+        closure_report(appeared, out_p)
+        ok_pre = any("CLOSURE BASIS CHANGED" in p for p in out_p)
+        out_q = []
+        closure_report(covered, out_q)
+        ok_cov = not out_q
+        for ok, text in ((ok_abs, "an unimported header stays a NOTE"),
+                         (ok_pre, "a header that appeared is a finding"),
+                         (ok_cov, "a source with a real-build control is "
+                                  "not double-reported")):
+            print(f"{'PASS' if ok else 'FAIL'} control: closure counter - {text}")
+            bad += 0 if ok else 1
+        # The accounting above is proven with hand-made claims; the scanner that
+        # produces them from files needs its own pair, or a regex that matched
+        # nothing would leave the whole closure check quietly vacuous.
+        scan = os.path.join(tmp, "closure-scan")
+        unit = os.path.join(scan, "src", "foundation", "upstream", "fka")
+        os.makedirs(os.path.join(unit, "sse2"))
+        with open(os.path.join(unit, "sse2", "here.h"), "w",
+                  encoding="utf-8", newline="\n") as f:
+            f.write("static int cf_here(void) { return 1; }\n")
+        disp = os.path.join(unit, "disp.c")
+        with open(disp, "w", encoding="utf-8", newline="\n") as f:
+            f.write('#ifdef HAVE_SSE2\n#include "sse2/here.h"\n'
+                    '#include "sse2/gone.h"\n#endif\n'
+                    "static int cf_plain(void) { return 2; }\n")
+        sentry = [{"file": disp.replace(os.sep, "/"),
+                   "directory": scan.replace(os.sep, "/"),
+                   "command": compiler.replace(os.sep, "/") + " -c "
+                              + disp.replace(os.sep, "/")}]
+        sclaims = closure_claims(sentry, roots=[scan])
+        shead = [c for c in sclaims if c[1].endswith("here.h")]
+        sgone = [c for c in sclaims if c[1].endswith("gone.h")]
+        sprob = []
+        closure_report(sclaims, sprob)
+        ok = (len(sclaims) == 2 and shead and shead[0][2]
+              and sgone and not sgone[0][2]
+              and sum(1 for p in sprob if "CLOSURE BASIS CHANGED" in p) == 1)
+        print(f"{'PASS' if ok else 'FAIL'} control: closure scanner reads "
+              f"includes from the source text and resolves them against the "
+              f"command's search path ({len(sclaims)} claim(s), "
+              f"{len(sprob)} finding(s))")
+        bad += 0 if ok else 1
         # An object the build produced but no recorded compile command explains
         # must be a failure: that is the shape a build change would use to slip a
         # source past the gate. FOUNDATION_MANIFEST.json has no field that can
@@ -650,6 +1266,154 @@ def selftest(build_dir, compiler=None, objdump=None):
               f"compile command reports "
               f"{'UNATTRIBUTABLE' if ok else fake_problems[:1]}")
         bad += 0 if ok else 1
+        # The kernel-ASM allowance (the D-5/D-8 refinement) is a permission, so it
+        # needs the strongest pair of controls in this file: the pinned region must
+        # stay permitted, and every route that could widen the permission must be
+        # caught. A blanket waiver cannot be built this way because the entry is
+        # keyed by file digest, the permission by region digest, and the shape rule
+        # rejects a region no matter how it was pinned.
+        allow, allow_err = load_allowance()
+        if allow is None:
+            print(f"FAIL control: the shipped kernel allowance is unusable, so the "
+                  f"policy it carries cannot be exercised: {allow_err}")
+            bad += 1
+        else:
+            rel0 = sorted(allow["files"])[0]
+            ent0 = allow["files"][rel0]
+            reg0 = ent0["regions"][0]
+            tpl0 = reg0["template"]
+            d0 = digest(tpl0)
+
+            def kprobe(label, want, **kw):
+                nonlocal bad
+                d = {rel0: {"sha256": ent0["sha256"], "regions": [
+                    {"digest": d0, "count": kw.get("count", 1)}]}}
+                for r in kw.get("regions", ()):
+                    d[rel0]["regions"].append(r)
+                allow2 = {"files": d}
+                if kw.get("drop_entry"):
+                    del d[rel0]
+                if kw.get("wrong_sha"):
+                    d[rel0]["sha256"] = "0" * 64
+                probs = []
+                got = kernel_policy(kw.get("rel", rel0),
+                                    kw.get("sites", [(rel0, 1, tpl0)]),
+                                    allow2, probs)
+                hit = [p for p in probs if want and want in p]
+                ok = bool(hit) if want else (got == kw.get("permitted", 1)
+                                             and not probs)
+                print(f"{'PASS' if ok else 'FAIL'} control: kernel policy - "
+                      f"{label} -> {probs[0][:78] if probs else f'permitted {got}'}")
+                bad += 0 if ok else 1
+
+            kprobe("a pinned scalar region stays permitted", "", permitted=1)
+            kprobe("a region the allowance does not list is a finding",
+                   "NOT PINNED", permitted=0,
+                   sites=[(rel0, 1, "movq {0}(,%rdi,8), %rax")])
+            kprobe("a kernel file with no entry is a finding",
+                   "WITHOUT ALLOWANCE", permitted=0, drop_entry=True)
+            kprobe("an edited kernel file revokes every region of that file",
+                   "ALLOWANCE REVOKED", permitted=0, wrong_sha=True)
+            kprobe("one pinned region used more often than pinned is a finding",
+                   "REGION COUNT", permitted=2, count=1,
+                   sites=[(rel0, 1, tpl0), (rel0, 9, tpl0)])
+            simd = "movdqa %xmm0, %xmm1"
+            kprobe("a SIMD region pinned by hand is still not scalar",
+                   "NOT SCALAR", permitted=0, count=1,
+                   regions=[{"digest": digest(simd), "count": 1}],
+                   sites=[(rel0, 1, simd)])
+            # The shape rule on its own, in both directions. The accepting side is
+            # the pinned inventory itself: every mnemonic and template the
+            # allowance really lists has to classify as scalar, or the pin and the
+            # rule disagree and a future run of the gate would report regions the
+            # owner permitted. The rejecting side is the spellings that must never
+            # pass however ordinary they look, including a baseline-width packed op.
+            pinned_mn = sorted({m for e in allow["files"].values()
+                                for r in e["regions"] for m in r["mnemonics"]})
+            missed = [m for m in pinned_mn if not SCALAR_MNEMONIC.match(m)]
+            ok = not missed and bool(pinned_mn)
+            print(f"{'PASS' if ok else 'FAIL'} control: shape rule accepts all "
+                  f"{len(pinned_mn)} pinned kernel mnemonic(s)"
+                  f"{'' if ok else ' -> rejects ' + ', '.join(missed[:6])}")
+            bad += 0 if ok else 1
+            for tpl in (ent0["regions"][0]["template"],
+                        *[e["regions"][0]["template"] for e in
+                          list(allow["files"].values())[1:4]]):
+                _mn, why = region_shape(tpl)
+                ok = why is None and bool(_mn)
+                print(f"{'PASS' if ok else 'FAIL'} control: shape rule accepts "
+                      f"pinned template {tpl[:38]!r}"
+                      f"{'' if ok else ' -> ' + str(why)}")
+                bad += 0 if ok else 1
+            for tpl, scalar in (("movq {0}(,%rdi,8), %rax", True),
+                                ("cmovb %r8w, %r9w", True),
+                                ("movl $0x1234, %eax ; ret", True),
+                                ("movdqa %xmm0, %xmm1", False),
+                                ("vpaddd (%rax), %ymm2, %ymm1", False),
+                                ("kmovq %rdx, %k1", False),
+                                (".arch haswell\nmovq %rax, %rbx", False),
+                                ("vpclmulqdq $0, %xmm1, %xmm2, %xmm0", False),
+                                ("lock cmpxchg %eax, (%rbx)", False)):
+                _mn, why = region_shape(tpl)
+                ok = (why is None) == scalar
+                print(f"{'PASS' if ok else 'FAIL'} control: shape rule "
+                      f"{'accepts' if scalar else 'rejects'} {tpl[:38]!r}"
+                      f"{'' if ok else ' -> ' + (why or 'accepted')}")
+                bad += 0 if ok else 1
+            # The pin must describe the tree it is committed with, and agree with
+            # the integrity anchor, otherwise the permission rests on nothing: a
+            # region list generated from a different kernel state would license
+            # assembler this repository does not contain.
+            stale = {}
+            mismatched = []
+            for rel, ent in allow["files"].items():
+                path = os.path.join(REPO, rel.replace("/", os.sep))
+                try:
+                    with open(path, "rb") as f:
+                        live = hashlib.sha256(f.read()).hexdigest()
+                except OSError:
+                    mismatched.append(rel + " (absent)")
+                    continue
+                if live != ent["sha256"]:
+                    mismatched.append(rel)
+                bad_r = [r["digest"] for r in ent["regions"]
+                         if digest(r["template"]) != r["digest"]
+                         or region_shape(r["template"])[1] is not None
+                         or r["count"] < 1]
+                if bad_r:
+                    stale[rel] = bad_r
+            drift = allow.get("baseline_commit") != KERNEL_BASELINE
+            ok = not stale and not mismatched and not drift and \
+                allow["totals"]["regions"] == sum(e["count"] for f_ in
+                                                  allow["files"].values()
+                                                  for e in f_["regions"]) and \
+                allow["totals"]["files"] == len(allow["files"])
+            print(f"{'PASS' if ok else 'FAIL'} control: the shipped allowance is "
+                  f"self-consistent ({len(allow['files'])} file(s), "
+                  f"{allow['totals']['regions']} pinned region(s), "
+                  f"{len(mismatched)} digest mismatch(es), {len(stale)} unusable "
+                  f"region list(s), baseline "
+                  f"{'matches' if not drift else 'DIFFERS FROM'} the integrity anchor)")
+            bad += 0 if ok else 1
+            # A gate without the pin fails closed; it does not fall back to
+            # permitting the regions it can no longer classify.
+            keep = ALLOWANCE_FILE
+            try:
+                for name, payload in (("missing.json", None),
+                                      ("empty.json", '{"files": {}}')):
+                    path = os.path.join(tmp, name)
+                    if payload is not None:
+                        with open(path, "w", encoding="utf-8") as f:
+                            f.write(payload)
+                    globals()["ALLOWANCE_FILE"] = path
+                    data, err = load_allowance()
+                    ok = data is None and bool(err)
+                    print(f"{'PASS' if ok else 'FAIL'} control: an allowance that "
+                          f"is {name} -> "
+                          f"{err if err else 'loaded, so the gate would be blind'}")
+                    bad += 0 if ok else 1
+            finally:
+                globals()["ALLOWANCE_FILE"] = keep
         if not objdump:
             print("NOTE object-layer compile controls skipped: no objdump")
         else:
@@ -670,6 +1434,10 @@ def selftest(build_dir, compiler=None, objdump=None):
                       f"{'flags' if must_fire else 'ignores'} {name}"
                       f"{'' if ok else ' -> ' + found[0][3][:60] if found else ' -> silent'}")
                 bad += 0 if ok else 1
+        if bad:
+            print(f"PORTABILITY_SELFTEST_FAIL={bad}")
+        else:
+            print("PORTABILITY_SELFTEST_OK")
         return bad
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -692,6 +1460,8 @@ def main():
               " | --selftest [<build-dir>]")
         return 2
     build_dir = os.path.abspath(args[0])
+    if gate_artifacts.fail_stale([build_dir], "PORTABILITY"):
+        return 1
     if objdump is None:
         objdump = shutil.which("objdump")
     stats, problems, reached = run_gate(build_dir, objdump)
@@ -702,7 +1472,9 @@ def main():
         return 1
     print(f"checked {stats[0]} translation unit(s) in the active configuration "
           f"({len(reached)} project source file(s) reached), {stats[1]} permitted "
-          f"assembler barrier(s), {stats[2]} library object(s), problems: "
+          f"assembler barrier(s), {stats[3]} permitted kernel assembler "
+          f"region(s) across {stats[4]} kernel file(s), {stats[2]} library "
+          f"object(s), problems: "
           f"{len(problems)}")
     return 1 if problems else 0
 

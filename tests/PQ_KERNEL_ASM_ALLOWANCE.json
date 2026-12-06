@@ -1,0 +1,2724 @@
+{
+ "policy": "Owner decision of 2026-12-06, refinement of D-5 and D-8: the original scalar inline assembler of the imported PQ kernels is permitted within the baseline instruction set of the target architecture. The kernels themselves are not to be modified, the portable fallback is not to be forced with __FILC__, and hardware computational backends and runtime CPU dispatch remain forbidden. Permission is granted per region, bound to the digest of the file the region lives in and to the digest of the region text; there is no directory-wide exemption.",
+ "generated_by": "python tests/gen_kernel_allowance.py build-found --write",
+ "baseline_commit": "1efa11b8312e60f02375396acf7016cabd7659e7",
+ "units_replayed": 139,
+ "totals": {
+  "files": 8,
+  "regions": 200
+ },
+ "files": {
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int16.h": {
+   "sha256": "ce94a3d0ac531827cc3d5df90921746e100574ad78549d189e22430a2e40c8fc",
+   "bytes": 30840,
+   "regions": [
+    {
+     "digest": "04c5edfe8b0ceb837eb5c3c2",
+     "count": 2,
+     "source_lines": [
+      120,
+      144
+     ],
+     "template": "andw $1,%0",
+     "mnemonics": [
+      "andw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "1ab4c10a54b3358f05a9c492",
+     "count": 1,
+     "source_lines": [
+      333
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ntestw %2,%2\ncmovgw %1,%0",
+     "mnemonics": [
+      "cmovgw",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "26ad870a8bf5df27a4e8ea77",
+     "count": 1,
+     "source_lines": [
+      50
+     ],
+     "template": "sarw $15,%0",
+     "mnemonics": [
+      "sarw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "274faea8e729cdf20b1117e9",
+     "count": 1,
+     "source_lines": [
+      395
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "287314479f8d7a456ead7dbf",
+     "count": 1,
+     "source_lines": [
+      375
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ntestw %2,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "38d30f1b82cec15cbcc95f24",
+     "count": 1,
+     "source_lines": [
+      477
+     ],
+     "template": "cmpw %1,%0\ncmovlw %1,%0",
+     "mnemonics": [
+      "cmovlw",
+      "cmpw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "4b78c429b3cab23d5a767c79",
+     "count": 1,
+     "source_lines": [
+      544
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovlw %1,%0",
+     "mnemonics": [
+      "cmovlw",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6a40323bbd6bb02cb8a584f6",
+     "count": 1,
+     "source_lines": [
+      443
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6d09e442d769487cbcfb47ea",
+     "count": 3,
+     "source_lines": [
+      168,
+      185,
+      226
+     ],
+     "template": "sarw %%cl,%0",
+     "mnemonics": [
+      "sarw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "73c20042dd87da7bae080e8d",
+     "count": 1,
+     "source_lines": [
+      427
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "7ebb8f79a8038ca2d5a605e6",
+     "count": 1,
+     "source_lines": [
+      579
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovlew %1,%0",
+     "mnemonics": [
+      "cmovlew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "7fb744409c8ad1e8acaa4974",
+     "count": 1,
+     "source_lines": [
+      525
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovlw %1,%0",
+     "mnemonics": [
+      "cmovlw",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "87cab5bade811bc283ab55c2",
+     "count": 1,
+     "source_lines": [
+      609
+     ],
+     "template": "bsfw %0,%0\ncmovew %1,%0",
+     "mnemonics": [
+      "bsfw",
+      "cmovew"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9b782790cc1061d0e0d97b69",
+     "count": 1,
+     "source_lines": [
+      355
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ntestw %2,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a4fa9559ae851527efa80e26",
+     "count": 1,
+     "source_lines": [
+      458
+     ],
+     "template": "cmpw %1,%0\ncmovgw %1,%0",
+     "mnemonics": [
+      "cmovgw",
+      "cmpw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a72101d4c9a3097ffc5e82c4",
+     "count": 1,
+     "source_lines": [
+      76
+     ],
+     "template": "shrw $15,%0",
+     "mnemonics": [
+      "shrw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "be9d9992c5227a44ae40970f",
+     "count": 1,
+     "source_lines": [
+      287
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ntestw %2,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c9fe741f9e2d6347717ca774",
+     "count": 1,
+     "source_lines": [
+      499
+     ],
+     "template": "cmpw %2,%1\nmovw %1,%0\ncmovgw %2,%1\ncmovgw %0,%2",
+     "mnemonics": [
+      "cmovgw",
+      "cmpw",
+      "movw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "d13eca75e1532c29adc4096e",
+     "count": 1,
+     "source_lines": [
+      203
+     ],
+     "template": "shlw %%cl,%0",
+     "mnemonics": [
+      "shlw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "d473824b4ba884a48358315d",
+     "count": 1,
+     "source_lines": [
+      411
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "df70a16a2209b20e155d38e0",
+     "count": 1,
+     "source_lines": [
+      311
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ntestw %2,%2\ncmovgw %1,%0",
+     "mnemonics": [
+      "cmovgw",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f01aa9c2ea6adab8839656b7",
+     "count": 1,
+     "source_lines": [
+      563
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovlew %1,%0",
+     "mnemonics": [
+      "cmovlew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f166a47c425e197b8d6f91ea",
+     "count": 1,
+     "source_lines": [
+      263
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ntestw %2,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int32.h": {
+   "sha256": "55cff9ecbd1d8902ecf75a2bcb1175805b53aa87f70469c491bf4fdaa82941a1",
+   "bytes": 30407,
+   "regions": [
+    {
+     "digest": "080c005920a77046ba390e6b",
+     "count": 1,
+     "source_lines": [
+      265
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestl %2,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "086b401e82590dc62d40fbbe",
+     "count": 1,
+     "source_lines": [
+      289
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestl %2,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "0d7a56a80aa80d7a567401a6",
+     "count": 1,
+     "source_lines": [
+      429
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "0f56871881f65c7e1fc9aaf1",
+     "count": 1,
+     "source_lines": [
+      479
+     ],
+     "template": "cmpl %1,%0\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "129faf33577b7ee8a7f7c0bc",
+     "count": 1,
+     "source_lines": [
+      527
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "24621d44252de65e874106d7",
+     "count": 1,
+     "source_lines": [
+      313
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestl %2,%2\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2e9789e0b4f467727b284a18",
+     "count": 1,
+     "source_lines": [
+      413
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "32c7e5476c09cc792923288c",
+     "count": 1,
+     "source_lines": [
+      581
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovlel %1,%0",
+     "mnemonics": [
+      "cmovlel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "37e06d4326352f051ff5047c",
+     "count": 1,
+     "source_lines": [
+      377
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestl %2,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5731c359a1c786cd9dbbb3be",
+     "count": 1,
+     "source_lines": [
+      210
+     ],
+     "template": "shll %%cl,%0",
+     "mnemonics": [
+      "shll"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6ba8d53cecb18573f655cb5b",
+     "count": 1,
+     "source_lines": [
+      84
+     ],
+     "template": "shrl $31,%0",
+     "mnemonics": [
+      "shrl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6da00185e09de082fa4c4db4",
+     "count": 1,
+     "source_lines": [
+      335
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestl %2,%2\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "769447166b3d7da776773f1c",
+     "count": 3,
+     "source_lines": [
+      176,
+      193,
+      230
+     ],
+     "template": "sarl %%cl,%0",
+     "mnemonics": [
+      "sarl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8615eb69931681ff05118e32",
+     "count": 1,
+     "source_lines": [
+      58
+     ],
+     "template": "sarl $31,%0",
+     "mnemonics": [
+      "sarl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a90fcd5170fece9f1e827dbb",
+     "count": 1,
+     "source_lines": [
+      357
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestl %2,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b3c789b67fed4eaf2924a5ab",
+     "count": 1,
+     "source_lines": [
+      501
+     ],
+     "template": "cmpl %2,%1\nmovl %1,%0\ncmovgl %2,%1\ncmovgl %0,%2",
+     "mnemonics": [
+      "cmovgl",
+      "cmpl",
+      "movl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "bcd136359dae71a6cbd19c5d",
+     "count": 1,
+     "source_lines": [
+      445
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "bceac5d32cbd6b0261755dd1",
+     "count": 2,
+     "source_lines": [
+      128,
+      152
+     ],
+     "template": "andl $1,%0",
+     "mnemonics": [
+      "andl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c013f37b83bbfbc83d58ae9e",
+     "count": 1,
+     "source_lines": [
+      612
+     ],
+     "template": "bsfl %0,%0\ncmovel %1,%0",
+     "mnemonics": [
+      "bsfl",
+      "cmovel"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "e499ac9efab1be9ddc743b94",
+     "count": 1,
+     "source_lines": [
+      460
+     ],
+     "template": "cmpl %1,%0\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "cmpl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "e83d5f3369965489cb083ee3",
+     "count": 1,
+     "source_lines": [
+      397
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ef1e0b3ee4143cff62732d6f",
+     "count": 1,
+     "source_lines": [
+      565
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovlel %1,%0",
+     "mnemonics": [
+      "cmovlel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f94cf8dd1b76952162221d33",
+     "count": 1,
+     "source_lines": [
+      546
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int64.h": {
+   "sha256": "87c8c189ab6217c98c4ab25f6bf98d6654439a6e787d58b1c47b437a05690382",
+   "bytes": 33271,
+   "regions": [
+    {
+     "digest": "108cdd748ba03b08e3c72f11",
+     "count": 1,
+     "source_lines": [
+      307
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ntestq %2,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "145db7de42fc6e9c52a72f85",
+     "count": 1,
+     "source_lines": [
+      431
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "25f58fed9c47bfb5e21a747a",
+     "count": 1,
+     "source_lines": [
+      283
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ntestq %2,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "30ac650e421cd8f8a2101659",
+     "count": 1,
+     "source_lines": [
+      228
+     ],
+     "template": "shlq %%cl,%0",
+     "mnemonics": [
+      "shlq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "3a6742278d39318a193828b0",
+     "count": 1,
+     "source_lines": [
+      331
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ntestq %2,%2\ncmovgq %1,%0",
+     "mnemonics": [
+      "cmovgq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "3e91da58c7b06497225a0169",
+     "count": 1,
+     "source_lines": [
+      478
+     ],
+     "template": "cmpq %1,%0\ncmovgq %1,%0",
+     "mnemonics": [
+      "cmovgq",
+      "cmpq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "4164e5c5881ac80ef818bf0b",
+     "count": 1,
+     "source_lines": [
+      415
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "41b5ac5a0dd46cb30c73a585",
+     "count": 1,
+     "source_lines": [
+      463
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "558586a67ff63843edefa41a",
+     "count": 1,
+     "source_lines": [
+      631
+     ],
+     "template": "bsfq %0,%0\ncmoveq %1,%0",
+     "mnemonics": [
+      "bsfq",
+      "cmoveq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5586a6f961e0c467181d2721",
+     "count": 1,
+     "source_lines": [
+      564
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovlq %1,%0",
+     "mnemonics": [
+      "cmovlq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5a8bcf7c4f40bb68e81fbfd5",
+     "count": 2,
+     "source_lines": [
+      144,
+      168
+     ],
+     "template": "andq $1,%0",
+     "mnemonics": [
+      "andq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "81b3abc01316b4c922ca892c",
+     "count": 1,
+     "source_lines": [
+      583
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovleq %1,%0",
+     "mnemonics": [
+      "cmovleq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "85643bfc4e37a5cabcdfad6a",
+     "count": 1,
+     "source_lines": [
+      74
+     ],
+     "template": "sarq $63,%0",
+     "mnemonics": [
+      "sarq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8cffdde6877ebfe0a47515c1",
+     "count": 1,
+     "source_lines": [
+      545
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovlq %1,%0",
+     "mnemonics": [
+      "cmovlq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8df1a4ca8844b34f788862c7",
+     "count": 1,
+     "source_lines": [
+      395
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ntestq %2,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a2562cee8b8bc1baeb8120e3",
+     "count": 3,
+     "source_lines": [
+      192,
+      210,
+      248
+     ],
+     "template": "sarq %%cl,%0",
+     "mnemonics": [
+      "sarq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b306b5bb396b12b4d9034943",
+     "count": 1,
+     "source_lines": [
+      100
+     ],
+     "template": "shrq $63,%0",
+     "mnemonics": [
+      "shrq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b8e242dad017fd812663ece2",
+     "count": 1,
+     "source_lines": [
+      599
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovleq %1,%0",
+     "mnemonics": [
+      "cmovleq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "e668fcd57bc0f6cf567d7aa8",
+     "count": 1,
+     "source_lines": [
+      497
+     ],
+     "template": "cmpq %1,%0\ncmovlq %1,%0",
+     "mnemonics": [
+      "cmovlq",
+      "cmpq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f1f7ae702e9739cca2808f94",
+     "count": 1,
+     "source_lines": [
+      447
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f87412ccfbdc279a1ab969ee",
+     "count": 1,
+     "source_lines": [
+      353
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ntestq %2,%2\ncmovgq %1,%0",
+     "mnemonics": [
+      "cmovgq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "fd52b1447960286388d4b68e",
+     "count": 1,
+     "source_lines": [
+      375
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ntestq %2,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "fdb9656a863a75707a83bab5",
+     "count": 1,
+     "source_lines": [
+      519
+     ],
+     "template": "cmpq %2,%1\nmovq %1,%0\ncmovgq %2,%1\ncmovgq %0,%2",
+     "mnemonics": [
+      "cmovgq",
+      "cmpq",
+      "movq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int8.h": {
+   "sha256": "0ca24a84b70c02e1c3b6cff9901454ca9c809ecca75f0077131c9289bf6ed26a",
+   "bytes": 31805,
+   "regions": [
+    {
+     "digest": "0f57e37e873e8444754d67ce",
+     "count": 1,
+     "source_lines": [
+      336
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestb %b2,%b2\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "15e02e9d568f5f388d9c0361",
+     "count": 1,
+     "source_lines": [
+      199
+     ],
+     "template": "shlb %%cl,%0",
+     "mnemonics": [
+      "shlb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "1a67fbf47037fbd3427c54a5",
+     "count": 1,
+     "source_lines": [
+      360
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestb %b2,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "204ca0824a897dcbea1d65f8",
+     "count": 1,
+     "source_lines": [
+      568
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "221cb8c96c2f4eb3ae807c55",
+     "count": 1,
+     "source_lines": [
+      286
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestb %b2,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2fa8f1fe788133d0c72512bb",
+     "count": 1,
+     "source_lines": [
+      475
+     ],
+     "template": "cmpb %b1,%b0\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "cmpb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "353215a798b467ffe1d7ef63",
+     "count": 1,
+     "source_lines": [
+      519
+     ],
+     "template": "cmpb %b2,%b1\nmovl %1,%0\ncmovgl %2,%1\ncmovgl %0,%2",
+     "mnemonics": [
+      "cmovgl",
+      "cmpb",
+      "movl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6d5001df72849d529ca48886",
+     "count": 3,
+     "source_lines": [
+      164,
+      181,
+      222
+     ],
+     "template": "sarb %%cl,%0",
+     "mnemonics": [
+      "sarb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "80ecedf6ad9321ac77deaddd",
+     "count": 1,
+     "source_lines": [
+      589
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovlel %1,%0",
+     "mnemonics": [
+      "cmovlel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8a03571eb372280b228af5fe",
+     "count": 1,
+     "source_lines": [
+      422
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8b942c46ebcc545ff9b11bed",
+     "count": 1,
+     "source_lines": [
+      496
+     ],
+     "template": "cmpb %b1,%b0\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9ae8e58e2a33088c3f2589f4",
+     "count": 1,
+     "source_lines": [
+      72
+     ],
+     "template": "shrb $7,%0",
+     "mnemonics": [
+      "shrb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a224cadfe0a8b4ef0e7dbaec",
+     "count": 1,
+     "source_lines": [
+      458
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b3cfb9d562f6bb8cecf85902",
+     "count": 1,
+     "source_lines": [
+      547
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovll %1,%0",
+     "mnemonics": [
+      "cmovll",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b45bb43a7d2930775633a679",
+     "count": 1,
+     "source_lines": [
+      260
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestb %b2,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b651105d91bd94d17752cfe0",
+     "count": 1,
+     "source_lines": [
+      382
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestb %b2,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "bad0af89b6fa0b663e3be89c",
+     "count": 1,
+     "source_lines": [
+      312
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestb %b2,%b2\ncmovgl %1,%0",
+     "mnemonics": [
+      "cmovgl",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c013f37b83bbfbc83d58ae9e",
+     "count": 1,
+     "source_lines": [
+      638
+     ],
+     "template": "bsfl %0,%0\ncmovel %1,%0",
+     "mnemonics": [
+      "bsfl",
+      "cmovel"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ca69a133ff90114a182617e4",
+     "count": 1,
+     "source_lines": [
+      46
+     ],
+     "template": "sarb $7,%0",
+     "mnemonics": [
+      "sarb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ea069a82bdf8a7475633a360",
+     "count": 1,
+     "source_lines": [
+      404
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "eea2ba9cc4ddb1f72209cfc0",
+     "count": 2,
+     "source_lines": [
+      116,
+      140
+     ],
+     "template": "andb $1,%0",
+     "mnemonics": [
+      "andb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f3596bc27a6513c32adab439",
+     "count": 1,
+     "source_lines": [
+      440
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "fb2cf25e3245161924614a1e",
+     "count": 1,
+     "source_lines": [
+      607
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovlel %1,%0",
+     "mnemonics": [
+      "cmovlel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint16.h": {
+   "sha256": "ffea18d1da353c02f9fa50adae7b7a254b43adf094696e2aaa3b7c8607403f0d",
+   "bytes": 29352,
+   "regions": [
+    {
+     "digest": "040ad6a90092c42976903646",
+     "count": 1,
+     "source_lines": [
+      443
+     ],
+     "template": "cmpw %2,%1\nmovw %1,%0\ncmovaw %2,%1\ncmovaw %0,%2",
+     "mnemonics": [
+      "cmovaw",
+      "cmpw",
+      "movw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "04c5edfe8b0ceb837eb5c3c2",
+     "count": 2,
+     "source_lines": [
+      108,
+      132
+     ],
+     "template": "andw $1,%0",
+     "mnemonics": [
+      "andw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2444eb8845d61f3e78ba3966",
+     "count": 1,
+     "source_lines": [
+      488
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovbw %1,%0",
+     "mnemonics": [
+      "cmovbw",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "26ad870a8bf5df27a4e8ea77",
+     "count": 1,
+     "source_lines": [
+      50
+     ],
+     "template": "sarw $15,%0",
+     "mnemonics": [
+      "sarw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "274faea8e729cdf20b1117e9",
+     "count": 1,
+     "source_lines": [
+      339
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "287314479f8d7a456ead7dbf",
+     "count": 1,
+     "source_lines": [
+      319
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ntestw %2,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6a40323bbd6bb02cb8a584f6",
+     "count": 1,
+     "source_lines": [
+      387
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "73c20042dd87da7bae080e8d",
+     "count": 1,
+     "source_lines": [
+      371
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "87cab5bade811bc283ab55c2",
+     "count": 1,
+     "source_lines": [
+      553
+     ],
+     "template": "bsfw %0,%0\ncmovew %1,%0",
+     "mnemonics": [
+      "bsfw",
+      "cmovew"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9557fb900596136298e2a58b",
+     "count": 1,
+     "source_lines": [
+      469
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovbw %1,%0",
+     "mnemonics": [
+      "cmovbw",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9b782790cc1061d0e0d97b69",
+     "count": 1,
+     "source_lines": [
+      299
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ntestw %2,%2\ncmovew %1,%0",
+     "mnemonics": [
+      "cmovew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a140367500d5bf87bce8275e",
+     "count": 1,
+     "source_lines": [
+      507
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ncmpw %3,%2\ncmovbew %1,%0",
+     "mnemonics": [
+      "cmovbew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a72101d4c9a3097ffc5e82c4",
+     "count": 1,
+     "source_lines": [
+      76
+     ],
+     "template": "shrw $15,%0",
+     "mnemonics": [
+      "shrw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a7e8e0afad641031ef011cd0",
+     "count": 3,
+     "source_lines": [
+      156,
+      173,
+      214
+     ],
+     "template": "shrw %%cl,%0",
+     "mnemonics": [
+      "shrw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ac0866ff4b0b85b340490d30",
+     "count": 1,
+     "source_lines": [
+      402
+     ],
+     "template": "cmpw %1,%0\ncmovaw %1,%0",
+     "mnemonics": [
+      "cmovaw",
+      "cmpw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ac4030af530a3f164e8a69ff",
+     "count": 1,
+     "source_lines": [
+      523
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovbew %1,%0",
+     "mnemonics": [
+      "cmovbew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "be9d9992c5227a44ae40970f",
+     "count": 1,
+     "source_lines": [
+      275
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ntestw %2,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ccafc0f28fe85652b26d4f8c",
+     "count": 1,
+     "source_lines": [
+      421
+     ],
+     "template": "cmpw %1,%0\ncmovbw %1,%0",
+     "mnemonics": [
+      "cmovbw",
+      "cmpw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "d13eca75e1532c29adc4096e",
+     "count": 1,
+     "source_lines": [
+      191
+     ],
+     "template": "shlw %%cl,%0",
+     "mnemonics": [
+      "shlw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "d473824b4ba884a48358315d",
+     "count": 1,
+     "source_lines": [
+      355
+     ],
+     "template": "xorw %0,%0\nmovw $1,%1\ncmpw %3,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "cmpw",
+      "movw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f166a47c425e197b8d6f91ea",
+     "count": 1,
+     "source_lines": [
+      251
+     ],
+     "template": "xorw %0,%0\nmovw $-1,%1\ntestw %2,%2\ncmovnew %1,%0",
+     "mnemonics": [
+      "cmovnew",
+      "movw",
+      "testw",
+      "xorw"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint32.h": {
+   "sha256": "52f5421ca9c16d2a721b91adffdd547d5ac50841d573d47205b7ebee4a85d007",
+   "bytes": 28909,
+   "regions": [
+    {
+     "digest": "080c005920a77046ba390e6b",
+     "count": 1,
+     "source_lines": [
+      253
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestl %2,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "086b401e82590dc62d40fbbe",
+     "count": 1,
+     "source_lines": [
+      277
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestl %2,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "0a6bb5066d5aa9cf58e76243",
+     "count": 1,
+     "source_lines": [
+      509
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovbel %1,%0",
+     "mnemonics": [
+      "cmovbel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "0d7a56a80aa80d7a567401a6",
+     "count": 1,
+     "source_lines": [
+      373
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2e9789e0b4f467727b284a18",
+     "count": 1,
+     "source_lines": [
+      357
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "37e06d4326352f051ff5047c",
+     "count": 1,
+     "source_lines": [
+      321
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestl %2,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "39a5ff8a80571059dcbe8414",
+     "count": 1,
+     "source_lines": [
+      404
+     ],
+     "template": "cmpl %1,%0\ncmoval %1,%0",
+     "mnemonics": [
+      "cmoval",
+      "cmpl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "42d5c6d35ccaee325693de68",
+     "count": 1,
+     "source_lines": [
+      471
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "4e6bdcebc75f75d70f5051c5",
+     "count": 1,
+     "source_lines": [
+      490
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5731c359a1c786cd9dbbb3be",
+     "count": 1,
+     "source_lines": [
+      198
+     ],
+     "template": "shll %%cl,%0",
+     "mnemonics": [
+      "shll"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "60eaa7c3c3af66b6f7bbe90a",
+     "count": 1,
+     "source_lines": [
+      423
+     ],
+     "template": "cmpl %1,%0\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6ba8d53cecb18573f655cb5b",
+     "count": 1,
+     "source_lines": [
+      84
+     ],
+     "template": "shrl $31,%0",
+     "mnemonics": [
+      "shrl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "72dffc9eb7bdf9f52e606753",
+     "count": 1,
+     "source_lines": [
+      445
+     ],
+     "template": "cmpl %2,%1\nmovl %1,%0\ncmoval %2,%1\ncmoval %0,%2",
+     "mnemonics": [
+      "cmoval",
+      "cmpl",
+      "movl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8615eb69931681ff05118e32",
+     "count": 1,
+     "source_lines": [
+      58
+     ],
+     "template": "sarl $31,%0",
+     "mnemonics": [
+      "sarl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a2b8b99e3cee783a26804476",
+     "count": 1,
+     "source_lines": [
+      525
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovbel %1,%0",
+     "mnemonics": [
+      "cmovbel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a90fcd5170fece9f1e827dbb",
+     "count": 1,
+     "source_lines": [
+      301
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestl %2,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b686e11675f7a7b3b11f65c7",
+     "count": 3,
+     "source_lines": [
+      164,
+      181,
+      218
+     ],
+     "template": "shrl %%cl,%0",
+     "mnemonics": [
+      "shrl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "bcd136359dae71a6cbd19c5d",
+     "count": 1,
+     "source_lines": [
+      389
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpl %3,%2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "bceac5d32cbd6b0261755dd1",
+     "count": 2,
+     "source_lines": [
+      116,
+      140
+     ],
+     "template": "andl $1,%0",
+     "mnemonics": [
+      "andl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c013f37b83bbfbc83d58ae9e",
+     "count": 1,
+     "source_lines": [
+      556
+     ],
+     "template": "bsfl %0,%0\ncmovel %1,%0",
+     "mnemonics": [
+      "bsfl",
+      "cmovel"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "e83d5f3369965489cb083ee3",
+     "count": 1,
+     "source_lines": [
+      341
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpl %3,%2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpl",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint64.h": {
+   "sha256": "978264f51c17716616f1ab978d629a9bce8aa5b18302922f6132efa2d851904d",
+   "bytes": 31780,
+   "regions": [
+    {
+     "digest": "108cdd748ba03b08e3c72f11",
+     "count": 1,
+     "source_lines": [
+      295
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ntestq %2,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "124a9b373ec46921abd04a0e",
+     "count": 1,
+     "source_lines": [
+      463
+     ],
+     "template": "cmpq %2,%1\nmovq %1,%0\ncmovaq %2,%1\ncmovaq %0,%2",
+     "mnemonics": [
+      "cmovaq",
+      "cmpq",
+      "movq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "145db7de42fc6e9c52a72f85",
+     "count": 1,
+     "source_lines": [
+      375
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2258b87d2b43e3c894995e85",
+     "count": 1,
+     "source_lines": [
+      543
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovbeq %1,%0",
+     "mnemonics": [
+      "cmovbeq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "25f58fed9c47bfb5e21a747a",
+     "count": 1,
+     "source_lines": [
+      271
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ntestq %2,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2b537823f14c48bdf7f8f8cb",
+     "count": 1,
+     "source_lines": [
+      508
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmovbq %1,%0",
+     "mnemonics": [
+      "cmovbq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "30ac650e421cd8f8a2101659",
+     "count": 1,
+     "source_lines": [
+      216
+     ],
+     "template": "shlq %%cl,%0",
+     "mnemonics": [
+      "shlq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "4164e5c5881ac80ef818bf0b",
+     "count": 1,
+     "source_lines": [
+      359
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovneq %1,%0",
+     "mnemonics": [
+      "cmovneq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "41b5ac5a0dd46cb30c73a585",
+     "count": 1,
+     "source_lines": [
+      407
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ncmpq %3,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "558586a67ff63843edefa41a",
+     "count": 1,
+     "source_lines": [
+      575
+     ],
+     "template": "bsfq %0,%0\ncmoveq %1,%0",
+     "mnemonics": [
+      "bsfq",
+      "cmoveq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5a8bcf7c4f40bb68e81fbfd5",
+     "count": 2,
+     "source_lines": [
+      132,
+      156
+     ],
+     "template": "andq $1,%0",
+     "mnemonics": [
+      "andq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "5f4e9354406c770b1a3fdeb6",
+     "count": 1,
+     "source_lines": [
+      489
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovbq %1,%0",
+     "mnemonics": [
+      "cmovbq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "61434f9b0789062a1c042e5e",
+     "count": 3,
+     "source_lines": [
+      180,
+      198,
+      236
+     ],
+     "template": "shrq %%cl,%0",
+     "mnemonics": [
+      "shrq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "6fdd6165c7809e7b600f3504",
+     "count": 1,
+     "source_lines": [
+      441
+     ],
+     "template": "cmpq %1,%0\ncmovbq %1,%0",
+     "mnemonics": [
+      "cmovbq",
+      "cmpq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "81b7a52bd8b1ba72b04ca18f",
+     "count": 1,
+     "source_lines": [
+      422
+     ],
+     "template": "cmpq %1,%0\ncmovaq %1,%0",
+     "mnemonics": [
+      "cmovaq",
+      "cmpq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "85643bfc4e37a5cabcdfad6a",
+     "count": 1,
+     "source_lines": [
+      74
+     ],
+     "template": "sarq $63,%0",
+     "mnemonics": [
+      "sarq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8df1a4ca8844b34f788862c7",
+     "count": 1,
+     "source_lines": [
+      339
+     ],
+     "template": "xorq %0,%0\nmovq $1,%1\ntestq %2,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b306b5bb396b12b4d9034943",
+     "count": 1,
+     "source_lines": [
+      100
+     ],
+     "template": "shrq $63,%0",
+     "mnemonics": [
+      "shrq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f1f7ae702e9739cca2808f94",
+     "count": 1,
+     "source_lines": [
+      391
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f279f4b8436d9141a58bd64f",
+     "count": 1,
+     "source_lines": [
+      527
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ncmpq %3,%2\ncmovbeq %1,%0",
+     "mnemonics": [
+      "cmovbeq",
+      "cmpq",
+      "movq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "fd52b1447960286388d4b68e",
+     "count": 1,
+     "source_lines": [
+      319
+     ],
+     "template": "xorq %0,%0\nmovq $-1,%1\ntestq %2,%2\ncmoveq %1,%0",
+     "mnemonics": [
+      "cmoveq",
+      "movq",
+      "testq",
+      "xorq"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  },
+  "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint8.h": {
+   "sha256": "92e91130ffa55aa9e44cc709d94b7cb8d8c3594844f08a3a5d5ece1d7ecfcfd3",
+   "bytes": 30210,
+   "regions": [
+    {
+     "digest": "009f06717545e4d91cfa1a79",
+     "count": 1,
+     "source_lines": [
+      436
+     ],
+     "template": "cmpb %b1,%b0\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "0c30603c73f67fbec0b9f67a",
+     "count": 1,
+     "source_lines": [
+      459
+     ],
+     "template": "cmpb %b2,%b1\nmovl %1,%0\ncmoval %2,%1\ncmoval %0,%2",
+     "mnemonics": [
+      "cmoval",
+      "cmpb",
+      "movl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "15e02e9d568f5f388d9c0361",
+     "count": 1,
+     "source_lines": [
+      187
+     ],
+     "template": "shlb %%cl,%0",
+     "mnemonics": [
+      "shlb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "1a67fbf47037fbd3427c54a5",
+     "count": 1,
+     "source_lines": [
+      300
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestb %b2,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "2025e2597ee966defee4e5ee",
+     "count": 3,
+     "source_lines": [
+      152,
+      169,
+      210
+     ],
+     "template": "shrb %%cl,%0",
+     "mnemonics": [
+      "shrb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "221cb8c96c2f4eb3ae807c55",
+     "count": 1,
+     "source_lines": [
+      274
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestb %b2,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "8a03571eb372280b228af5fe",
+     "count": 1,
+     "source_lines": [
+      362
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9610421f5ecc811158ea8cb5",
+     "count": 1,
+     "source_lines": [
+      529
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovbel %1,%0",
+     "mnemonics": [
+      "cmovbel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "9ae8e58e2a33088c3f2589f4",
+     "count": 1,
+     "source_lines": [
+      72
+     ],
+     "template": "shrb $7,%0",
+     "mnemonics": [
+      "shrb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a224cadfe0a8b4ef0e7dbaec",
+     "count": 1,
+     "source_lines": [
+      398
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "a67977723b54aa95dccf4599",
+     "count": 1,
+     "source_lines": [
+      508
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b45bb43a7d2930775633a679",
+     "count": 1,
+     "source_lines": [
+      248
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ntestb %b2,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "b651105d91bd94d17752cfe0",
+     "count": 1,
+     "source_lines": [
+      322
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ntestb %b2,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "movl",
+      "testb",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c013f37b83bbfbc83d58ae9e",
+     "count": 1,
+     "source_lines": [
+      578
+     ],
+     "template": "bsfl %0,%0\ncmovel %1,%0",
+     "mnemonics": [
+      "bsfl",
+      "cmovel"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c0a502acef4c235821861a05",
+     "count": 1,
+     "source_lines": [
+      415
+     ],
+     "template": "cmpb %b1,%b0\ncmoval %1,%0",
+     "mnemonics": [
+      "cmoval",
+      "cmpb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "c46a5a185e2f281bfb5e1b84",
+     "count": 1,
+     "source_lines": [
+      487
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovbl %1,%0",
+     "mnemonics": [
+      "cmovbl",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ca69a133ff90114a182617e4",
+     "count": 1,
+     "source_lines": [
+      46
+     ],
+     "template": "sarb $7,%0",
+     "mnemonics": [
+      "sarb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "e93dc707e949207bcfb3ea67",
+     "count": 1,
+     "source_lines": [
+      547
+     ],
+     "template": "xorl %0,%0\nmovl $1,%1\ncmpb %b3,%b2\ncmovbel %1,%0",
+     "mnemonics": [
+      "cmovbel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "ea069a82bdf8a7475633a360",
+     "count": 1,
+     "source_lines": [
+      344
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovnel %1,%0",
+     "mnemonics": [
+      "cmovnel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "eea2ba9cc4ddb1f72209cfc0",
+     "count": 2,
+     "source_lines": [
+      104,
+      128
+     ],
+     "template": "andb $1,%0",
+     "mnemonics": [
+      "andb"
+     ],
+     "scalar": true,
+     "shape_note": null
+    },
+    {
+     "digest": "f3596bc27a6513c32adab439",
+     "count": 1,
+     "source_lines": [
+      380
+     ],
+     "template": "xorl %0,%0\nmovl $-1,%1\ncmpb %b3,%b2\ncmovel %1,%0",
+     "mnemonics": [
+      "cmovel",
+      "cmpb",
+      "movl",
+      "xorl"
+     ],
+     "scalar": true,
+     "shape_note": null
+    }
+   ]
+  }
+ }
+}

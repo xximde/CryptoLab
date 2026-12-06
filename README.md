@@ -28,15 +28,27 @@ supports additional primitive categories.
   and a source the build produced an object for but cannot attribute to a
   recorded command fails as `UNATTRIBUTABLE`, so no manifest can exempt a
   component.
-  **Open item:** the sntrup1277 `cryptoint` headers select x86-64 scalar inline
-  assembler through `defined(__GNUC__) && defined(__x86_64__)`, so 200
-  assembler statements in 8 headers are live in the current build (1140
-  findings across the 27 units that include them). The code is inside the
-  x86-64 baseline, constant-time, byte-identical to upstream, and the portable
-  `#else` branch is selectable with `-D__FILC__` (all 27 units compile that
-  way, zero live assembler). Whether that assembler counts as a
-  "hardware-dependent computational backend" under D-8 is an owner decision;
-  see `audits/D8-PORTABILITY-GATE-2026-12-05.md`.
+  **Resolved (owner decision 2026-12-06, refining D-5 and D-8):** the sntrup1277
+  `cryptoint` headers select x86-64 scalar inline assembler through
+  `defined(__GNUC__) && defined(__x86_64__)`, so 200 assembler statements in 8
+  headers are live in the current build. They are permitted as-is, and the
+  kernels are left byte-identical: no C rewrite, no `-D__FILC__` fallback, no
+  change to the crypto semantics. The permission is a per-region classification,
+  never a directory waiver — `tests/PQ_KERNEL_ASM_ALLOWANCE.json` pins each
+  kernel file's SHA-256 and each permitted region's template digest, and
+  `tests/check_portability.py` fails with `KERNEL ALLOWANCE REVOKED` if a kernel
+  byte changes, `KERNEL ASM REGION NOT PINNED` for an assembler statement the
+  pin does not list, and `KERNEL ASM NOT SCALAR` for a region that names a
+  vector register, an assembler directive or a mnemonic outside the scalar
+  baseline set. The pin is derived, not authored: `python
+  tests/gen_kernel_allowance.py <build-dir>` replays the same preprocessor view
+  the gate reads and prints `DERIVED_MATCHES_PIN` for an untouched checkout
+  (`--write` regenerates the file, which is an owner decision, not a way to
+  silence a failing gate). The ban on hardware-dependent computational backends
+  and runtime CPU dispatch is unchanged. `tests/check_kernel_integrity.py`
+  independently compares the whole `src/kernels/` tree with the pinned baseline
+  commit, so an edit fails even where it adds no assembler. See
+  `audits/D8-PORTABILITY-GATE-2026-12-05.md`.
 - No dynamic allocation in CryptoLab's own code — the public wrapper and
   registry (`src/crypto.c`), the adapters (`src/adapters/`), the OS RNG bridge
   (`src/random.c`) and the test harness (`tests/`) — no threads, no mutable
@@ -231,8 +243,9 @@ Options:
 | `CRYPTO_SANITIZE_UNDEFINED` | OFF | trap-mode UBSan (`-fsanitize=undefined -fsanitize-trap=undefined`); needs no runtime |
 | `CRYPTO_STACK_USAGE` | OFF | `-fstack-usage` + `stack_analysis` test reporting per-operation total stack use |
 | `CRYPTO_FOUNDATION` | OFF | build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG) alongside the PQ kernels |
-| `CRYPTO_TEST_ORACLE_MONOCYPHER` | OFF | link Monocypher into the test harness as an external differential oracle; never linked into the library |
+| `CRYPTO_TEST_ORACLE_MONOCYPHER` | ON | link Monocypher into the test harness as an external differential oracle; never linked into the library, and inert (with a configure note) when `CRYPTO_FOUNDATION=OFF` because its suites drive Foundation registry entries (default flipped from OFF on 2026-12-06, owner decision 2) |
 | `CRYPTO_TEST_ORACLE_XZ_CRC64` | ON | link XZ's `crc64_small.c` into the test harness as the CRC-64/XZ differential oracle; never linked into the library, and inert (with a configure note) when `CRYPTO_FOUNDATION=OFF` |
+| `CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS` | ON | link libsodium's soft AEGIS-256 backend into the test harness as the AEGIS-256 differential oracle (owner decision RD-5); never linked into the library |
 
 `CMAKE_BUILD_TYPE` is left empty by default, which keeps the audited flag set
 (`-O0` for own code, `-O3`/`-O2` for the kernel targets) exactly as in the
@@ -347,6 +360,21 @@ Actually exercised in this environment; nothing else is claimed:
   `ASAN_OPTIONS=allocator_may_return_null=1:detect_leaks=0` is used because
   LeakSanitizer does not exist on Windows. GCC ASan remains NOT verified —
   this MinGW build ships no ASan runtime.
+- Current state (re-measured 2026-12-06 after the D-5/D-8 refinement):
+  `build-found` (GCC, `CRYPTO_FOUNDATION=ON`, `CRYPTO_BUILD_TESTS=ON`) registers
+  41 tests and all 41 pass. `check_portability` now reports 0 findings and
+  `200 permitted kernel assembler region(s) across 8 kernel file(s)` over 139
+  translation units, 32 permitted optimizer barriers and 109 library objects;
+  `check_kernel_integrity` confirms 176 files under `src/kernels/` byte-identical
+  to the pinned baseline `1efa11b8312e`. The same 41/41 holds for
+  `build-m-clang-rel`, `build-m-ubsan` and `build-m-asan`; `build-off`
+  (Foundation OFF) is 16/16; a fresh `CRYPTO_STACK_USAGE=ON` tree
+  (`build-m-su2`) is 42/42 with `stack_analysis` passing. A fresh configure with
+  `CRYPTO_FOUNDATION=ON` yields `CRYPTO_TEST_ORACLE_MONOCYPHER:BOOL=ON`, so
+  `test_oracle_monocypher` and `test_oracle_libsodium_xchacha` belong to the
+  default suite; trees configured before the change keep their cached `OFF`
+  until they are reconfigured. Full per-gate readings:
+  `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §24.
 - Foundation matrix (owner decision D-0 in force: the allocation ban binds
   CryptoLab's own components, imported upstream code may allocate): the
   8-component readings below were recorded before the xxHash import, when CTest
@@ -359,7 +387,8 @@ Actually exercised in this environment; nothing else is claimed:
   and the two sanitizer trees `build-m-ubsan` / `build-m-asan` 38/39 each, the
   oracle and both libsodium suites passing under both sanitizers; the only
   failure in all four being `check_portability` with the same
-  1 140 pre-existing sntrup1277 findings (open owner decision,
+  1 140 pre-existing sntrup1277 findings (the owner decision that closed later
+  the same day, see the D-5/D-8 note above,
   `audits/D8-PORTABILITY-GATE-2026-12-05.md`) -- the libsodium closure adds no
   finding there (0 of 1 140) and no library object outside its own target.
   `test_foundation_libsodium` passes with 145 checks in both compilers,
@@ -425,7 +454,8 @@ Actually exercised in this environment; nothing else is claimed:
   this environment: GCC (default build type) 26/26 and Clang Release 26/26 with
   `check_portability` excluded, which is the only failure and reports the 1140
   pre-existing live-assembler findings inside
-  `src/kernels/sntrup1277/src-libntruprime/cryptoint/` (open owner decision, see
+  `src/kernels/sntrup1277/src-libntruprime/cryptoint/` (resolved the same day by
+  the D-5/D-8 refinement above, see
   `audits/D8-PORTABILITY-GATE-2026-12-05.md`); xxHash adds no finding there.
   The Clang UBSan and Clang ASan trees were rebuilt with the new component and
   pass `test_foundation_xxhash` (586 checks) and `test_crypto`; their full
@@ -449,8 +479,11 @@ Actually exercised in this environment; nothing else is claimed:
   encode/verify has no Monocypher 4.0.3 counterpart and stays covered by the
   RFC 9106 reference vectors; the excluded rows and their reasons are in the
   header of `tests/foundation/test_oracle_monocypher.c` and in the manifest.
-  Enabling it is `-DCRYPTO_FOUNDATION=ON -DCRYPTO_TEST_ORACLE_MONOCYPHER=ON`;
-  a differential oracle for the remaining Foundation rows has not been run.
+  Since 2026-12-06 (owner decision 2) the oracle is built by default whenever
+  `CRYPTO_FOUNDATION=ON`; `-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF` opts out, and a
+  Foundation-OFF configuration prints that the option has no effect and registers
+  no oracle test. A differential oracle for the remaining Foundation rows has not
+  been run.
   Re-verified 2026-12-05 with full configure→build→ctest cycles for the three
   configurations whose earlier records were contradictory or unattested: Clang
   UBSan 23/23, Clang ASan 23/23 (`test_foundation_hacl_stream` passes with

@@ -97,11 +97,23 @@ baseline assembler text and unprefixed `_mm_*` intrinsics are not text-level
 violations while `_mm256_/_mm512_`-width names, target attributes, CPU queries
 and non-baseline mnemonics in the objects are; empty-template optimizer barriers
 in any spelling (`__asm__`, `__asm__ volatile`, `__asm__ __volatile__`) are
-permitted and counted. One consequence is still an **open owner decision**:
-sntrup1277's byte-identical `cryptoint` headers keep x86-64 scalar inline
-assembler live in the active build, which the gate reports as 1140 findings.
-See `audits/D8-PORTABILITY-GATE-2026-12-05.md` for the readings and options;
-until the owner rules, the gate's verdict stands and is not softened.
+permitted and counted.
+
+**Closed by the owner on 2026-12-06** (refinement of D-5 and D-8, recorded in
+`audits/OWNER-DECISIONS-RD-2026-12-05.md`): sntrup1277's byte-identical
+`cryptoint` headers keep their original x86-64 **scalar** inline assembler, and
+that assembler is permitted as-is. The kernels are not edited, are not rewritten
+in C, and are not pushed onto the `__FILC__` fallback. The permission is a
+per-region classification in `tests/check_portability.py`, pinned by
+`tests/PQ_KERNEL_ASM_ALLOWANCE.json` (file SHA-256 + per-region template digest
++ multiplicity + scalar-shape rule), which `tests/gen_kernel_allowance.py`
+re-derives from a real build tree instead of from anyone's transcription, never a
+directory waiver: an unpinned region, a changed kernel byte, or a SIMD-shaped
+region all still FAIL. Regenerating the pin with a wider set is an owner decision,
+not a way to silence a failing gate. The ban
+on hardware-dependent computational backends and runtime CPU dispatch is
+unchanged. `tests/check_kernel_integrity.py` independently compares all of
+`src/kernels/` against baseline commit `1efa11b` and FAILS on any deviation.
 
 ## Gate behaviour
 

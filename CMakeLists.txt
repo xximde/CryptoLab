@@ -1058,6 +1058,26 @@ if(CRYPTO_BUILD_TESTS)
         set_tests_properties(verify_sha256 PROPERTIES
             ENVIRONMENT "CRYPTOLAB_P1_KERNELS=$ENV{CRYPTOLAB_P1_KERNELS}")
 
+        # Owner decision D-8 (refined 2026-12-06) permits the original scalar
+        # inline assembler inside src/kernels/** as-is, and the portability gate
+        # grants that permission only while each kernel file still hashes to the
+        # value tests/PQ_KERNEL_ASM_ALLOWANCE.json pinned. This gate is the
+        # independent half of that arrangement: it compares the whole kernel
+        # tree, byte for byte, against the pinned baseline commit and its tree
+        # object, so a kernel edit fails even where it adds no assembler and
+        # even if the allowance were regenerated to match the edit.
+        add_test(NAME check_kernel_integrity
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_kernel_integrity.py
+                    ${CMAKE_CURRENT_SOURCE_DIR})
+        add_test(NAME check_kernel_integrity_selftest
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_kernel_integrity.py
+                    --selftest ${CMAKE_CURRENT_SOURCE_DIR})
+        set_tests_properties(check_kernel_integrity
+                             check_kernel_integrity_selftest
+            PROPERTIES LABELS "infra;tier0")
+
         add_test(NAME check_noalloc
             COMMAND ${Python3_EXECUTABLE}
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_noalloc.py
@@ -1155,6 +1175,8 @@ if(CRYPTO_BUILD_TESTS)
         # Infrastructure checks are Tier 0 in every configuration: a build
         # change must not be able to remove them from the audit silently.
         set_tests_properties(verify_sha256 check_noalloc check_infra_negative
+                             check_kernel_integrity
+                             check_kernel_integrity_selftest
             PROPERTIES LABELS "infra;tier0")
         if(NOT CRYPTO_TEST_RNG)
             set_tests_properties(check_globals PROPERTIES LABELS "infra;tier0")
@@ -1169,7 +1191,8 @@ if(CRYPTO_BUILD_TESTS)
         set(CRYPTO_TIMEOUT_TESTS
             test_crypto test_kat_mlkem test_kat_mldsa
             verify_sha256 check_noalloc check_infra_negative
-            check_portability check_portability_selftest)
+            check_portability check_portability_selftest
+            check_kernel_integrity check_kernel_integrity_selftest)
         if(Threads_FOUND)
             list(APPEND CRYPTO_TIMEOUT_TESTS test_threads)
         endif()
