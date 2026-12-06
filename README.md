@@ -415,7 +415,8 @@ Actually exercised in this environment; nothing else is claimed:
   (`checks=22`). Foundation counts re-derived from the manifests on disk:
   13 components / 170 pinned files / 151 code files / 50 557 code lines /
   24 patched files under 23 patch IDs, and a registry of 58 Foundation IDs (61
-  with the three PQ entries). Beyond the shipped gates, semantic preservation for
+  with the three PQ entries -- that was the count before the RD-10 SLH-DSA
+  entry landed later the same day; the current totals are in the table above). Beyond the shipped gates, semantic preservation for
   this import was measured two more ways: the eight patched translation units
   versus their pristine originals in one process (968 byte-level assertions,
   identical output digests, zero `sodium_misuse`/`randombytes_buf`/
