@@ -62,7 +62,21 @@ the gates; a **planned** one only has an approved provenance intent. As of
   `lzma_*` symbols the manifest names and fails if a library object defines one;
   `llvm-nm` on `static/libcryptolab.a` and `shared/cryptolab.dll` reports zero
   `lzma` symbols;
-- planned, no files yet: libsodium, AEGIS, AES-GCM-SIV.
+- imported for testing only, never linked (D-3, RD-5 owner requirement 5):
+  libsodium's soft AEGIS-256 backend, 3 translation units plus their complete
+  include closure — 3 `.c` / 12 headers, 2 045 lines — and `LICENSE` (18 lines)
+  under `tests/oracle/libsodium-aegis/` with `ORACLE_MANIFEST.json`. The tree
+  keeps upstream's own relative layout, so no `#include` had to be edited. All 16
+  files were re-hashed against the pinned commit archive on 2026-12-06;
+  `check_static_link.py` fails if any of the 17 symbols the manifest names
+  (`aegis256_soft_implementation`, `softaes_*`, `_aes_lut`, `crypto_verify_*`)
+  reaches a shipped object;
+- imported (RD-5, owner decision D-8 as revised): aegis-bitsliced, 2 `.c` plus 7
+  headers, 2 052 lines, and `LICENSE` under `src/foundation/upstream/aegis/`, one
+  patch (`CL-AEGIS-01`, `src/common.c`);
+- planned, no files yet: libsodium as a library component (RD-6, XChaCha20 and
+  XChaCha20-Poly1305);
+- excluded by owner decision, no files imported (RD-4): AES-GCM-SIV.
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
 |---|---|---|---|---|
@@ -71,11 +85,11 @@ the gates; a **planned** one only has an approved provenance intent. As of
 | BearSSL | https://www.bearssl.org | release **0.6** (no public git pin): `bearssl-0.6.tar.gz`, 765094 bytes, SHA-256 `6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`, SHA-512 `f9ed25683cfc6c4abe7f1203a2b82ed101ee4c9e0f9ab60755b6a09c8d1e8e4f64d413624e7bb9c4b0033f909a2e4568a1d916cc6ce4736222900691e1f8359a`. Fetched from the MacPorts distfile mirror because bearssl.org served a truncated file from this host; the SHA-512 equals the value pkgsrc records for the upstream release, which is what makes the copy attributable | MIT-style (Thomas Pornin) | portable AES (bitsliced `aes_ct`/`aes_ct64`), AES-GCM |
 | BLAKE2 | https://github.com/BLAKE2/BLAKE2 | `ed1974ea8343` | CC0 1.0 | BLAKE2b, BLAKE2s (keyed variants included) |
 | BLAKE3 | https://github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca4` (C 1.8.9) | CC0 / Apache-2.0 (dual) | BLAKE3, keyed and derive-key modes |
-| libsodium | https://github.com/jedisct1/libsodium | `77e1ce5d6dee` (1.0.22) | ISC | XChaCha20, XChaCha20-Poly1305 |
+| libsodium | https://github.com/jedisct1/libsodium | `77e1ce5d6dee871c49ef211222ba18ef0c486bda` (master snapshot at or after 1.0.22; the ChangeLog head of that tree is "Version 1.0.22", `configure.ac` has library 26.4), commit archive `ls-pin.tar.gz`, 2269372 bytes, SHA-256 `58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0` | ISC | **AEGIS-256 differential oracle only, imported and test-only** (D-3, RD-5 requirement 5); the library component for XChaCha20 / XChaCha20-Poly1305 is the RD-6 import, not landed as of this revision |
 | Monocypher | https://github.com/LoupVaillant/Monocypher | `ab2b16dd619a` (tree reports CHANGELOG 4.0.3, 2026-06-15) | 2-clause BSD OR CC0 (dual) | **test oracle only, never linked into the library** (D-3) |
 | SipHash | https://github.com/veorq/SipHash | `32d067603b93` | MIT OR Apache-2.0 OR CC0 (dual/triple) | siphash-2-4 |
 | Ascon | https://github.com/ascon/ascon-c | `446347f21b20` | CC0 1.0 | ascon-aead128 |
-| AEGIS | https://github.com/jedisct1/libaegis | `f26dfc4abaf3` | MIT | aegis256 |
+| AEGIS | https://github.com/aegis-aead/aegis-bitsliced | `1ac46c4868b749d67221ef8bc76977705a333389` (no release tags in this repository; the full commit SHA is the pin — owner requirement 4 of RD-5), commit archive `aegis.tar.gz`, 28206 bytes, SHA-256 `465ba480e2dc224443ec5f1277e1021abbd2d432c5ec62beaf742615e825858c`; 10 files byte-identical to the archive (2 `.c` + 7 headers, 2 052 lines, plus `LICENSE`), re-derived by `verify_foundation.py --provenance` on 2026-12-06. One patch: `CL-AEGIS-01` on `src/common.c`. `jedisct1/libaegis@f26dfc4abaf3` was the alternative candidate evaluated in the stage-4 research and is **not** what was imported | MIT | aegis-256 (RFC 10032, detached + combined, 256-bit tag produced, {128, 256}-bit tags accepted) |
 | AES-GCM-SIV | https://github.com/line/aes-gcm-siv | `62eea479dc2c` (1.6.0) | Apache-2.0 | aes-128/256-gcm-siv |
 | xxHash | https://github.com/Cyan4973/xxHash | `c87183a77d67f7d37e3d2d1b7eaac5e7c695e4f0` (tag v0.8.4), **imported**: `xxhash.tar.gz`, 1167704 bytes, SHA-256 `ed9fa05b338a5b308eca0c25e93fe4ba8e3adfaa6f94bedf1f39b0a0d1010751`; 3 files byte-identical, `--provenance` re-derived from the bundle | BSD-2-Clause for the imported library files; `cli/` is GPLv2 at this commit and is not imported | xxh32, xxh64, xxh3-64, xxh3-128 |
 | rapidhash | https://github.com/Nicoshev/rapidhash | `bc4b4baa48a15ff52ff4725e1ccdcda62815221c` (tag rapidhash_v3), **imported**: `rapidhash-v3.tar.gz`, 119356 bytes, SHA-256 `b5cfa9d75466acae11704504852b752da2789732cdcfb0666999b2d1a53e97ff`; 2 files byte-identical, `--provenance` re-derived from the bundle. RD-9 pins this tag and forbids substituting the repository HEAD, which is a different file | MIT-style (Copyright 2025 Nicolas De Carli) | rapidhash |

@@ -14,20 +14,21 @@ BLOCKED.
 Foundation-слой CryptoLab собран, собирается и проходит полный набор
 собственных проверок на Windows/MinGW в восьми конфигурациях матрицы.
 
-- Импортировано 11 upstream-компонентов: 112 файлов кода, 45 645 строк
+- Импортировано 12 upstream-компонентов: 121 файл кода, 47 697 строк
   (раздел 33). Каждый закреплён манифестом `FOUNDATION_MANIFEST.json` с
   ревизией, лицензией и SHA-256 каждого файла; патчей к исходному коду
-  upstream — 14 из 129 закреплённых файлов (раздел 9). Из 11 компонентов 10
+  upstream — 15 из 139 закреплённых файлов (раздел 9). Из 12 компонентов 11
   участвуют в сборке;
   `libcrc` импортирован как Development-time генератор таблицы (RD-7) и не
   входит ни в одну цель сборки, поэтому его исходники не создают объектов.
-  Вне этих 11 компонентов, только в тестовой подсистеме, лежат 2 файла XZ
-  (580 строк) как дифференциальный оракул RD-8 и 4 файла Monocypher (3 952
-  строки) как оракул RD-1; ни один их символ не попадает в библиотеку
-  (гейт `check_static_link`, разделы 35.3, 35.4).
-- Собственный код: 42 wrapper-файла (9 126 строк), 2 файла common (220),
-  публичный API и реестр (2 376), тесты (10 532), гейты (3 820) — раздел 34.
-- В реестре 58 записей: 3 существующие PQ-записи и 55 новых Foundation ID.
+  Вне этих 12 компонентов, только в тестовой подсистеме, лежат 2 файла XZ
+  (580 строк) как дифференциальный оракул RD-8, 4 файла Monocypher (3 952
+  строки) как оракул RD-1 и 16 файлов libsodium (2 045 строк) как оракул
+  RD-5; ни один их символ не попадает в библиотеку
+  (гейт `check_static_link`, разделы 35.3, 35.4, 35.5).
+- Собственный код: 45 wrapper-файлов (9 569 строк), 2 файла common (220),
+  публичный API и реестр (2 396), тесты (11 700), гейты (3 861) — раздел 34.
+- В реестре 59 записей: 3 существующие PQ-записи и 56 новых Foundation ID.
   Ни одного неутверждённого алгоритма, ни одной классической асимметрии кроме
   AES/AES-GCM (D-4) и ни одного нового экспортируемого символа (D-10).
 - 31 тест CTest в `build-foundation` (перечислено 2026-12-05): 13 наборов
@@ -49,7 +50,8 @@ Foundation-слой CryptoLab собран, собирается и проход
   `audits/FOUNDATION-BLOCKERS-2026-12-05.md`), внешние блокеры вынесены в
   раздел 32 как решения владельца.
 - Foundation НЕ объявляется завершённым: часть утверждённых ID остаётся
-  BLOCKED (xchacha20*, aes-*-gcm-siv, aegis256), а sha512-224 и sha512-256
+  BLOCKED (xchacha20*, aes-*-gcm-siv), `aegis-256` закрыт RD-5 и импортирован
+  2026-12-06 (раздел 35.5), а sha512-224 и sha512-256
   исключены из планируемого состава по RD-3 (2026-12-05); из позиции
   стадии 3 закрыты crc32, crc32c (RD-7) и crc64-xz (RD-8); выбор
   источника SipHash открыт, а обязательная проверка CT для Foundation
@@ -93,7 +95,8 @@ Preflight зафиксирован в `audits/PREFLIGHT-FOUNDATION-2026-12-05.md
 | xxhash | Cyan4973/xxHash 0.8.4 | 2 | 7 570 | 2 | xxhash |
 | rapidhash | Nicoshev/rapidhash v3 | 1 | 574 | 2 | rapidhash |
 | libcrc | libcrc `7719e2112a9a` (Development-time, RD-7) + таблица XZ по значению (RD-8) | 5 | 473 | 5 | crc |
-| **итого** | 11 компонентов | **112** | **45 645** | **42** | 11 наборов + rng |
+| aegis | aegis-bitsliced `1ac46c4868b749d6…` (RD-5) | 9 | 2 052 | 3 | aegis |
+| **итого** | 12 компонентов | **121** | **47 697** | **45** | 12 наборов + rng |
 
 Собственный слой: `src/foundation/common/` (2 файла: `cf_util.c`, плюс
 заголовки), `src/foundation/wrappers/<component>/`, обёртка системного RNG
@@ -107,7 +110,7 @@ dанных KAT и генераторов таблиц).
 
 ## 4. Полный список registry ID
 
-Из `src/crypto.c`, по факту сборки (58 записей, тип берётся из дескриптора):
+Из `src/crypto.c`, по факту сборки (59 записей, тип берётся из дескриптора):
 
 - KEM/sign (PQ, без изменений): `kem_ml1024`, `sign_ml87`, `kem_sntrup1277`
 - RNG: `system-rng`
@@ -122,15 +125,15 @@ dанных KAT и генераторов таблиц).
   `argon2id` (pbkdf)
 - Cipher: `aes-128`, `aes-192`, `aes-256`, `chacha20`
 - AEAD: `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `chacha20-poly1305`,
-  `ascon-aead128`
+  `ascon-aead128`, `aegis-256` (добавлен 2026-12-06, RD-5)
 - Fast hash: `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` (добавлены 2026-12-05, RD-2),
   `rapidhash` (добавлен 2026-12-05, RD-9)
 - Checksum: `crc32`, `crc32c` (добавлены 2026-12-05, RD-7; таблица CRC-32
   выведена генератором libcrc, таблица CRC-32C — собственным детерминированным
   генератором) и `crc64-xz` (добавлен 2026-12-05, RD-8; значения таблицы XZ,
-  значения таблицы XZ, slice-by-4, собственный заголовок с символами `cf_*`)
+  slice-by-4, собственный заголовок с символами `cf_*`)
 
-Итого 55 Foundation ID из утверждённого списка §5.1–5.7; ни один не
+Итого 56 Foundation ID из утверждённого списка §5.1–5.7; ни один не
 добавлен по собственной инициативе.
 
 ---
@@ -144,7 +147,7 @@ dанных KAT и генераторов таблиц).
 | `crc64-xz` | закрыто RD-8: собственный заголовок `cf_crc64_xz_table.h` несёт значения таблицы XZ (4 × 256 слов, slice-by-4) под символом `cf_*`; байт-идентичные `crc64_small.c` и `crc64_table_le.h` закреплены `ORACLE_MANIFEST.json` и служат только дифференциальным оракулом в `test_oracle_xz_crc64`; все 1 024 значения сверяются автоматически тремя независимыми путями, дайджест слов закреплён; инфраструктура XZ в производство не импортирована (раздел 35.4) | INTEGRATED (2026-12-05) |
 | `xchacha20`, `xchacha20-poly1305` | кандидат — libsodium, выбор не утверждён | BLOCKED |
 | `aes-128/192/256-gcm-siv` | upstream-кандидат имеет блокеры (см. FOUNDATION-BLOCKERS §8.1) | BLOCKED |
-| `aegis256` | источник не утверждён | BLOCKED |
+| `aegis-256` | закрыто RD-5: импорт `aegis-aead/aegis-bitsliced` на полном SHA `1ac46c4868b749d6…`, 9 исходников / 2 052 строк, один патч `CL-AEGIS-01` (локализация `optblocker_u16`, свойства барьера проверены по машинному коду GCC и Clang, включая `-flto`), векторная S-box выключена `AEGIS_NO_VECTOR_SBOX` с двусторонним контролем гейта, независимый дифференциальный оракул — soft-бэкенд libsodium только в тестах; CT-аудит не выполнялся (раздел 35.5) | INTEGRATED (2026-12-06) |
 | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128` | закрыто RD-2 и исправленной D-8: файл остаётся байт-идентичным, скалярная форма выбирается `-DXXH_VECTOR=XXH_SCALAR` | INTEGRATED (2026-12-05) |
 | `rapidhash` | закрыто RD-9: импорт именно тега `rapidhash_v3` (`bc4b4baa48a15f…`), HEAD не используется; семантика, включая длину > 112 байт, зафиксирована 245 векторами (раздел 35.2) | INTEGRATED (2026-12-05) |
 | SipHash как отдельный выбор источника | используется veorq/SipHash; альтернатива не утверждена | LANDED (источник зафиксирован) |
@@ -454,6 +457,7 @@ assert-гейты самого теста; в Release все проверки т
 | test_foundation_blake | 112 | PASS | RFC 7693 (BLAKE2), vectors BLAKE3, SipHash-канон |
 | test_foundation_argon2 | PASS-строки | PASS | RFC 9106 + PHC-каталог, PHC-кодирование |
 | test_foundation_ascon | 54 | PASS | официальный набор ascon-c `LWC_AEAD_KAT_128_128` |
+| test_foundation_aegis | 231 | PASS | RFC 10032 приложение A.3 (9 векторов AEGIS-256: 5 положительных с обоими тегами, 4 must-fail), срез закреплён дайджестом и воспроизводится гейтом `check_aegis_vectors` (2026-12-06, §35.5) |
 | test_foundation_aes | PASS-строки | PASS | FIPS-197 / NIST CAVP AES-GCM |
 | test_foundation_xkcp | 148 | PASS | NIST CAVP SHA3/SHAKE, cSHAKE/KMAC/Kangaroo samples, SP 800-185 |
 | test_foundation_hacl_hash | 1 331 | PASS | FIPS 180-4, FIPS 202, RFC 4231, RFC 5869 |
@@ -487,8 +491,15 @@ upstream друг от друга (D-6).
 операций: blake2b, blake2b-keyed, poly1305, chacha20, chacha20-poly1305,
 argon2id derive), `test_oracle_xz_crc64` — `ORACLE_XZ_CRC64_PASS checks=130`
 (одна операция: crc64-xz). Оба — только тестовая подсистема, ни один их символ
-не попадает в библиотеку (§35.3, §35.4). Остальные Foundation ID в этой колонке
-по-прежнему NOT RUN, и именно поэтому статус §24 остаётся PARTIAL.
+не попадает в библиотеку (§35.3, §35.4).
+
+Поправка 2026-12-06 (RD-5): добавлен третий оракул —
+`test_oracle_libsodium_aegis`, `checks=22 fails=0`,
+`TEST_ORACLE_LIBSODIUM_AEGIS_OK` (GCC и Clang): soft-бэкенд AEGIS-256 из
+libsodium, 340 дифференциальных пар, 896 однобитных подделок и сверка
+нулевого тега (§35.5). Он тоже только тестовая подсистема. Остальные
+Foundation ID в этой колонке по-прежнему NOT RUN, и именно поэтому статус §24
+остаётся PARTIAL.
 
 ---
 
@@ -513,6 +524,15 @@ argon2id derive), `test_oracle_xz_crc64` — `ORACLE_XZ_CRC64_PASS checks=130`
 ## 22. Результаты static linking
 
 - `check_static_link.py` + `check_static_link_selftest.py` — PASS.
+- Замер 2026-12-06 (`build-found`): `checked 100 objects (coff 100, elf 0,
+  unknown 0), 819 defined globals, 196 вне префиксов CryptoLab,
+  67 oracle-символов исключено, problems: 0`. Из 67 исключений 17 — имена
+  libsodium-оракула AEGIS-256 (`aegis256_soft_implementation`, `softaes_*`,
+  `_aes_lut`, `crypto_verify_*`), перечисленные в
+  `tests/oracle/libsodium-aegis/ORACLE_MANIFEST.json`; `llvm-nm` по
+  `static/libcryptolab.a` и `shared/cryptolab.dll` не находит ни одного.
+  Исключение возможно только по имени из манифеста, поэтому оракул не может
+  «проскочить» в библиотеку молча.
 - Статическая сборка (`static/libcryptolab.a`) линкуется у потребителя и
   требует `-lbcrypt` (путь системного RNG на Windows); это документировано в
   README и подтверждено прогоном.
@@ -539,34 +559,45 @@ argon2id derive), `test_oracle_xz_crc64` — `ORACLE_XZ_CRC64_PASS checks=130`
 
 ## 24. Результаты инфраструктурных гейтов
 
+Пересчёт 2026-12-06 после RD-5 (замер в `build-found`, GCC; полная сюита —
+33/34 Passed):
+
 | Гейт | что проверяет | результат |
 |---|---|---|
-| verify_sha256 | байт-идентичность 171 файла `src/kernels/**` | PASS |
-| verify_foundation | 132 манифестные записи, 14 patched-файлов, запрет SIMD/диспатча | PASS |
-| check_noalloc | аллокации по классам (own/upstream/harness) | PASS |
-| check_globals | отсутствие изменяемых глобалов в библиотечных объектах | PASS |
+| verify_sha256 | байт-идентичность `src/kernels/**` и всех тестовых оракулов | PASS — `158 original repo files + 13 patched files, 25 test-only oracle files verified, mismatches: 0` |
+| verify_foundation | 12 компонентов, 139 манифестных записей, 15 patched-файлов, происхождение, D-0 | PASS — `problems: 0`, 10 `FOUNDATION_NOTE` (текст платформы; вердикт не здесь) |
+| check_portability | D-8 по активной конфигурации: препроцесс по `compile_commands.json` + дизассемблирование объектов | **FAIL — 1 140 находок, все в byte-identical `src/kernels/sntrup1277/…/cryptoint/crypto_int{8,16,32,64}.h`** (скалярный x86-ассемблер upstream). Открытое решение владельца, `audits/D8-PORTABILITY-GATE-2026-12-05.md`; по Foundation-слою находок 0 |
+| check_portability_selftest | двусторонние контроли предыдущего (живой intrinsics обязан падать, выключенный сборкой — проходить), с 2026-12-06 включая реальный файл aegis | PASS |
+| check_noalloc | аллокации по классам (own/upstream/harness) | PASS — `125 objects: harness 25, kernel 74, own 26` |
+| check_globals | отсутствие изменяемых глобалов в библиотечных объектах | PASS — `100 objects (coff 100)` |
 | check_exports | ровно два экспорта | PASS |
-| check_static_link | статическая линковка потребителя | PASS |
+| check_static_link | символы оракулов не попадают в поставку | PASS — `67 oracle-символов исключено, problems: 0` |
 | check_static_link_selftest | negative-контроль предыдущего | PASS |
 | check_foundation_selftest | negative-контроли классификации Foundation | PASS |
 | check_infra_negative | negative-контроли гейтов | PASS |
 
-Ни один FAIL не остался необъяснённым; единственный FAIL за время работы
-(ASan в harness, раздел 18) закрыт.
+Единственный необъяснённый FAIL отсутствовал до RD-5 (ASan в harness, раздел 18,
+закрыт); теперь единственный FAIL объяснён и не закрыт решением владельца по
+D-8 (sntrup1277). Он не ослабляется: гейт продолжает падать, а находки
+перечисляться.
 
 ## 25. Trust lock
 
 Что закреплено и чем именно:
 
 - Происхождение каждого импортного файла — `sha256` в
-  `src/foundation/upstream/*/FOUNDATION_MANIFEST.json` (132 записи) плюс
-  ревизия upstream; проверяется `verify_foundation.py` на каждой сборке.
+  `src/foundation/upstream/*/FOUNDATION_MANIFEST.json` (139 записей на
+  2026-12-06, из них 12 компонентов слоя плюс оракульные манифесты в
+  `tests/oracle/*/ORACLE_MANIFEST.json`) плюс ревизия upstream; проверяется
+  `verify_foundation.py` на каждой сборке, а `--provenance` пересчитывает
+  upstream-хэши из закреплённого архива, а не из манифеста.
 - PQ-ядро — `src/kernels/EXTRACTION_MANIFEST.json`: дерево FINAL, 559 файлов,
   SHA-256 списка `c27bb9afef9257578dfa5c078ddc9ec3dec3a574318e54ac02abd5437ace5164`;
   в проде 171 файл (mlkem1024 35, mldsa87 35, sntrup1277 101); проверяется
   `verify_sha256.py`.
-- Патчи — `src/foundation/upstream/*/PATCHES/*` (14 диффов) с парой хэшей
-  `sha256_upstream`/`sha256_final`.
+- Патчи — `src/foundation/upstream/*/PATCHES/*` (15 диффов на 2026-12-06,
+  последний — `CL-AEGIS-01`) с парой хэшей `sha256_upstream`/`sha256_final` и
+  воспроизведением через `git apply -p1` на непропатченной копии из архива.
 - Собственный код — фиксированный набор целей сборки; никаких runtime-
   подключений, `dlopen`, auto-dispatch (гейт `verify_foundation` ловит и
   SIMD/`__attribute__((target))`/диспетчеризацию по CPU).
@@ -669,10 +700,21 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 - `AGENTS.md` — правила репозитория: скоуп контракта, классификация гейтов по
   пути, что НЕ было пересмотрено;
 - `LICENSE` (Apache-2.0, D-1), `THIRD_PARTY_NOTICES.md` — тексты лицензий и
-  attribution по всем 9 импортированным компонентам плюс oracle Monocypher; в
+  attribution по всем 12 импортированным компонентам Foundation плюс три
+  тестовых оракула (Monocypher, XZ CRC-64, libsodium AEGIS-256); в
   §2 добавлено разделение «imported / planned» и исправлено описание того, что
   именно решает `verify_foundation.py` по D-8 (текстовый флаг против вердикта
   `check_portability.py` на активной конфигурации);
+- 2026-12-06, RD-5: в `THIRD_PARTY_NOTICES.md` строки `libsodium` и `AEGIS`
+  переписаны на полные 40-символьные SHA и дайджесты коммит-архивов (раньше
+  AEGIS-строка называла отвергнутый кандидат `jedisct1/libaegis@f26dfc4abaf3`,
+  теперь — импортированный `aegis-aead/aegis-bitsliced@1ac46c4868b749d6…`),
+  лицензия libsodium исправлена на ISC (в тексте было Apache-2.0 по памяти),
+  добавлены абзацы про aegis-оракул и про импортированный aegis-bitsliced;
+  в `README.md` `aegis-256` добавлен в строку `aead`, из «Still BLOCKED» снят,
+  и зафиксировано, что набор принимаемых длин тега замкнут `{16, 32}`;
+  в `audits/STAGE4-RD456-RESEARCH-2026-12-05.md` §2.2 добавлена поправка про
+  реальное include-замыкание;
 - `include/crypto.h` — contract-комментарии, в том числе формулировка
   caller-owning и отсутствия аллокаций со стороны API;
 - отчёты этапа: `audits/PREFLIGHT-FOUNDATION-2026-12-05.md`,
@@ -734,9 +776,11 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
    скалярный путь, отсутствие secret-dependent table lookups, RFC 8452,
    проверяемое происхождение); вариант «реализовать на уже импортированных
    AES+GCM» RD-4 запрещает. Не найдено — исключить оба.
-7. `aegis256` — RD-5 утверждает исследование существующих переносимых
-   constant-time реализаций; собственной реализации нет; уточнение владельца:
-   NIST SP 800-232 относится к Ascon, а не к AEGIS.
+7. ~~`aegis256` — RD-5 утверждает исследование существующих переносимых
+   constant-time реализаций~~ — закрыто RD-5 (2026-12-06): импорт
+   `aegis-aead/aegis-bitsliced`, собственной реализации нет; уточнение владельца
+   про NIST SP 800-232 сохранено (он относится к Ascon, а не к AEGIS). Открытым
+   по этой позиции остаётся только CT-аудит (раздел 35.5).
 8. ~~Monocypher (D-3) — разрешение на загрузку исходника~~ — закрыто RD-1:
    импорт выполнен как тестовый oracle (`tests/oracle/monocypher/`,
    `ORACLE_MANIFEST.json`, коммит `e6f7224`), в поставляемую библиотеку
@@ -752,9 +796,9 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 
 ## 33. Количество импортированных строк
 
-`.c` + `.h` под `src/foundation/upstream/`: **45 645 строк в 112 файлах**
-(пересчитано 2026-12-05 физическими строками; License-файлы и манифесты не
-входят в подсчёт кода).
+`.c` + `.h` под `src/foundation/upstream/`: **47 697 строк в 121 файле**
+(пересчёт 2026-12-06 после RD-5 физическими строками; License-файлы и манифесты
+не входят в подсчёт кода; до RD-5 было 45 645 в 112).
 
 | Компонент | файлов | строк |
 |---|---|---|
@@ -763,6 +807,7 @@ F:/System/mingw64/bin/gcc.exe -std=c17 -Wall -Wextra -pedantic-errors -O1 \
 | xxhash | 2 | 7 570 |
 | argon2 | 12 | 3 256 |
 | xkcp | 13 | 2 065 |
+| aegis | 9 | 2 052 |
 | blake3 | 4 | 1 217 |
 | blake2 | 4 | 1 095 |
 | rapidhash | 1 | 574 |
@@ -779,8 +824,12 @@ source(s) not part of this configuration» (3 файла, находок 0).
 Отдельно PQ-импорт (без изменений, для полноты картины): 171 файл в
 `src/kernels/**`.
 
-RD-8 не добавляет ни одного компонента в `src/foundation/upstream/` — счётчики
-таблицы выше остаются прежними (пересчёт 2026-12-05 подтвердил 112 / 45 645).
+RD-8 не добавляет ни одного компонента в `src/foundation/upstream/`. RD-5
+добавляет: `aegis` — 9 исходников / 2 052 строки (2 `.c` + 7 заголовков), плюс
+`LICENSE` 23 строки, не входящая в подсчёт кода. Исходники libsodium для
+AEGIS-256 лежат только в тестовой подсистеме, `tests/oracle/libsodium-aegis/`
+(3 `.c` + 12 заголовков = 2 045 строк плюс `LICENSE`), в таблицу выше не входят и
+ни в одну цель сборки библиотеки не попадают (раздел 35.5).
 Исходники XZ для CRC-64 лежат только в тестовой подсистеме,
 `tests/oracle/xz-crc64/`: `crc64_small.c` (57 строк) и `crc64_table_le.h`
 (523 строки) — байт-идентичные upstream-файлы, 580 строк кода upstream; рядом
@@ -795,21 +844,23 @@ wrapper/API-слоёв.
 
 ## 34. Количество собственных строк
 
-Пересчёт 2026-12-05 после RD-8 физическими строками; `tests/foundation/*.c` —
-это 13 Foundation-наборов плюс два oracle-набора (Monocypher и XZ CRC-64).
+Пересчёт 2026-12-06 после RD-5 физическими строками; `tests/foundation/*.c` —
+это 14 Foundation-наборов плюс три oracle-набора (Monocypher, XZ CRC-64 и
+libsodium AEGIS-256).
 
 | Слой | файлов | строк |
 |---|---|---|
-| `src/foundation/wrappers/**` | 42 | 9 126 |
+| `src/foundation/wrappers/**` | 45 | 9 569 |
 | `src/foundation/common/**` | 2 | 220 |
-| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 376 |
-| `tests/foundation/*.c` | 15 | 10 532 |
-| `tests/*.py` (гейты) | 9 | 3 820 |
-| **итого собственного кода** | **76** | **26 074** |
+| `include/crypto.h`, `src/crypto.c`, `src/random.c`, `src/adapters/**` | 8 | 2 396 |
+| `tests/foundation/*.c` | 17 | 11 700 |
+| `tests/*.py` (гейты) | 9 | 3 861 |
+| **итого собственного кода** | **81** | **27 746** |
 
 Вне этих пяти слоёв лежат собственные генераторы данных под
-`tests/foundation/data/`: `crc/gen_crc_tables.py` (387 строк, RD-7/RD-8) и
-`rapidhash/gen_rapidhash_vectors.py` (282 строки, RD-9) — 2 файла, 669 строк.
+`tests/foundation/data/`: `crc/gen_crc_tables.py` (387 строк, RD-7/RD-8),
+`rapidhash/gen_rapidhash_vectors.py` (282 строки, RD-9) и
+`aegis/gen_aegis_vectors.py` (339 строк, RD-5) — 3 файла, 1 008 строк.
 Они не компилируются и не входят ни в один из перечисленных слоёв;
 `check_crc_tables` запускает первый из них как гейт CTest.
 
@@ -818,6 +869,13 @@ wrapper/API-слоёв.
 реестр +20 (`src/crypto.c`), тесты +294 (`test_crc.c` 561 → 692,
 `test_oracle_xz_crc64.c` 163 новый). Итог собственного кода: 74 → 76 файлов,
 25 346 → 26 074 строк.
+
+Прирост RD-5: wrapper +3 файла / +443 строки (`cf_aegis.c` 229, `cf_aegis.h` 162,
+`cf_aegis_namespace.h` 52; 9 126 → 9 569), реестр +20 (`src/crypto.c`, запись
+`aegis-256`), тесты +1 168 (`test_aegis.c` 726 и
+`test_oracle_libsodium_aegis.c` 442), гейты +41 (`check_portability.py`,
+`REAL_BUILD_CONTROLS`), отдельно генератор векторов 339 строк. Итог собственного
+кода: 76 → 81 файл, 26 074 → 27 746 строк.
 
 ---
 
@@ -1219,6 +1277,176 @@ B доказывает, что гейт сравнивает файл байт �
 
 ---
 
+### 35.5 AEGIS-256 (RD-5, 2026-12-06)
+
+**Импорт.** `aegis-aead/aegis-bitsliced` @ `1ac46c4868b749d67221ef8bc76977705a333389`
+— полный 40-символьный SHA (требование 4; сокращённый SHA и `master` в реестре
+происхождения не участвуют), коммит-архив `aegis.tar.gz` (28 206 байт, SHA-256
+`465ba480e2dc224443ec5f1277e1021abbd2d432c5ec62beaf742615e825858c`), корень
+`aegis-bitsliced-1ac46c4868b749d67221ef8bc76977705a333389`. Манифест
+`src/foundation/upstream/aegis/FOUNDATION_MANIFEST.json` (RD-14 схема,
+`schema_version: 3`) закрепляет 10 файлов: 9 исходников (2 `.c` + 7 заголовков,
+**2 052 строки**) плюс `LICENSE` (23 строки, MIT). `--provenance` пересчитывает
+`sha256_upstream` из архива, а не из манифеста.
+
+Исправление к `audits/STAGE4-RD456-RESEARCH-2026-12-05.md` §2.2: там замыкание
+для одного AEGIS-256 было оценено как «6 файлов / 1 679 строк» (в таблице пять
+строк), и утверждалось, что `src/include/aegis.h` импортировать не нужно, потому
+что он тянет заголовки трёх других вариантов. Это неверно: `src/aegis256.c`
+включает `include/aegis.h`, а `aegis.h:21-24` включает `aegis128l.h`,
+`aegis128x2.h` и `aegis256x2.h`. Реальное include-замыкание — 9 исходников /
+2 052 строки; 163 строки неиспользуемых деклараций вариантов оставлены как есть
+по D-8 («keep the original upstream sources») — вырезание части файла дороже, чем
+мёртвые прототипы, и ломает байт-идентичность.
+
+**Патч CL-AEGIS-01** (требование RD-5 «точный diff и обоснование»).
+`PATCHES/CL-AEGIS-01-optblocker-local.diff`, 18 строк, SHA-256 патч-записи
+`fbbd4fc392f932478753d4d3e1022080d39ee2dd42d7b8f4381c79c6f0fec3ff`, один файл
+(`src/common.c`): файловый `static volatile uint16_t optblocker_u16;` (`:6`)
+становится локальным `const volatile uint16_t optblocker_u16 = 0U;` внутри
+`aegis_verify_n()`. Причина: `tests/check_globals.py` запрещает любой
+записываемый определённый символ в объекте библиотеки, и по классификации
+AGENTS.md это правило действует и на imported upstream; этот символ — единственный
+во всём дереве. Воспроизводимость патча проверена: `git apply -p1` на
+непропатченную копию из архива даёт байт-идентичный `src/common.c`
+(`b1d3afd55fe5e7c9…`).
+
+**Сохранение защитных свойств по машинному коду (требование 1).** Исследование
+`.scratch/g4/research/ctprobe/` (`.s`-выводы компиляторов в `asm/`, скрипты
+`build_asm.sh`, `build_lto.sh`, `analyze3.py`, логи `asm/analyze2.log`,
+`asm/analyze3.log`), GCC 16.2 (MinGW-w64 UCRT) и Clang (LLVM) на
+`-O1/-O2/-O3/-Os`, плюс `-flto` для обоих (GCC через ltrans-объект, Clang с
+`-fuse-ld=lld`), плюс слитый TU (`common.c` + `aegis256.c` + driver) как верхняя
+граница того, что способен инлайниться:
+
+| факт | измерение |
+|---|---|
+| барьер не свёрнут | GCC `-O2`, `aegis_verify_16`: `subw $1, 12(%rsp)` → `shrw $13, %ax` → `xorw 14(%rsp), %ax` → `shrw $2, %ax`; операнд XOR — обращение к памяти, а не известный нуль. В ltrans-объекте GCC — та же форма (`xorw 12(%rsp), %ax`) |
+| Clang | раскладывает `((d >> 13) ^ b) >> 2` как `(d >> 15) ^ (b >> 2)` (законно: логический сдвиг распределяется по XOR) и так же читает `b` из памяти (`movzwl 6(%rsp), %ecx`) |
+| нет ветви по секрету | единственный jcc в телах `aegis_verify_16/32` — граница цикла (`cmpq $16/$32` против регистра-счётчика); на `-O3` циклы развёрнуты и jcc нет вовсе; в LTO-вариантах — только `jne` по границе указателя |
+| записываемых данных нет | `nm --defined-only`: pristine — `b optblocker_u16`; patched — два текстовых символа, `.bss`/`.data` пусты |
+| семантика не изменилась | транскрипт KAT RFC 10032 (105 строк: ct, tag128, tag256, отрицательные случаи, стирание) побайтно идентичен между pristine и patched (`diff` пуст) |
+
+Анализ зафиксирован и как текст манифеста (`patches[0].reason`), чтобы вывод
+остался вместе с патчем, а не только в `.scratch/`.
+
+**D-8 и векторная S-box (требование 3).** `AEGIS_NO_VECTOR_SBOX` задаётся в
+`CMakeLists.txt:402` (`DEFINES` компонента `aegis`), то есть векторная S-box
+(`src/aes-bs8.h:25-31`, `__attribute__((vector_size(16)))` +
+`__builtin_shufflevector`) выключена конфигурацией сборки, а не комментарием.
+Проверено на самом импортированном файле, а не на синтетическом фикстуре:
+ручной прогон гейта на команде компиляции без define даёт
+`PORTABILITY_PROBLEM NON-PORTABLE (hardware intrinsic in the active code)
+src/foundation/upstream/aegis/src/aes-bs8.h:35 :: __attribute__((vector_size`
+(2 находки), с define — 0. Двусторонний контроль закреплён в
+`tests/check_portability.py` (`REAL_BUILD_CONTROLS`, +41 строка) и выполняется
+тестом `check_portability_selftest` — так удаление define из CMake не сможет
+пройти сборку молча.
+
+**Имена (D-7 шаг b).** собственного механизма неймспейсинга у варианта нет,
+поэтому `src/foundation/wrappers/aegis/cf_aegis_namespace.h` (52 строки, десять
+`-D` переименований: восемь `aegis256_*` + `aegis_verify_16/32` →
+`cf_aegis_upstream_*`) подключается `-include` только к upstream-цели. Проверено
+`nm --defined-only -g` по объектам сборки: `cf_aegis_upstream_{keybytes,npubbytes,
+abytes_min,abytes_max,encrypt,encrypt_detached,decrypt,decrypt_detached}` и
+`cf_aegis_upstream_verify_{16,32}`, ни одного data-символа.
+
+**Реестр.** запись `aegis-256` (`src/crypto.c:281`), тип `CRYPTO_ALG_AEAD`,
+`CRYPTO_CAP_ONESHOT`, 32-байтные ключ и nonce, производимый тег 32, принимаемые
+16 и 32, `max_plaintext_size`/`max_ad_size` = `CF_AEGIS256_MAX_DATA`.
+`CRYPTO_FOUNDATION_ALGS` 55 → 56, всего в реестре 59 записей (56 Foundation +
+3 PQ); `test_crypto` проверяет счётчик (`TEST_CRYPTO_ALL_PASS`).
+
+**Обвязка.** `cf_aegis.c` (229 строк) + `cf_aegis.h` (162): четыре one-shot
+операции, вся валидация до входа в ядро, ядро — единственный проход по данным.
+Замкнутый набор длин тега `{16, 32}` реализован множеством, а не диапазоном:
+при `maclen = 20` ядро пишет вслепую нулевой тег и возвращает успех
+(`src/aegis256.c:400-402`), поэтому другая длина — ошибка аргумента, а не
+результат аутентификации. Перекрытия: строгий in-place (`ct == pt`,
+`pt_out == ct`) разрешён, частичное пересечение любого входа с любым выходом —
+отказ; неудачная верификация стирает диапазон plaintext и возвращает
+`CRYPTO_ERR_VERIFY`. Соответствие upstream-описаниям закреплено
+`_Static_assert` по `include/aegis256.h`, а не комментарием.
+
+**KAT (требование 6, оба размера тега).** `tests/foundation/data/aegis/` —
+`gen_aegis_vectors.py` (339 строк) извлекает девять векторов AEGIS-256 из
+побайтно закреплённого среза приложения A.3 RFC 10032
+(`rfc10032-aegis256.txt`, 4 973 байта, SHA-256 `5a674c5db62466db24e20a822a1a4935d77af7a81a3bc1ffe2a90b091b7af49f`;
+полный документ 85 598 байт / SHA-256 `3c11210d…`): 5 положительных и 4
+must-fail, каждый с обоими тегами. Гейты `check_aegis_vectors` (сгенерированный
+`kat_aegis256.h` обязан совпасть с тем, что даёт срез) и
+`check_aegis_vectors_selftest` (искажённый вектор обязан быть пойман). Оба —
+CTest, метки `foundation;aegis;tier1`.
+
+**Независимый дифференциальный оракул (требование 5).**
+`tests/oracle/libsodium-aegis/` — soft-бэкенд AEGIS-256 из libsodium
+@ `77e1ce5d6dee871c49ef211222ba18ef0c486bda` (архив коммита `ls-pin.tar.gz`,
+2 269 372 байта, SHA-256 `58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0`),
+16 файлов (3 `.c` + 12 заголовков = 2 045 строк) + `LICENSE` (18 строк, ISC),
+структура каталогов upstream сохранена, `#include` не правились. Только для
+тестов (D-3): собственная `OBJECT`-цель `crypto_oracle_libsodium_aegis`,
+единственный потребитель — `tests/foundation/test_oracle_libsodium_aegis.c`
+(442 строки); 17 имён из `usage_constraints.symbols` проверяются
+`check_static_link.py` (в поставляемых объектах — ноль). Доверие к оракулу не
+по ссылке на RFC, а прогоном тех же девяти векторов до первого сравнения (иначе
+`ORACLE_SELFTEST_FAILED`). Результат: 340 пар (34 длины сообщения × до 10 длин
+AD) — совпадение шифротекста и 256-битного тега, взаимная верификация в обе
+стороны, genuine 128-битный тег оракула принимается нашей дешифровкой, а первые
+16 байт 256-битного тега (усечённый, а не сложенный тег) не аутентифицируют;
+896 однобитных подделок (112 позиций × 8 бит) — оба отказа, у нашей обязательно
+обнуление выхода; демонстрация нулевого тега на оракуле (`maclen = 20` → rc 0 и
+всё нули) и отказ нашей обвязки на той же длине.
+
+**Измеренные проверки (замерено 2026-12-06, `build-found` GCC и
+`build-m-clang-rel` Clang Release).**
+
+| проверка | результат |
+|---|---|
+| `test_foundation_aegis` | `checks=231 fails=0`, `TEST_AEGIS_OK` — GCC и Clang |
+| `test_oracle_libsodium_aegis` | `checks=22 fails=0`, `TEST_ORACLE_LIBSODIUM_AEGIS_OK` — GCC и Clang |
+| `check_aegis_vectors` / `_selftest` | Passed / Passed — GCC и Clang |
+| `test_crypto` | `TEST_CRYPTO_ALL_PASS` (реестр 59) |
+| `verify_foundation.py` | `checked 12 foundation components, 139 pinned files (15 locally patched), problems: 0, d-8 text notes: 10` |
+| `verify_sha256.py` | `158 original + 13 patched, 25 test-only oracle files verified, mismatches: 0` |
+| `check_globals.py` | `checked 100 objects (coff 100)`, `CHECK_GLOBALS_OK` |
+| `check_noalloc.py` | `checked 125 objects: harness 25, kernel 74, own 26`, `CHECK_NOALLOC_OK` |
+| `check_static_link.py` | `819 defined globals, 196 вне префиксов CryptoLab, 67 oracle-символов исключено, problems: 0` |
+| `check_exports.py` | `exports (2): crypto_get_alg, crypto_get_algorithms` |
+| `ctest -R aegis` | 4/4 Passed — GCC и Clang |
+| полная сюита GCC | 33/34 Passed; единственная неудача — `check_portability` |
+| `check_portability.py` | FAIL, 1 140 находок, все `src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int{8,16,32,64}.h`; **0 находок по aegis и libsodium**. Это открытый вопрос владельца по D-8 (`audits/D8-PORTABILITY-GATE-2026-12-05.md`), RD-5 его не изменяет и не обходит |
+| `check_portability_selftest` | Passed, включая новые двусторонние контроли `REAL_BUILD_CONTROLS` |
+
+**Что осталось незакрытым по этой позиции.** (1) Проверка постоянного времени
+(dudect/тайминги) для `aegis-256` не выполнялась — колонка CT в таблице статуса
+`NOT RUN`; вывод о битслизовом ядре опирается на структуру кода (нет обращений к
+таблицам по секретному индексу) и на upstream-классификацию, а не на локальный
+измеренный аудит. (2) LTO в поставляемой конфигурации не включена
+(`INTERPROCEDURAL_OPTIMIZATION` в `CMakeLists.txt` отсутствует); конфигурация
+`-flto` проверена как исследование, а не как собираемый вариант поставки.
+(3) Четыре upstream-предупреждения `-Wunused-*` остаются в логе сборки
+(`-Werror` в флагах нет) — они следуют из отключённой векторной ветки.
+(4) 128-битный тег принимается, но не производится: публичный API описывает один
+размер тега на шифровании, так что требование 6 выполнено проверкой обоих
+размеров на прием и одного на производство; если владелец захочет выпускать
+128-битный тег, это изменение публичного API и требует отдельного решения.
+(5) `collision_note` манифеста оракула: собственный импорт libsodium для RD-6
+может определить `crypto_verify_*`, и тогда оракул потребуется переименовать или
+снять — решение принимается на шаге RD-6.
+
+**Команды воспроизведения.**
+
+```sh
+cmake -B build-found -G Ninja -DCRYPTO_FOUNDATION=ON -DCRYPTO_BUILD_TESTS=ON
+cmake --build build-found
+ctest --test-dir build-found -R aegis        # 4/4
+ctest --test-dir build-found                 # 33/34, см. check_portability
+F:/System/Python/python.exe tests/verify_foundation.py --repo .
+F:/System/Python/python.exe tests/check_portability.py --selftest build-found
+```
+
+---
+
 ## 36. Итоговый git diff summary
 
 ```
@@ -1245,6 +1473,23 @@ Commit и push не выполнялись — разрешения владел
 шим, лицензия и манифест). Документация (`README.md`,
 `THIRD_PARTY_NOTICES.md`, этот отчёт, `audits/FOUNDATION-BLOCKERS-2026-12-05.md`)
 входит в тот же коммит. Push не выполнялся.
+
+RD-5 (AEGIS-256, 2026-12-06) — код-часть одним логическим коммитом `5cdb906`
+`feat(foundation): add AEGIS-256 with an isolated libsodium oracle (RD-5)`;
+замер по `git diff --cached --numstat` перед коммитом: **41 путь, +6 900 / −2**.
+Внутри: 10 файлов импорта `src/foundation/upstream/aegis/` (включая манифест и
+дифф), 3 файла обвязки `src/foundation/wrappers/aegis/` (52 + 162 + 229 строк),
+16 файлов + манифест оракула `tests/oracle/libsodium-aegis/`, 3 файла
+`tests/foundation/data/aegis/` (генератор 339 строк, срез RFC 10032
+`rfc10032-aegis256.txt` 4 973 байта, сгенерированный `kat_aegis256.h`), `test_aegis.c` (726),
+`test_oracle_libsodium_aegis.c` (442), правки `CMakeLists.txt` (+110),
+`src/crypto.c` (+20), `tests/test_crypto.c` (+2/−1) и
+`tests/check_portability.py` (+41, двусторонний контроль `REAL_BUILD_CONTROLS`).
+Отрицательных изменений в существующем коде нет, кроме счётчика реестра.
+Документация (этот отчёт, `README.md`, `THIRD_PARTY_NOTICES.md`,
+`audits/STAGE4-RD456-RESEARCH-2026-12-05.md`,
+`audits/OWNER-DECISIONS-RD-2026-12-05.md`) — отдельным коммитом ниже.
+Push не выполнялся; `src/kernels/**` и PQ-репозиторий не изменялись.
 
 ---
 
@@ -1309,7 +1554,7 @@ NOT RUN — проверка не выполнялась; NOT APPLICABLE — п�
 | xchacha20 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | xchacha20-poly1305 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
 | aes-*-gcm-siv | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
-| aegis256 | — | — | — | NOT RUN | NOT RUN | NOT RUN | BLOCKED |
+| aegis-256 | aegis-aead/aegis-bitsliced | `1ac46c4868b749d6…` (MIT) | `src/foundation/upstream/aegis/` + `src/foundation/wrappers/aegis/cf_aegis.c` (патч CL-AEGIS-01) | PASS | PASS | NOT RUN | INTEGRATED (2026-12-06) |
 | xxh32, xxh64, xxh3-64, xxh3-128 | xxHash | c87183a77d67f7… (v0.8.4) | `src/foundation/wrappers/xxhash/cf_xxhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | rapidhash | Nicoshev/rapidhash | bc4b4baa48a15f… (tag rapidhash_v3) | `src/foundation/wrappers/rapidhash/cf_rapidhash.c` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
 | crc32 | libcrc (только генератор таблицы, RD-7) | `7719e2112a9a…` (v2.0-34), импорт байт-в-байт, в сборку не входит | `src/foundation/wrappers/crc/cf_crc.c` + `cf_crc32_table.h` | PASS | PASS | NOT RUN | INTEGRATED (2026-12-05) |
@@ -1335,13 +1580,15 @@ wrapper-слое и отсутствие не-портящейся ветки в
 ## Итог
 
 Foundation собран, воспроизводится и проходит собственные проверки; реализовано
-55 утверждённых ID из реестра (58 записей вместе с тремя PQ). Заблокированы
-6 идентификаторов в 4 строках матрицы (xchacha20, xchacha20-poly1305,
-aes-128/192/256-gcm-siv, aegis256); sha512-224 и sha512-256 выведены из
+56 утверждённых ID из реестра (59 записей вместе с тремя PQ). Заблокированы
+5 идентификаторов в 3 строках матрицы (xchacha20, xchacha20-poly1305 и
+aes-128/192/256-gcm-siv); `aegis-256` закрыт RD-5 и импортирован 2026-12-06
+(раздел 35.5); sha512-224 и sha512-256 выведены из
 планируемого состава решением RD-3 (2026-12-05) и больше не считаются
 разрывом; позиция стадии 3 по RD-8 (crc64-xz) закрыта 2026-12-05 вместе с
-crc32/crc32c (RD-7). Дифференциальный оракул закрывает шесть операций Monocypher (RD-1) и
-crc64-xz против XZ (RD-8), но не остальные строки реестра; обязательная
+crc32/crc32c (RD-7). Дифференциальный оракул закрывает шесть операций Monocypher (RD-1),
+crc64-xz против XZ (RD-8) и AEGIS-256 против soft-бэкенда libsodium (RD-5), но
+не остальные строки реестра; обязательная
 проверка CT для Foundation не выполнена ни для одного компонента слоя.
 По критерию §24 статус — **PARTIAL**:
 завершённым Foundation объявлять нельзя.

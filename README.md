@@ -141,22 +141,32 @@ identifiers. The set built in this tree, by registry type:
 | `kdf` | `blake3-derive-key` |
 | `pbkdf` | `argon2id` (Raw derive, PHC encode and PHC verify) |
 | `cipher` | `aes-128`, `aes-192`, `aes-256` (single-block) |
-| `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128` |
+| `aead` | `aes-128-gcm`, `aes-192-gcm`, `aes-256-gcm`, `ascon-aead128`, `aegis-256`, `chacha20-poly1305` |
 | `fast_hash` | `xxh32`, `xxh64`, `xxh3-64`, `xxh3-128`, `rapidhash` — non-cryptographic, class N: no constant-time claim, no secret input is expected (owner decisions RD-2 and RD-9); `rapidhash` is one-shot only, because the pinned upstream revision has no streaming interface |
 | `checksum` | `crc32`, `crc32c`, `crc64-xz` — unkeyed error-detection codes, class N: no constant-time claim and no secret input is expected (owner decisions RD-7 and RD-8). All three are one-shot and streaming, the tables are frozen `static const` words with no runtime generation and no initialization, and the catalogue parameters (polynomial, init, xorout, refin/refout, check value) are readable back from the descriptor. `crc64-xz` processes four bytes per step from a 4 x 256 slice-by-4 table |
 
 Landed on 2026-12-05: `crc32`, `crc32c` (RD-7), `crc64-xz` (RD-8) and
-`rapidhash` (RD-9). `aes-128-gcm-siv` and `aes-256-gcm-siv` are EXCLUDED from the
+`rapidhash` (RD-9). Landed on 2026-12-06: `aegis-256` (RD-5).
+`aes-128-gcm-siv` and `aes-256-gcm-siv` are EXCLUDED from the
 planned composition by RD-4 (2026-12-06): every portable-C source of AES-GCM-SIV
 reads AES and POLYVAL tables indexed by secret data (D-4), and the isolated
 AWS-LC subset cannot be linked without TLS, mutexes and once-controls; the full
 RFC 8452 KAT was not reproduced. `aes-192-gcm-siv` is not offered at all — the
 considered upstream rejects a 24-byte key (`lib/src/aes_gcmsiv.c:163`) and
 RFC 8452 defines only the 128- and 256-bit variants. Still BLOCKED until the
-approved integrations land are `xchacha20`, `xchacha20-poly1305` (RD-6) and
-`aegis256` (RD-5); `sha512-224` and `sha512-256` are EXCLUDED from the planned
-composition by RD-3 (2026-12-05) and are no longer counted as a coverage gap. The
-rows and reasons are in `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
+approved integrations land are `xchacha20` and `xchacha20-poly1305` (RD-6);
+`aegis-256` (RD-5) landed on 2026-12-06; `sha512-224` and `sha512-256` are
+EXCLUDED from the planned composition by RD-3 (2026-12-05) and are no longer
+counted as a coverage gap. The rows and reasons are in
+`audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §5.
+`aegis-256` is the RFC 10032 variant with a 32-byte key, a 32-byte nonce and the
+detached and combined forms of all four one-shot operations. It produces a
+256-bit tag and accepts a 128-bit or 256-bit tag for verification: the two
+lengths are different folds of the state, not truncations of one another, so the
+accepted set is exactly `{16, 32}` and any other length is refused as
+`CRYPTO_ERR_INVALID_ARG` rather than passed to the kernel — an upstream encrypt
+call with, say, `maclen = 20` silently writes an all-zero tag and reports
+success (`src/aegis256.c:400-402`).
 Integrated from HACL* are `sha224`…`sha512`, `sha3-*`, `shake*`, `hmac-*`,
 `hkdf-*`, `chacha20`, `poly1305` and `chacha20-poly1305`. See
 `audits/FOUNDATION-BLOCKERS-2026-12-05.md` for what each blocker needs. A Foundation-OFF build registers the three
