@@ -1,0 +1,127 @@
+{
+  "schema_version": 3,
+  "component": "aegis",
+  "upstream": "aegis-aead/aegis-bitsliced (bitsliced AEGIS, libsodium-style crypto_aead API)",
+  "url": "https://github.com/aegis-aead/aegis-bitsliced",
+  "version": null,
+  "revision": "1ac46c4868b749d67221ef8bc76977705a333389",
+  "archive_sha256": "465ba480e2dc224443ec5f1277e1021abbd2d432c5ec62beaf742615e825858c",
+  "license": "MIT",
+  "namespace_mechanism": "no upstream namespacing mechanism exists (D-7 step a unavailable), so the mechanism is a project-supplied header forced into every translation unit of this component: -include cf_aegis_namespace.h (src/foundation/wrappers/aegis/). It contains ten #define lines, the exact set of link-visible globals the two imported TUs export (measured with nm --defined-only -g on the objects built at 1ac46c4868b749d67221ef8bc76977705a333389: eight aegis256_* functions from src/aegis256.c plus aegis_verify_16/aegis_verify_32 from src/common.c). Each becomes cf_aegis_upstream_<name>; the cf_ prefix is what tests/check_static_link.py requires, so no entry in tests/static_link_baseline.json is needed. The upstream spelling is deliberately not kept (aegis256_encrypt) and not shortened to cf_aegis256_encrypt: the wrapper's own public API uses cf_aegis256_encrypt_detached and friends with the CryptoLab argument contract, the wrapper TU includes this header too, and a shorter macro would rewrite the wrapper's own declarations into a type conflict. Everything else needs no entry: AesBlock/AesBlocks/AesBlocksBytes/Vec are typedefs, the macros (RATE, ALIGNMENT, CRYPTO_ALIGN, LOAD32_LE, aegis256_KEYBYTES, ...) expand before the linker sees them, and the internal functions (aegis256_init, aegis256_enc, aegis256_mac, aegis_round, ...) are static and emit no symbol. The headers for the three variants that are not imported (aegis128l.h, aegis128x2.h, aegis256x2.h) declare symbols whose definitions are not in the build, so they contribute nothing to link; their names would be renamed too if a future import defined them. The chosen prefix also stays clear of libsodium's public crypto_aegis256_* family, which the test-only differential oracle links against.",
+  "portability": "portable scalar C, with the one hardware-accelerated path of this variant switched off by the build configuration (D-8 as revised by the owner on 2026-12-05). The AES core is bitsliced over uint32_t arrays, so it contains no secret-dependent table lookup and no intrinsic header: the S-box is computed with boolean expressions on the bit-slices, which is why this candidate was selected over libaegis and AWS-LC for the D-4 requirement (audits/FOUNDATION-BLOCKERS-2026-12-05.md section 8.2). What the upstream file does carry is a vectorized S-box alternative: src/aes-bs8.h:25-31 enables SBOX_VECTORIZED only when the compiler is Clang or GCC >= 12, NATIVE_LITTLE_ENDIAN is defined, one of __SSE2__/__ARM_NEON__/__ALTIVEC__/__wasm_simd128__ is defined and AEGIS_NO_VECTOR_SBOX is NOT defined; the branch then pulls in Vec = __attribute__((vector_size(16))) and __builtin_shufflevector. The build defines AEGIS_NO_VECTOR_SBOX for this component (CMake: crypto_foundation_component(aegis ... DEFINES AEGIS_NO_VECTOR_SBOX)), which is a build requirement rather than a licence to ignore the branch: it is also what makes the imported objects independent of the host ISA, and tests/check_portability.py re-derives the preprocessed view from compile_commands.json and fails if a vectorized computation survives. Without the define an x86-64 build would select it, so the direction is proven on this very file rather than on a fixture: tests/check_portability.py --selftest preprocesses src/foundation/upstream/aegis/src/aegis256.c twice (REAL_BUILD_CONTROLS) and requires the gate to report a finding without -DAEGIS_NO_VECTOR_SBOX ('hardware intrinsic in the active code' at src/aes-bs8.h:35, the __attribute__((vector_size(16))) typedef) and to report none with it. Measured 2026-12-06: both directions PASS, and a hand-run of the gate on a compile command with the define removed gave 2 problems, 0 with it. Remaining platform text in the imported files, all inert in the active configuration: src/common.c:19 keeps upstream's empty-template optimizer barrier __asm__(\"\" : \"+r\"(d) :), permitted by the revised D-8 and counted rather than rejected (it is the only assembler in the component and carries no instruction); src/common.h:32 and src/include/aegis.h:14 choose __declspec(align(x)) only for __INTEL_COMPILER or _MSC_VER, while GCC and Clang take the __attribute__((aligned(x))) branch, which is what the 16/32-byte AesBlock/AesBlocks alignment in this build comes from; src/include/aegis.h:5-10 neutralises __attribute__ only when neither __clang__ nor __GNUC__ is defined, so it never engages here; src/common.h:26 and :22 test __BYTE_ORDER__/__ORDER_LITTLE_ENDIAN__ to define NATIVE_LITTLE_ENDIAN, which only selects memcpy-vs-byte-wise loading in load32_le/store32_le and is not a hardware backend. src/aegis256.c:3 includes <stdlib.h> but the tree contains no allocator call, no abort(), no exit() and no assert(). Imported as 9 source/header files plus LICENSE (2052 + 23 lines); the 163 lines of the three unused variant headers (aegis128l.h, aegis128x2.h, aegis256x2.h) are kept because src/include/aegis.h includes them and D-8 asks for the original upstream tree, not because their algorithms are offered -- only aegis256 is registered. Not imported: src/aegis128l.c, src/aegis128x2.c, src/aegis128x2_64.c, src/aegis256x2.c, src/aegis256x2_64.c (other variants), src/aes-bs16.h and src/aes-bs8x2.h (used only by those variants), build.zig and src/test/ (Zig harness), .clang-format, .gitignore, README.md.",
+  "allocation": {
+    "alloc_policy": "none: the imported aegis256.c/common.c contain no malloc/calloc/realloc/free reference at all (grep over both TUs finds only memcpy and memset); D-0 permits upstream allocation but this component does not use it, so the wrapper has no allocation-shaped failure to map",
+    "oom_channel": "not used: nothing can fail to allocate, so CRYPTO_ERR_MEMORY is unreachable from cf_aegis256_* and the header says so explicitly",
+    "ownership": "every buffer is caller-provided and caller-owned; upstream writes only through the pointers it is given (ct/c, mac/tag, m) and keeps no pointer past return -- the only state is the caller-visible stack frame holding AesBlocks plus the local pad",
+    "lifecycle": "one-shot: aegis256_encrypt/decrypt run init -> absorb AD -> enc/dec -> mac -> final in the call and expose no context object, so no CF_*_CTX_* macro, no ctx_* entry point and no CRYPTO_CAP_STREAMING/RESET/CLONE is offered",
+    "freeing": "nothing to free: no upstream deallocation entry point exists and the caller is never asked to release anything",
+    "partial_init_handling": "no initialization function exists and none is required; the state array is fully written by aegis256_init before any absorb step reads it",
+    "secret_scrubbing": "PARTIAL by upstream: aegis256_init/aegis256_final memset the state (src/aegis256.c:65, :193) and the decrypt path zeroes the plaintext on tag mismatch (:552-554), but the local AesBlocks copies made by aegis256_enc/aegis256_dec/aegis256_absorb and the pad buffer of aegis256_encdeclast/aegis256_declast are left on the stack when the function returns, and the key/nonce are not scrubbed. The wrapper scrubs its own output spans on failure (ct+tag on an encrypt-side internal error, the plaintext span on verification failure); residual stack residue is a documented limitation of this upstream, recorded in the wrapper header and in audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md",
+    "resource_limits": "no internal cap: lengths are size_t and the only bound is the caller address space, so CF_AEGIS256_MAX_DATA is SIZE_MAX. The combined form needs pt_len + 32, which the wrapper computes through cf_add_overflow_u64 so a saturating length cannot silently truncate the tag region"
+  },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/aegis-aead/aegis-bitsliced/archive/1ac46c4868b749d67221ef8bc76977705a333389.tar.gz",
+    "bundle": "aegis.tar.gz",
+    "method": "commit archive of the full 40-hex revision, not a branch snapshot: the archive URL is reproducible by hash and the bundle root directory is aegis-bitsliced-1ac46c4868b749d67221ef8bc76977705a333389. The earlier candidate reading used the master-HEAD tarball (aegis-bs.tar.gz, 3bde017032f78b2e6df33e9d3e2f6425bc9a02ece17c4a35de4b33cf364bab67); RD-5 item 4 requires a full SHA, so the pin is this archive. The HEAD tree and the pinned tree agree for every imported member (verified by comparing the two extractions), so no source content changed in the re-pin.",
+    "verified_on": "2026-12-06",
+    "version_note": "the repository publishes no release tags for this tree; the authoritative pin is the full commit SHA in revision.",
+    "evidence": "per-member sha256 comparison over the bundle: 10 of 10 imported files match the sha256_upstream values recorded here, 0 mismatches (2026-12-06). Bundle bytes 28206, digest 465ba480e2dc224443ec5f1277e1021abbd2d432c5ec62beaf742615e825858c.",
+    "archive_bytes": 28206
+  },
+  "patches": [
+    {
+      "id": "CL-AEGIS-01",
+      "patch_file": "PATCHES/CL-AEGIS-01-optblocker-local.diff",
+      "sha256_patch": "fbbd4fc392f932478753d4d3e1022080d39ee2dd42d7b8f4381c79c6f0fec3ff",
+      "files": [
+        "src/common.c"
+      ],
+      "reason": "Move the single mutable global of the imported tree, 'static volatile uint16_t optblocker_u16;' (src/common.c:6 upstream), into aegis_verify_n() as 'const volatile uint16_t optblocker_u16 = 0U;'. tests/check_globals.py forbids any defined data symbol in .data/.bss/.tls of a shipped library object, including imported upstream objects, so the file-scope definition is the one thing that cannot be imported as it stands. The value is never assigned anywhere in the repository (grep over the whole upstream tree: the only other mentions are the definition and the two reads in aegis_verify_n) and it is never exported, so it is a pure optimization blocker whose only contract is 'an opaque volatile uint16_t that the compiler cannot constant-fold'. The local keeps that: volatile makes every read an actual load, const removes any remaining doubt that it could change, and it is initialised to the same zero the file-scope definition was guaranteed to hold. The protective semantics were re-derived from the optimized code rather than argued: aegis_verify_n still folds the comparison into a volatile uint16_t d, still passes it through the upstream empty-template __asm__ barrier, still computes d-1 and (d >> 13) ^ optblocker_u16 >> 2 with no branch on the difference. Disassembly of both variants (GCC 16.2 and Clang, -O1/-O2/-O3/-Os, plus GCC -flto through the ltrans object and Clang -flto -fuse-ld=lld) shows the load of the blocker surviving whole-program optimization -- 'xorw 12(%rsp), %ax' in the GCC LTO object -- and no conditional branch whose condition depends on the compared bytes; the only jcc in the function bodies are the loop bounds (cmp $16/cmp $32 against the length register) and, at -O3, the loops are fully unrolled with no jcc at all. The RFC 10032 KAT output is byte-identical between the pristine and the patched tree. Applying the patch also removes the last writable symbol from the objects (nm of the patched common.c object: two text symbols, no b/d). This is a 1-line semantic-neutral localization, not a change to the algorithm: no hunk touches a round function, a constant or a control-flow decision in the cipher.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256_upstream": "f8a51cc4da0d12d2323a80fe5434309a33cb34c26d643bd24c64ff3dc4c6af7c",
+      "sha256_final": "f8a51cc4da0d12d2323a80fe5434309a33cb34c26d643bd24c64ff3dc4c6af7c",
+      "status": "identical"
+    },
+    {
+      "path": "src/aegis256.c",
+      "upstream_path": "src/aegis256.c",
+      "sha256_upstream": "e520c6b29ce0a190adbc2eed3739ac96a409831d947a76100a71dffe1709b913",
+      "sha256_final": "e520c6b29ce0a190adbc2eed3739ac96a409831d947a76100a71dffe1709b913",
+      "status": "identical",
+      "note": "the only imported cipher TU; the -Wunused-variable/-Wunused-function reports under -DAEGIS_NO_VECTOR_SBOX come from the disabled vectorized-S-box branches and the unused variant helpers, and upstream flags do not use -Werror"
+    },
+    {
+      "path": "src/aes-bs8.h",
+      "upstream_path": "src/aes-bs8.h",
+      "sha256_upstream": "5be8e65d6706a0a83e425744cc5311e2fc88718158fc08e4fffa5fc356f80b98",
+      "sha256_final": "5be8e65d6706a0a83e425744cc5311e2fc88718158fc08e4fffa5fc356f80b98",
+      "status": "identical",
+      "note": "bitsliced AES-128 core (8 slices of uint32_t); SBOX_VECTORIZED at :25-31 is switched off by AEGIS_NO_VECTOR_SBOX, so the Vec/__builtin_shufflevector path below it is not part of the active configuration"
+    },
+    {
+      "path": "src/common.c",
+      "upstream_path": "src/common.c",
+      "sha256_upstream": "729628d356df0d87a924ec494e77e766a841be0f0361079bbfd8d8e372e0cec0",
+      "sha256_final": "b1d3afd55fe5e7c95c642099ca608562373acc8b9d88ec799d92a34a0d535b01",
+      "status": "patched",
+      "patch_ids": [
+        "CL-AEGIS-01"
+      ],
+      "note": "verified reproducible: git apply -p1 of PATCHES/CL-AEGIS-01-optblocker-local.diff onto the pristine bundle member yields byte-identical src/common.c (b1d3afd55fe5e7c9...)"
+    },
+    {
+      "path": "src/common.h",
+      "upstream_path": "src/common.h",
+      "sha256_upstream": "932ba5a641777317a5e784c92daba3b39602edd51505275cc7bd9230994b221f",
+      "sha256_final": "932ba5a641777317a5e784c92daba3b39602edd51505275cc7bd9230994b221f",
+      "status": "identical"
+    },
+    {
+      "path": "src/include/aegis.h",
+      "upstream_path": "src/include/aegis.h",
+      "sha256_upstream": "61da79d7fe7610977b35c2c1da4a09f2188a63b7afaa67a9256b0e2864c6661e",
+      "sha256_final": "61da79d7fe7610977b35c2c1da4a09f2188a63b7afaa67a9256b0e2864c6661e",
+      "status": "identical",
+      "note": "required by the include graph: aegis256.c includes it and it in turn includes the three variant headers; it also declares aegis_verify_16/32"
+    },
+    {
+      "path": "src/include/aegis256.h",
+      "upstream_path": "src/include/aegis256.h",
+      "sha256_upstream": "3b8120939d45ae783cce1b15c03e4ae4e73258dfa50f7d370782d3ee543661f3",
+      "sha256_final": "3b8120939d45ae783cce1b15c03e4ae4e73258dfa50f7d370782d3ee543661f3",
+      "status": "identical",
+      "note": "the prototype source for the wrapper; KEYBYTES 32, NPUBBYTES 32, ABYTES_MIN 16, ABYTES_MAX 32 are pinned against cf_aegis.h by _Static_assert in cf_aegis.c"
+    },
+    {
+      "path": "src/include/aegis128l.h",
+      "upstream_path": "src/include/aegis128l.h",
+      "sha256_upstream": "f50395d8074b1b5e4cdcc3f76dbb2dd2d8ab26126206a2165a77f4c09e38a06f",
+      "sha256_final": "f50395d8074b1b5e4cdcc3f76dbb2dd2d8ab26126206a2165a77f4c09e38a06f",
+      "status": "identical",
+      "note": "pulled in by aegis.h; declares symbols that are not defined in this build and are not registered"
+    },
+    {
+      "path": "src/include/aegis128x2.h",
+      "upstream_path": "src/include/aegis128x2.h",
+      "sha256_upstream": "2ac18190af4add19af552fe4895a97016e3129ce1f37e01273a50dd9d5bd19b8",
+      "sha256_final": "2ac18190af4add19af552fe4895a97016e3129ce1f37e01273a50dd9d5bd19b8",
+      "status": "identical",
+      "note": "pulled in by aegis.h; declares symbols that are not defined in this build and are not registered"
+    },
+    {
+      "path": "src/include/aegis256x2.h",
+      "upstream_path": "src/include/aegis256x2.h",
+      "sha256_upstream": "ab3527acd01b2b04014d1103f13c942b3351a2639427e21bdd82eef79681e3eb",
+      "sha256_final": "ab3527acd01b2b04014d1103f13c942b3351a2639427e21bdd82eef79681e3eb",
+      "status": "identical",
+      "note": "pulled in by aegis.h; declares symbols that are not defined in this build and are not registered"
+    }
+  ]
+}

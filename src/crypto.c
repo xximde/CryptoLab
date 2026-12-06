@@ -14,6 +14,7 @@
 #include "crypto.h"
 #include "sizes.h"
 #ifdef CRYPTO_FOUNDATION
+#include "foundation/wrappers/aegis/cf_aegis.h"
 #include "foundation/wrappers/argon2/cf_argon2.h"
 #include "foundation/wrappers/ascon/cf_ascon.h"
 #include "foundation/wrappers/bearssl/cf_bearssl.h"
@@ -274,6 +275,25 @@ static const crypto_algorithm crypto_registry[] = {
             .capabilities = CF_ASCON_AEAD128_CAPS,
             .encrypt_combined = cf_ascon_aead128_encrypt_combined,
             .decrypt_combined = cf_ascon_aead128_decrypt_combined,
+        },
+    },
+    {
+        .name = "aegis-256",
+        .type = CRYPTO_ALG_AEAD,
+        .aead = {
+            .key_size = CF_AEGIS256_KEY_SIZE,
+            .nonce_size = CF_AEGIS256_NONCE_SIZE,
+            .tag_size = CF_AEGIS256_TAG_SIZE,
+            .min_tag_size = CF_AEGIS256_TAG_SIZE_MIN,
+            .max_tag_size = CF_AEGIS256_TAG_SIZE,
+            .max_plaintext_size = CF_AEGIS256_MAX_DATA,
+            .max_ad_size = CF_AEGIS256_MAX_DATA,
+            .nonce_policy = CRYPTO_NONCE_UNIQUE_REQUIRED,
+            .capabilities = CF_AEGIS256_CAPS,
+            .encrypt_detached = cf_aegis256_encrypt_detached,
+            .decrypt_detached = cf_aegis256_decrypt_detached,
+            .encrypt_combined = cf_aegis256_encrypt_combined,
+            .decrypt_combined = cf_aegis256_decrypt_combined,
         },
     },
     {

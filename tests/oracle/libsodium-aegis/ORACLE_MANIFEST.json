@@ -1,0 +1,166 @@
+{
+  "schema_version": 3,
+  "component": "libsodium-aegis256-oracle",
+  "scope": "test-only",
+  "upstream": "jedisct1/libsodium",
+  "url": "https://github.com/jedisct1/libsodium",
+  "version": null,
+  "version_note": "a master snapshot, not a tagged release. The newest ChangeLog entry in the pinned tree is \"Version 1.0.22\", and configure.ac carries SODIUM_LIBRARY_VERSION_MAJOR=26, MINOR=4, so the tree is at or after 1.0.22; no claim is made about which tag it corresponds to, because the pin is the commit SHA in revision, which is what owner requirement 4 of RD-5 asks for. AEGIS-256 exists in this tree, which is the only version fact that matters for the oracle.",
+  "revision": "77e1ce5d6dee871c49ef211222ba18ef0c486bda",
+  "revision_note": "full 40-character commit SHA of the tree the archive was taken from (owner requirement 4 of the RD-5 ruling: master/HEAD and abbreviated SHAs are not sufficient). Archive sha256 58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0, 2269372 bytes, single top-level directory named after that SHA. Re-verified on 2026-12-06 by reading each imported path out of the archive and comparing its SHA-256 and byte count with the copy under this directory: all 16 entries match the digests recorded below.",
+  "local_source": ".scratch/g4/research/libsodium-77e1ce5d6dee871c49ef211222ba18ef0c486bda @ 77e1ce5d6dee871c49ef211222ba18ef0c486bda (the same revision RD-6 pins for the XChaCha import, so one upstream snapshot backs both test and library work)",
+  "license": "ISC License, Copyright (c) 2013-2026 Frank Denis — the licence text is the pinned LICENSE file reproduced verbatim in this directory (sha256 recorded below, 823 bytes, 18 lines). Verified by reading the file, not from memory: libsodium is ISC, not Apache-2.0.",
+  "owner_decision": "D-3 (external differential oracle, test subsystem only), RD-5 owner requirement 5",
+  "import": {
+    "method": "verbatim copy of the pinned upstream files under their upstream relative paths; no edit, no rename, no prefix rewrite, no reformatting. The directory mirrors src/libsodium inside this oracle directory so the upstream #include spellings resolve without touching the sources. No CryptoLab-authored file lives in this tree: unlike the xz-crc64 oracle, nothing here needs a shim, because the soft backend's own include closure is complete once the include directories are given (see build).",
+    "verified_on": "2026-12-06",
+    "verification": "SHA-256 and byte count of each imported file compared three ways: the entry inside the pinned archive, the file on disk in this directory, and the digest recorded here. 16 of 16 identical. scripts/verify_sha256.py re-checks every tests/oracle/*/ORACLE_MANIFEST.json on each run (CTest check_sha256).",
+    "files": [
+      {
+        "path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.c",
+        "upstream_path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.c",
+        "sha256": "f82ad90b301472a1bfb798a2efbac65ea322ae2b94deea6b5bb52905a84dc43b",
+        "bytes": 1636
+      },
+      {
+        "path": "src/libsodium/crypto_aead/aegis256/aegis256_common.h",
+        "upstream_path": "src/libsodium/crypto_aead/aegis256/aegis256_common.h",
+        "sha256": "7fd002b1443218a301484e0caaf5f33d1de798b9eedc0ad9f6e64521d7439287",
+        "bytes": 7159
+      },
+      {
+        "path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.h",
+        "upstream_path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.h",
+        "sha256": "b4cad78e3f710733c78e6a281bb30b42c1510aab3de64081cf64d03434f96ef4",
+        "bytes": 155
+      },
+      {
+        "path": "src/libsodium/crypto_aead/aegis256/implementations.h",
+        "upstream_path": "src/libsodium/crypto_aead/aegis256/implementations.h",
+        "sha256": "c7ad0ef9ace4592dbeef2b2f19f4c789fd996fe0b6345c889cb0096516dbeb79",
+        "bytes": 659
+      },
+      {
+        "path": "src/libsodium/crypto_core/softaes/softaes.c",
+        "upstream_path": "src/libsodium/crypto_core/softaes/softaes.c",
+        "sha256": "1d4f4b11e4619040c8714a55aca675882803e669f261fcf275f1387e0ea11904",
+        "bytes": 41827
+      },
+      {
+        "path": "src/libsodium/crypto_verify/verify.c",
+        "upstream_path": "src/libsodium/crypto_verify/verify.c",
+        "sha256": "19539ba6a8485f602216a9728f72eb82c5eda6186eb8926758f17f50310bd4e8",
+        "bytes": 2407
+      },
+      {
+        "path": "src/libsodium/include/sodium/core.h",
+        "upstream_path": "src/libsodium/include/sodium/core.h",
+        "sha256": "692c9a03eb49591a3ccacbef293f473c619cc86ef5dd4776a6e2e4321426fb07",
+        "bytes": 391
+      },
+      {
+        "path": "src/libsodium/include/sodium/crypto_aead_aegis256.h",
+        "upstream_path": "src/libsodium/include/sodium/crypto_aead_aegis256.h",
+        "sha256": "112b4b9540fc65ed37dbab20285ea3da3e4c827d26792d5bf046e0c2c92978f8",
+        "bytes": 3617
+      },
+      {
+        "path": "src/libsodium/include/sodium/crypto_verify_16.h",
+        "upstream_path": "src/libsodium/include/sodium/crypto_verify_16.h",
+        "sha256": "d3b4fbea4b6d2bf23a9a079939a181625be76a006af129732af86bf4b544456c",
+        "bytes": 419
+      },
+      {
+        "path": "src/libsodium/include/sodium/crypto_verify_32.h",
+        "upstream_path": "src/libsodium/include/sodium/crypto_verify_32.h",
+        "sha256": "6ea1ea855b691a2b08510afe74f893d4ff44e40b14501d774d1a73dd79ad4e73",
+        "bytes": 419
+      },
+      {
+        "path": "src/libsodium/include/sodium/crypto_verify_64.h",
+        "upstream_path": "src/libsodium/include/sodium/crypto_verify_64.h",
+        "sha256": "9736126e6d38864b7c2aa0edf0075e3f6b1fe485a060067ce8c06afb340171a8",
+        "bytes": 419
+      },
+      {
+        "path": "src/libsodium/include/sodium/export.h",
+        "upstream_path": "src/libsodium/include/sodium/export.h",
+        "sha256": "acc6ee537f831d535b0607be90f05150103765b7ca82170fd61a85bd5e6f73ff",
+        "bytes": 1347
+      },
+      {
+        "path": "src/libsodium/include/sodium/utils.h",
+        "upstream_path": "src/libsodium/include/sodium/utils.h",
+        "sha256": "c9a2e873da8d4c5fdfd004a821a2ec0550160d8b0bebd67517d53fe29d7269a8",
+        "bytes": 6649
+      },
+      {
+        "path": "src/libsodium/include/sodium/private/common.h",
+        "upstream_path": "src/libsodium/include/sodium/private/common.h",
+        "sha256": "9a652cc7be3ca2137e6126819bb403887c4d152b618be652be4708a618f18d3a",
+        "bytes": 6955
+      },
+      {
+        "path": "src/libsodium/include/sodium/private/softaes.h",
+        "upstream_path": "src/libsodium/include/sodium/private/softaes.h",
+        "sha256": "d61bc663029487f7f1aaefc740a0f81b2210d0d53bb32a17c42583031ff0c454",
+        "bytes": 2016
+      },
+      {
+        "path": "LICENSE",
+        "upstream_path": "LICENSE",
+        "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+        "bytes": 823
+      }
+    ]
+  },
+  "build": {
+    "include_directories": [
+      "src/libsodium/include",
+      "src/libsodium/include/sodium",
+      "src/libsodium/crypto_aead/aegis256"
+    ],
+    "compile_definitions": [
+      "CONFIGURED=1"
+    ],
+    "compile_definitions_note": "the only thing CONFIGURED changes in this closure is the #if !defined(_MSC_VER) && (!defined(CONFIGURED) || CONFIGURED != 1) #warning in src/libsodium/include/sodium/private/common.h:13. It selects no code, so defining it is build hygiene against a per-object warning and not a configuration change of the oracle. Recorded here because a preprocessed-output gate must be able to reproduce the active configuration exactly.",
+    "flags": "CRYPTO_FOUNDATION_UPSTREAM_FLAGS (D-8 revised: an imported tree keeps its own dialect)",
+    "known_warning": "src/libsodium/crypto_core/softaes/softaes.c:835 emits \"visibility attribute not supported in this configuration; ignored\" under MinGW GCC: upstream writes __attribute__((visibility(\"hidden\"))) on the table below. It changes no symbol value and no behaviour here; the object's own symbols are listed anyway and check_static_link.py is what keeps them out of a shipped artifact.",
+    "undefined_symbols_after_link": [
+      "memset"
+    ],
+    "undefined_symbols_note": "measured with nm on the three objects as built above: aegis256_soft.o has crypto_verify_16, crypto_verify_32, softaes_block_encrypt and memset undefined, the first three defined by the other two objects, so the whole oracle links against nothing but memset. softaes.o and verify.o have no undefined symbols at all. The oracle therefore needs no libsodium runtime, no randombytes, no sodium_init().",
+    "active_configuration_check": "check_portability.py scans the preprocessed output of files under src/kernels/ and src/foundation/upstream/ only, so a tree below tests/ is outside its scope by design. The portability evidence for this import was therefore taken directly: each of the three translation units was preprocessed with exactly the flags the oracle target uses (gcc -E -std=c11 -O2 -DCONFIGURED=1 plus the three include directories above) and the active output was searched. Result: no inline assembler of its own -- the HAVE_INLINE_ASM optimizer barriers in softaes.c and verify.c are inert because no config.h defines that macro; no SIMD of its own -- the SSE2 branch at crypto_verify/verify.c:27 needs HAVE_EMMINTRIN_H, which is not defined, and SSE2 is inside the x86-64 baseline in any case; no CPU dispatch -- the undefined symbols of the three objects are crypto_verify_16, crypto_verify_32, softaes_block_encrypt and memset, so sodium_runtime_has_* is never referenced. The two __asm__ and two _mm_ hits in the preprocessed output are MinGW's own <stdlib.h>/<crtdefs.h> declarations, above the oracle's first line, and the oracle calls neither."
+  },
+  "not_imported": [
+    "src/libsodium/crypto_aead/aegis256/aead_aegis256.c (sha256 a9251c6f7eb3a39d202a3111a1258232f80195fd946cbf3466f630d95361dd38, 5025 bytes): the public dispatch layer, which selects a backend at runtime and pulls in sodium_runtime_has_aesni()/has_armcrypto(). Hardware dispatch is exactly what D-8 keeps out of the active configuration, and the oracle has no need of a dispatcher: the test calls the soft backend through aegis256_soft_implementation.",
+    "src/libsodium/crypto_aead/aegis256/aegis256_aesni.c/.h (sha256 49907273342c35095b734bf423b42ca30b05d1d68afa3df513cc2650d66a1bf0 / e7ae8ef0622b05113d408f5afb73c1f2b5e98f30c70406d9dbc59881fce07d7a): the AES-NI backend, hardware-dependent by definition.",
+    "src/libsodium/crypto_aead/aegis256/aegis256_armcrypto.c/.h (sha256 8799b35e2805e06f1d197fbc1b4b2aed6e3c5b0c4f50e781049a1e7d0ce29a03 / b250dfaa6baf4e8ddcb5da334be1db5edf97fd5ac0c1d750c6877d59664ad95e): the ARM Crypto Extensions backend, same reason.",
+    "src/libsodium/include/sodium.h and the rest of the libsodium public umbrella: it drags in randombytes.h, sodium/version.h and the whole algorithm surface for no benefit; the soft backend's own include closure (12 headers, listed above) is complete on its own, verified with the preprocessor dependency list of all three translation units."
+  ],
+  "usage_constraints": {
+    "linkage": "the three upstream .c files are compiled into the crypto_oracle_libsodium_aegis OBJECT target, which only tests/foundation/test_oracle_libsodium_aegis.c links. No library, kernel or Foundation target references any file below tests/oracle/, so no shipped static or shared artifact can contain an oracle symbol; check_static_link.py reads the defined globals of every non-harness object in the build tree and fails with ORACLE-SYMBOL if any name listed below appears in one.",
+    "api": "the oracle never changes the public API and never feeds a known-answer value: the AEGIS-256 vectors of record stay the RFC 10032 ones in tests/foundation/data/aegis. The oracle's role is independence -- it answers the question whether the imported bitsliced kernel and a second, unreviewed-by-us implementation of the same RFC agree on inputs the published vectors do not cover.",
+    "symbols": [
+      "aegis256_soft_implementation",
+      "softaes_block_encrypt",
+      "softaes_block_decrypt",
+      "softaes_block_encryptlast",
+      "softaes_block_decryptlast",
+      "softaes_expand_key128",
+      "softaes_expand_key256",
+      "softaes_inv_mix_columns",
+      "softaes_invert_key_schedule128",
+      "softaes_invert_key_schedule256",
+      "_aes_lut",
+      "crypto_verify_16",
+      "crypto_verify_32",
+      "crypto_verify_64",
+      "crypto_verify_16_bytes",
+      "crypto_verify_32_bytes",
+      "crypto_verify_64_bytes"
+    ],
+    "collision_note": "every one of these names is absent from the shipped objects of both compilers as built on 2026-12-06. crypto_verify_* is the name most worth watching: the CryptoLab export surface is crypto_get_alg and crypto_get_algorithms only, and no wrapper defines a crypto_verify_* symbol, so the check is meaningful rather than vacuous. Note that RD-6's XChaCha import will need its own decision on these symbols: libsodium's own verify.c is a candidate there, and if the Foundation layer ever ships a definition of crypto_verify_16, this oracle must be renamed or dropped rather than allowed to satisfy the gate by omission.",
+    "tag_lengths": "libsodium's aegis256 soft backend takes the tag length as an argument and, like RFC 10032, defines 16 and 32 as two different folds of the state. This is the second independent implementation available for the 128-bit tag, which CryptoLab's own API cannot produce (the public encrypt has no tag-length argument), so the oracle is what corroborates the 128-bit half of requirement 6 beyond the four published vectors."
+  }
+}

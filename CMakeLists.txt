@@ -27,6 +27,7 @@ option(CRYPTO_STACK_USAGE "Emit -fstack-usage files and run the per-operation st
 option(CRYPTO_FOUNDATION "Build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG)" OFF)
 option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decision D-3)" OFF)
 option(CRYPTO_TEST_ORACLE_XZ_CRC64 "Link XZ's crc64_small.c into the test harness as the CRC-64/XZ differential oracle (never into the library; owner decisions D-3, RD-8)" ON)
+option(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS "Link libsodium's soft AEGIS-256 backend into the test harness as the AEGIS-256 differential oracle (never into the library; owner decisions D-3, RD-5 requirement 5)" ON)
 
 # Build configurations. The validation matrix requires every suite to run in
 # both Debug and Release, so the two names are declared here; the default stays
@@ -247,6 +248,31 @@ if(CRYPTO_TEST_ORACLE_XZ_CRC64)
     endif()
 endif()
 
+if(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS)
+    # D-3 + RD-5 owner requirement 5, same shape as the two oracles above. ON by
+    # default: the whole import is three upstream translation units, and an
+    # oracle that is configured off by default is a differential test that
+    # nobody runs, which would leave the bitsliced kernel corroborated only by
+    # the nine RFC 10032 vectors.
+    if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/libsodium-aegis/src/libsodium/crypto_aead/aegis256/aegis256_soft.c)
+        message(FATAL_ERROR
+            "CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON needs tests/oracle/libsodium-aegis/"
+            "src/libsodium/crypto_aead/aegis256/aegis256_soft.c (libsodium "
+            "77e1ce5d6dee871c49ef211222ba18ef0c486bda, test-only per D-3); the import is "
+            "pinned by tests/oracle/libsodium-aegis/ORACLE_MANIFEST.json. Use "
+            "-DCRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=OFF to build without it.")
+    endif()
+    if(NOT CRYPTO_FOUNDATION)
+        # No Foundation layer means no aegis-256 registry entry, so the oracle
+        # has no subject. Reported, not fatal, as with the crc64 case.
+        message(STATUS
+            "CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON has no effect without "
+            "CRYPTO_FOUNDATION=ON (aegis-256 is a Foundation registry entry); "
+            "the oracle is not built in this configuration.")
+        set(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS OFF)
+    endif()
+endif()
+
 # ---------------------------------------------------------------------------
 # Foundation component helper.
 #
@@ -364,6 +390,18 @@ if(CRYPTO_FOUNDATION)
         OWN_SOURCES src/foundation/wrappers/ascon/cf_ascon.c
         DEFINES crypto_aead_encrypt=cf_ascon_aead128_encrypt
                 crypto_aead_decrypt=cf_ascon_aead128_decrypt)
+
+    # RD-5: aegis-bitsliced, imported with AEGIS_NO_VECTOR_SBOX so the active
+    # configuration is the portable bitsliced scalar S-box (D-8), and with the
+    # one-line localization patch for the mutable optblocker_u16 (CL-AEGIS-01).
+    crypto_foundation_component(aegis
+        UPSTREAM_SOURCES
+            src/foundation/upstream/aegis/src/aegis256.c
+            src/foundation/upstream/aegis/src/common.c
+        OWN_SOURCES src/foundation/wrappers/aegis/cf_aegis.c
+        DEFINES AEGIS_NO_VECTOR_SBOX
+        INCLUDES src/foundation/upstream/aegis/src
+        UPSTREAM_FLAGS -include cf_aegis_namespace.h)
 
     crypto_foundation_component(bearssl
         UPSTREAM_SOURCES
@@ -490,6 +528,7 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/blake3
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/siphash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/ascon
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/aegis
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/bearssl
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/argon2
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xkcp
@@ -504,6 +543,7 @@ if(CRYPTO_FOUNDATION)
     # include them by bare name, so each data directory is on the include path.
     set(CRYPTO_FOUNDATION_DATA_INCLUDES
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/ascon
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/aegis
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/blake
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/hacl
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp
@@ -709,7 +749,7 @@ if(CRYPTO_BUILD_TESTS)
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
         # private entry point.
-        foreach(cf_suite blake argon2 ascon aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc)
+        foreach(cf_suite blake argon2 ascon aegis aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc)
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)
@@ -749,6 +789,30 @@ if(CRYPTO_BUILD_TESTS)
                 check --repo ${CMAKE_CURRENT_SOURCE_DIR})
             set_tests_properties(check_crc_tables PROPERTIES
                 LABELS "foundation;crc;tier1" TIMEOUT 120)
+        endif()
+
+        # RD-5: kat_aegis256.h is generated, not typed. check_aegis_vectors
+        # re-derives it from the byte-pinned RFC 10032 section A.3 slice and
+        # fails on any drift, so neither the header nor the source text can be
+        # edited into a smaller or reinterpreted vector set unnoticed. The second
+        # case runs the script's own negative controls: each mutation of the
+        # published text that could drop a vector, lose a "MUST return a
+        # verification failed" marker or shorten a field has to make the parser
+        # refuse, and a control whose anchor is gone counts as a failure, so a
+        # reworded RFC cannot pass by doing nothing.
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME check_aegis_vectors
+                COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/aegis/gen_aegis_vectors.py
+                check --repo ${CMAKE_CURRENT_SOURCE_DIR})
+            set_tests_properties(check_aegis_vectors PROPERTIES
+                LABELS "foundation;aegis;tier1" TIMEOUT 120)
+            add_test(NAME check_aegis_vectors_selftest
+                COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/aegis/gen_aegis_vectors.py
+                selftest)
+            set_tests_properties(check_aegis_vectors_selftest PROPERTIES
+                LABELS "foundation;aegis;tier1" TIMEOUT 120)
         endif()
 
         # RD-8 (owner decision D-3): XZ's own size-optimized CRC-64 module as the
@@ -815,6 +879,51 @@ if(CRYPTO_BUILD_TESTS)
             add_test(NAME test_oracle_monocypher COMMAND test_oracle_monocypher)
             set_tests_properties(test_oracle_monocypher PROPERTIES
                 LABELS "foundation;oracle;monocypher;tier1"
+                TIMEOUT 600)
+        endif()
+
+        # RD-5 owner requirement 5 (D-3): libsodium's own soft AEGIS-256 backend as
+        # the differential oracle for the bitsliced kernel. Test subsystem only, the
+        # same shape as the two blocks above: three upstream translation units go into
+        # their own OBJECT target, only test_oracle_libsodium_aegis.c links it, and
+        # check_static_link.py fails with ORACLE-SYMBOL if any name in
+        # tests/oracle/libsodium-aegis/ORACLE_MANIFEST.json reaches a shipped artifact.
+        # The sources are verbatim, so the include flags reproduce upstream's own
+        # layout rather than flattening the tree; CONFIGURED=1 only silences the
+        # #warning in sodium/private/common.h:13 and selects no code.
+        if(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS)
+            set(CRYPTO_ORACLE_LIBSODIUM_ROOT
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/libsodium-aegis/src/libsodium)
+            add_library(crypto_oracle_libsodium_aegis OBJECT
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/crypto_aead/aegis256/aegis256_soft.c
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/crypto_core/softaes/softaes.c
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/crypto_verify/verify.c)
+            target_include_directories(crypto_oracle_libsodium_aegis PRIVATE
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/include
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/include/sodium
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/crypto_aead/aegis256)
+            target_compile_definitions(crypto_oracle_libsodium_aegis PRIVATE CONFIGURED=1)
+            target_compile_options(crypto_oracle_libsodium_aegis PRIVATE
+                ${CRYPTO_FOUNDATION_UPSTREAM_FLAGS})
+
+            add_executable(test_oracle_libsodium_aegis
+                tests/foundation/test_oracle_libsodium_aegis.c)
+            target_link_libraries(test_oracle_libsodium_aegis PRIVATE crypto)
+            target_sources(test_oracle_libsodium_aegis PRIVATE
+                $<TARGET_OBJECTS:crypto_oracle_libsodium_aegis>)
+            target_include_directories(test_oracle_libsodium_aegis PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/aegis
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/aegis
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/crypto_aead/aegis256
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/include
+                ${CRYPTO_ORACLE_LIBSODIUM_ROOT}/include/sodium)
+            target_compile_options(test_oracle_libsodium_aegis PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_oracle_libsodium_aegis
+                     COMMAND test_oracle_libsodium_aegis)
+            set_tests_properties(test_oracle_libsodium_aegis PROPERTIES
+                LABELS "foundation;oracle;libsodium-aegis;aegis;tier1"
                 TIMEOUT 600)
         endif()
     endif()

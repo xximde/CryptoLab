@@ -462,6 +462,15 @@ CONTROLS = [
 # A barrier fixture only passes if the gate counts it: silence from a pattern
 # that never matched the spelling would otherwise look identical to a pass.
 COUNTED_BARRIERS = {"barrier.c", "barrier_kw.c", "barrier_mem.c"}
+# (source path, include dirs, define) for the same two-direction check against the
+# real imported tree: the hardware path of this component is switched off by a
+# build flag, so the gate has to prove that the flag is what keeps it off.
+REAL_BUILD_CONTROLS = [
+    ("src/foundation/upstream/aegis/src/aegis256.c",
+     ["src/foundation/upstream/aegis",
+      "src/foundation/upstream/aegis/src"],
+     "AEGIS_NO_VECTOR_SBOX"),
+]
 # (file, must_be_flagged) for the disassembly layer, proven by compiling.
 OBJ_CONTROLS = [
     ("obj_sse2.c", False),
@@ -585,6 +594,38 @@ def selftest(build_dir, compiler=None, objdump=None):
                   f"{' (expected a violation)' if not ok else ''}"
                   f"{' (expected silence)' if not ok and expect_clean else ''}")
             bad += 0 if ok else 1
+        # A backend that the build configuration disables has to be proven on the
+        # real imported file, not only on a fixture: without this, deleting the
+        # define from the component's CMake block would keep every synthetic
+        # control green while the shipped object grew a host-ISA path.
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for rel, incs, flag in REAL_BUILD_CONTROLS:
+            src = os.path.join(repo, *rel.split("/"))
+            if not os.path.isfile(src):
+                print(f"NOTE control: {rel} is not in this tree, the "
+                      f"{flag} direction was not exercised")
+                continue
+            args = [compiler, "-std=c11"]
+            for i in incs:
+                args += ["-I", os.path.join(repo, *i.split("/"))]
+            for defines, expect_clean in (([], False), (["-D" + flag], True)):
+                out = os.path.join(tmp, os.path.basename(rel) + ".i")
+                res = run(args + defines + ["-E", src, "-o", out])
+                if res.returncode != 0 or not os.path.isfile(out):
+                    print(f"FAIL control: {rel} [{flag or 'no define'}] "
+                          f"preprocess failed: {res.stderr.strip()[:160]}")
+                    bad += 1
+                    continue
+                with open(out, encoding="utf-8", errors="replace") as f:
+                    rows, _seen = active_lines(f.read(), src, [repo])
+                found = []
+                scan_active(rows, found)
+                ok = bool(found) != expect_clean
+                print(f"{'PASS' if ok else 'FAIL'} control: real source "
+                      f"{rel} {'with' if defines else 'without'} -D{flag} -> "
+                      f"{found[0][1] if found else 'clean'} (expected "
+                      f"{'clean' if expect_clean else 'a violation'})")
+                bad += 0 if ok else 1
         # An object the build produced but no recorded compile command explains
         # must be a failure: that is the shape a build change would use to slip a
         # source past the gate. FOUNDATION_MANIFEST.json has no field that can
