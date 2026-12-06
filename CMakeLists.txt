@@ -25,7 +25,7 @@ option(CRYPTO_SANITIZE_ADDRESS "Build library and tests with AddressSanitizer" O
 option(CRYPTO_SANITIZE_UNDEFINED "Build library and tests with UndefinedBehaviorSanitizer" OFF)
 option(CRYPTO_STACK_USAGE "Emit -fstack-usage files and run the per-operation stack analysis test" OFF)
 option(CRYPTO_FOUNDATION "Build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG)" OFF)
-option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decision D-3)" OFF)
+option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decisions D-3, RD-13 follow-up 2026-12-06)" ON)
 option(CRYPTO_TEST_ORACLE_XZ_CRC64 "Link XZ's crc64_small.c into the test harness as the CRC-64/XZ differential oracle (never into the library; owner decisions D-3, RD-8)" ON)
 option(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS "Link libsodium's soft AEGIS-256 backend into the test harness as the AEGIS-256 differential oracle (never into the library; owner decisions D-3, RD-5 requirement 5)" ON)
 
@@ -205,20 +205,33 @@ list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
 
 if(CRYPTO_TEST_ORACLE_MONOCYPHER)
     # D-3: an external differential oracle lives in the test tree only. The
-    # option must never be a silently ineffective knob, so both the missing
-    # import (a partial checkout) and a build that cannot reach the test
-    # executable are configured-time failures rather than a skipped suite.
+    # option must never be a silently ineffective knob, so the missing import
+    # (a partial checkout) is a configured-time failure rather than a skipped
+    # suite. ON by default since the owner ruling of 2026-12-06: an oracle that
+    # a default build does not run is a differential test nobody runs, and the
+    # Monocypher import is the only external corroboration of ten Foundation
+    # registry entries (six from RD-1 plus xchacha20 and xchacha20-poly1305 from
+    # RD-6). Nothing here links into the shipped library: the oracle objects are
+    # reachable only from test executables, and check_static_link.py fails with
+    # ORACLE-SYMBOL if any name in tests/oracle/monocypher/ORACLE_MANIFEST.json
+    # reaches a shipped artifact.
     if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher/monocypher.c)
         message(FATAL_ERROR
             "CRYPTO_TEST_ORACLE_MONOCYPHER=ON needs tests/oracle/monocypher/"
             "monocypher.c (Monocypher 4.0.3, test-only per D-3); the import is "
-            "pinned by tests/oracle/monocypher/ORACLE_MANIFEST.json.")
+            "pinned by tests/oracle/monocypher/ORACLE_MANIFEST.json. Use "
+            "-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF to build without it.")
     endif()
     if(NOT CRYPTO_FOUNDATION)
-        message(FATAL_ERROR
-            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON also needs CRYPTO_FOUNDATION=ON: "
-            "test_oracle_monocypher drives the Foundation descriptors that "
-            "crypto_get_alg only exposes when the Foundation layer is built.")
+        # Without the Foundation layer the oracle has no subject: it drives the
+        # Foundation descriptors crypto_get_alg only exposes when that layer is
+        # built. Same treatment as the crc64 and AEGIS oracles above -- reported,
+        # not fatal, so a plain -DCRYPTO_FOUNDATION=OFF build still configures.
+        message(STATUS
+            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect without "
+            "CRYPTO_FOUNDATION=ON (its suites drive Foundation registry "
+            "entries); the oracle is not built in this configuration.")
+        set(CRYPTO_TEST_ORACLE_MONOCYPHER OFF)
     endif()
 endif()
 
