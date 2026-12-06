@@ -358,8 +358,14 @@ abi_check() {
 
     cat >"$alog/consumer.c" <<'CONSUMER'
 #include <crypto.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+/* Room for the registry-name buffers: 128 names at 32 bytes each. Generous
+ * against the current 62 entries, and the consumer fails loudly rather than
+ * overflowing if the registry ever outgrows it. */
+#define CONSUMER_REGISTRY_MAX 128u
 
 /* Third-party view of the shipped surface: the descriptor is reached only
  * through the two exported entry points, the union is read through the tag the
@@ -372,6 +378,8 @@ int main(void) {
     const crypto_algorithm *all = NULL;
     size_t n = 0, i, listed = 0;
     unsigned char out[32];
+    unsigned char fingerprint[32];
+    static unsigned char per_name[CONSUMER_REGISTRY_MAX * 32];
     static const unsigned char msg[4] = { 'a', 'b', 'c', 'd' };
 
     if (bad != NULL) { printf("consumer: unknown name must give NULL\n"); return 1; }
@@ -397,7 +405,30 @@ int main(void) {
         printf("consumer: NULL count argument must still give the registry\n");
         return 1;
     }
-    printf("consumer: registry %zu entries, sha256 digest ", n);
+    /* A fingerprint of what the ABI actually exposes: the digest of every name
+     * in registry order, then a digest over those digests. Two builds that
+     * agree on n but differ on a name, its spelling or its position disagree
+     * here, which the entry count alone cannot see. Fixed buffers only, because
+     * the consumer is a harness object and the allocation ban binds it too. */
+    if (n > CONSUMER_REGISTRY_MAX) {
+        printf("consumer: %zu registry entries exceed the fixed buffers\n", n);
+        return 1;
+    }
+    for (i = 0; i < n; i++) {
+        if (sha->hash.hash(per_name + i * 32, 32,
+                           (const uint8_t *) all[i].name,
+                           strlen(all[i].name)) != CRYPTO_OK) {
+            printf("consumer: registry name hash failed\n"); return 1;
+        }
+    }
+    if (sha->hash.hash(fingerprint, sizeof fingerprint, per_name,
+                       n * 32) != CRYPTO_OK) {
+        printf("consumer: registry fingerprint failed\n"); return 1;
+    }
+    printf("consumer: registry %zu entries, fingerprint ", n);
+    for (i = 0; i < sizeof fingerprint; i++) printf("%02x", fingerprint[i]);
+    printf(" (sha256 of the sha256 of each name, in registry order)");
+    printf(", sha256(\"abcd\") api self-test ");
     for (i = 0; i < sizeof out; i++) printf("%02x", out[i]);
     printf("\n");
     return 0;
