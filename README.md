@@ -124,6 +124,19 @@ Semantics worth knowing:
 - `sign_ml87` uses the empty context (FIPS 204 "pure" ML-DSA); the public
   API exposes no context parameter. `msg` may be `NULL` only when
   `msglen == 0`.
+- `slh-dsa-sha2-256f` is FIPS 205 SLH-DSA-256f with SHA-2, the internal
+  (context-free) form, and it signs deterministically: the same `(sk, msg)`
+  pair yields the same 49856-byte signature, because the kernel derives `R`
+  from `SK.prf` rather than drawing it from the RNG. Keygen is the only
+  operation that consumes randomness (96 bytes), so
+  `CRYPTO_ERR_RANDOM` can come from `keygen` only. The name spells the hash
+  family because the SHAKE-256f variant is not registered: its audit ended
+  `BLOCKED — ADDITIONAL EVIDENCE REQUIRED`.
+- `slh-dsa-sha2-256f` is **integrated, not verified**: its constant-time
+  campaign ended `CONDITIONAL — OWNER DECISION REQUIRED` and the remaining
+  conditions are recorded in
+  `audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md`. Shipping the algorithm
+  does not close that audit.
 - On `CRYPTO_ERR_RANDOM` (and other failures) all output buffers of the
   failed operation are zeroed before the error is returned; the OS RNG
   wrapper itself additionally scrubs the entire requested buffer on any
@@ -140,9 +153,13 @@ Registered algorithms (always built, fixed set):
 | `kem_ml1024` (ML-KEM-1024) | 1568 | 3168 | 1568 / 32 | — |
 | `kem_sntrup1277`           | 2067 | 3059 | 1847 / 32 | — |
 | `sign_ml87` (ML-DSA-87)    | 2592 | 4896 | — | 4627 |
+| `slh-dsa-sha2-256f` (FIPS 205 SLH-DSA-256f, SHA2) | 64 | 128 | — | 49856 |
 
 With `CRYPTO_FOUNDATION=ON` the registry additionally exposes the Foundation
-identifiers. The set built in this tree, by registry type:
+identifiers, for 62 entries in total: the four post-quantum names above plus 58
+Foundation ones. `test_crypto` asserts that count exactly, so a name added or
+dropped fails the suite rather than passing unnoticed. The set built in this
+tree, by registry type:
 
 | type | names |
 |------|-------|
