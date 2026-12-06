@@ -46,6 +46,9 @@ static int fails;
 #define ML87_PK 2592
 #define ML87_SK 4896
 #define ML87_SIG 4627
+#define SLH_PK 64
+#define SLH_SK 128
+#define SLH_SIG 49856
 #define SN_PK 2067
 #define SN_SK 3059
 #define SN_CT 1847
@@ -54,6 +57,7 @@ static int fails;
 static uint8_t pk[ML1024_PK], sk[ML1024_SK], ct[ML1024_CT], ss[ML1024_SS];
 static uint8_t dpk[ML87_PK], dsk[ML87_SK], dsig[ML87_SIG], msg[256];
 static uint8_t snpk[SN_PK], snsks[SN_SK], snct[SN_CT], snss[SN_SS];
+static uint8_t spk[SLH_PK], ssk[SLH_SK], ssig[SLH_SIG], ssig2[SLH_SIG];
 
 static int all_zero(const uint8_t *b, size_t n) {
     size_t i;
@@ -66,13 +70,15 @@ int main(void) {
     const crypto_algorithm *mk = crypto_get_alg("kem_ml1024");
     const crypto_algorithm *md = crypto_get_alg("sign_ml87");
     const crypto_algorithm *sn = crypto_get_alg("kem_sntrup1277");
+    const crypto_algorithm *sh = crypto_get_alg("slh-dsa-sha2-256f");
     const crypto_kem_ops *k;
     const crypto_sign_ops *s;
     int rc;
     int site;
 
-    CHECK(mk != NULL && md != NULL && sn != NULL, "registry: three algorithms");
-    if (mk == NULL || md == NULL || sn == NULL) return 1;
+    CHECK(mk != NULL && md != NULL && sn != NULL && sh != NULL,
+          "registry: four algorithms");
+    if (mk == NULL || md == NULL || sn == NULL || sh == NULL) return 1;
     k = &mk->kem;
     s = &md->sign;
 
@@ -198,6 +204,51 @@ int main(void) {
           "retry-loop failure stops at the 2nd RNG call");
     CHECK(all_zero(snpk, SN_PK) && all_zero(snsks, SN_SK),
           "retry-loop failure zeroizes pk+sk");
+
+    /* ---- SLH-DSA-SHA2-256f: one RBG call, no randomness in sign/verify ---- *
+     * The kernel draws SK.seed||SK.prf||PK.seed in a single rbg() call
+     * (slh_dsa.c: rbg(sk, 3 * n)) and zeroizes sk itself on failure; the adapter
+     * additionally clears pk. Signing is deterministic (addrnd == NULL), so an
+     * armed fault must not disturb an already-generated key pair. */
+    {
+        const crypto_sign_ops *s2 = &sh->sign;
+        memset(spk, 0xFF, sizeof spk);
+        memset(ssk, 0xFF, sizeof ssk);
+        crypto_test_rng_clear_faults();
+        crypto_test_rng_set_seed(0x51D7C0DEULL);
+        rc = s2->keygen(spk, ssk);
+        CHECK(rc == CRYPTO_OK, "slh256f keygen succeeds");
+        CHECK(crypto_test_rng_count() == 1,
+              "slh256f keygen consumes exactly 1 RNG call");
+
+        memset(spk, 0xFF, sizeof spk);
+        memset(ssk, 0xFF, sizeof ssk);
+        crypto_test_rng_fail_next();
+        rc = s2->keygen(spk, ssk);
+        CHECK(rc == CRYPTO_ERR_RANDOM, "slh256f keygen RNG failure");
+        CHECK(all_zero(spk, SLH_PK) && all_zero(ssk, SLH_SK),
+              "slh256f failed keygen zeroizes pk+sk");
+        rc = s2->keygen(spk, ssk);
+        CHECK(rc == CRYPTO_OK, "slh256f keygen recovers");
+
+        memset(msg, 0x77, 128);
+        rc = s2->sign(ssig, msg, 128, ssk);
+        CHECK(rc == CRYPTO_OK, "slh256f sign succeeds");
+        CHECK(crypto_test_rng_count() == 0,
+              "slh256f sign consumes no RNG call");
+        crypto_test_rng_fail_next();
+        rc = s2->sign(ssig2, msg, 128, ssk);
+        CHECK(rc == CRYPTO_OK, "slh256f sign unaffected by armed RNG failure");
+        CHECK(memcmp(ssig, ssig2, SLH_SIG) == 0, "slh256f sign deterministic");
+        rc = s2->verify(ssig, msg, 128, spk);
+        CHECK(rc == CRYPTO_OK, "slh256f verify succeeds");
+        CHECK(crypto_test_rng_count() == 0,
+              "slh256f verify consumes no RNG call");
+        crypto_test_rng_fail_next();
+        CHECK(s2->verify(ssig, msg, 128, spk) == CRYPTO_OK,
+              "slh256f verify unaffected by armed RNG failure");
+        crypto_test_rng_clear_faults();
+    }
 
     printf(fails ? "TEST_RNG_FAIL=%d\n" : "TEST_RNG_FAIL_ALL_PASS\n", fails);
     return fails != 0;

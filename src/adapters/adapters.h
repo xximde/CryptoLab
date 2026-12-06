@@ -49,4 +49,12 @@ int crypto_sntrup1277_encaps(uint8_t *ct, uint8_t *ss,
 int crypto_sntrup1277_decaps(uint8_t *ss, const uint8_t *ct,
                              const uint8_t *sk);
 
+/* SLH-DSA-SHA2-256f. The kernel takes its RBG as a function pointer, so this
+ * algorithm needs no renamed randombytes symbol (see adapters/slhdsa256f.c). */
+int crypto_slh256f_keygen(uint8_t *pk, uint8_t *sk);
+int crypto_slh256f_sign(uint8_t *sig, const uint8_t *msg,
+                        size_t msglen, const uint8_t *sk);
+int crypto_slh256f_verify(const uint8_t *sig, const uint8_t *msg,
+                          size_t msglen, const uint8_t *pk);
+
 #endif /* CRYPTO_ADAPTERS_H */

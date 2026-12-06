@@ -545,6 +545,7 @@ typedef struct {
  *   kem_ml1024        pk 1568  sk 3168  ct 1568  ss 32
  *   kem_sntrup1277    pk 2067  sk 3059  ct 1847  ss 32
  *   sign_ml87         pk 2592  sk 4896  sig 4627
+ *   slh-dsa-sha2-256f pk 64    sk 128   sig 49856
  */
 typedef struct {
     const char *name;
@@ -572,7 +573,9 @@ typedef struct {
 /*
  * Look up an algorithm by name. Returns NULL if name is NULL or unknown.
  *
- * Names: "kem_ml1024", "kem_sntrup1277", "sign_ml87".
+ * Names: "kem_ml1024", "kem_sntrup1277", "sign_ml87", "slh-dsa-sha2-256f",
+ * plus the Foundation names tabulated in README.md; crypto_get_algorithms()
+ * reports the whole set.
  * The returned pointer is immutable and valid for the lifetime of the
  * process. No initialization is required before calling this function.
  */

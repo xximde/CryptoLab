@@ -203,6 +203,22 @@ target_include_directories(crypto_kernel_sntrup_adapter PRIVATE
 target_compile_options(crypto_kernel_sntrup_adapter PRIVATE ${CRYPTO_SNTRUP_FLAGS})
 list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
 
+# SLH-DSA-SHA2-256f: the slhdsa-c reference kernel (pq-code-package/slhdsa-c @
+# dbfe42e6b0268ba31d568166550ee5bffa3be67d), imported byte-identically. These
+# four TUs are the production closure of the SHA-2 family; the other parameter
+# sets inside slh_sha2.c are struct initializers that nothing references here.
+# The kernel takes its RBG as a function pointer, so no randombytes rename is
+# needed, and it is built without SLH_EXPERIMENTAL: that switch would enable the
+# upstream instrumentation counters, which are mutable globals.
+add_library(crypto_kernel_slh OBJECT
+    src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c
+    src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c
+    src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c
+    src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c)
+target_include_directories(crypto_kernel_slh PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c)
+target_compile_options(crypto_kernel_slh PRIVATE ${CRYPTO_KERNEL_FLAGS})
+
 if(CRYPTO_TEST_ORACLE_MONOCYPHER)
     # D-3: an external differential oracle lives in the test tree only. The
     # option must never be a silently ineffective knob, so the missing import
@@ -612,7 +628,8 @@ set(CRYPTO_CORE_SOURCES
     src/random.c
     src/adapters/mlkem1024.c
     src/adapters/mldsa87.c
-    src/adapters/sntrup1277.c)
+    src/adapters/sntrup1277.c
+    src/adapters/slhdsa256f.c)
 
 add_library(crypto_core OBJECT ${CRYPTO_CORE_SOURCES})
 target_include_directories(crypto_core PUBLIC
@@ -621,6 +638,7 @@ target_include_directories(crypto_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mlkem1024/mlkem_native
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
     ${SNTRUP_ROOT}/src
     ${SNTRUP_NIP}/glue)
 target_compile_definitions(crypto_core PRIVATE
@@ -639,7 +657,8 @@ target_compile_options(crypto_core PRIVATE ${CRYPTO_LIB_FLAGS})
 set(CRYPTO_ALL_OBJECTS
     $<TARGET_OBJECTS:crypto_core>
     $<TARGET_OBJECTS:crypto_kernel_mlkem>
-    $<TARGET_OBJECTS:crypto_kernel_mldsa>)
+    $<TARGET_OBJECTS:crypto_kernel_mldsa>
+    $<TARGET_OBJECTS:crypto_kernel_slh>)
 if(CRYPTO_FOUNDATION)
     list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_common>)
     list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_rng>)
@@ -752,6 +771,17 @@ if(CRYPTO_BUILD_TESTS)
         MLD_CONFIG_NAMESPACE_PREFIX=mld)
     target_compile_options(test_kat_mldsa PRIVATE ${CRYPTO_LIB_FLAGS})
     add_test(NAME test_kat_mldsa COMMAND test_kat_mldsa)
+
+    # SLH-DSA-SHA2-256f: the vectors carry their own seeds and rho, so this KAT
+    # needs no RNG bridge at all; slh_keygen() is driven by a staged byte source
+    # inside the test TU.
+    add_executable(test_kat_slhdsa tests/test_kat_slhdsa.c)
+    target_sources(test_kat_slhdsa PRIVATE $<TARGET_OBJECTS:crypto_kernel_slh>)
+    target_include_directories(test_kat_slhdsa PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/slh-dsa-sha2-256f)
+    target_compile_options(test_kat_slhdsa PRIVATE ${CRYPTO_LIB_FLAGS})
+    add_test(NAME test_kat_slhdsa COMMAND test_kat_slhdsa)
 
     # --- RNG fault injection + differential equivalence (test-RNG builds) ---
     if(CRYPTO_TEST_RNG)
@@ -1037,6 +1067,8 @@ if(CRYPTO_BUILD_TESTS)
     set_tests_properties(test_crypto PROPERTIES LABELS "pq;api;tier0;tier1")
     set_tests_properties(test_kat_mlkem PROPERTIES LABELS "pq;mlkem1024;tier1")
     set_tests_properties(test_kat_mldsa PROPERTIES LABELS "pq;mldsa87;tier1")
+    set_tests_properties(test_kat_slhdsa PROPERTIES
+        LABELS "pq;slh-dsa-sha2-256f;tier1")
     if(Threads_FOUND)
         set_tests_properties(test_threads PROPERTIES LABELS "pq;tier1")
     endif()
@@ -1202,7 +1234,7 @@ if(CRYPTO_BUILD_TESTS)
         # Per-test timeouts: a hanging test (e.g. a kernel retry-loop
         # regression) must fail the suite instead of blocking forever.
         set(CRYPTO_TIMEOUT_TESTS
-            test_crypto test_kat_mlkem test_kat_mldsa
+            test_crypto test_kat_mlkem test_kat_mldsa test_kat_slhdsa
             verify_sha256 check_noalloc check_infra_negative
             check_portability check_portability_selftest
             check_kernel_integrity check_kernel_integrity_selftest)

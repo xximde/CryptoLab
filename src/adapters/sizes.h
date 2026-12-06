@@ -56,4 +56,31 @@ _Static_assert(CRYPTO_SNTRUP_SK == 3059, "sntrup1277 secret key size");
 _Static_assert(CRYPTO_SNTRUP_CT == 1847, "sntrup1277 ciphertext size");
 _Static_assert(CRYPTO_SNTRUP_SS == 32, "sntrup1277 shared secret size");
 
+#include "slh_var.h"
+#include "slh_dsa.h"
+
+/* SLH-DSA-SHA2-256f (FIPS 205, n=32, h=68, d=17, hp=4, a=9, k=35, lg_w=4).
+ * The kernel reports its sizes through slh_pk_sz()/slh_sk_sz()/slh_sig_sz() on
+ * a runtime parameter table, so nothing here is a macro of the kernel; the
+ * literals are the FIPS 205 values and test_kat_slhdsa compares them against
+ * the kernel's own functions and against the official CAVP vector lengths. */
+#if defined(SLH_EXPERIMENTAL)
+#error "SLH_EXPERIMENTAL must not be defined: it switches the kernel to non-FIPS parameter maxima and enables mutable instrumentation globals"
+#endif
+#if !defined(SLH_MAX_N) || SLH_MAX_N != 32
+#error "the SLH kernel must be built for the n=32 parameter set (SLH-DSA-256f)"
+#endif
+#if !defined(SLH_MAX_M) || SLH_MAX_M != 49
+#error "the SLH kernel must keep the FIPS 205 message digest length m=49"
+#endif
+
+#define CRYPTO_SLH256F_PK (2u * 32u)                      /* pk = (PK.seed, PK.root) */
+#define CRYPTO_SLH256F_SK (4u * 32u)                      /* sk = (SK.seed, SK.prf, PK.seed, PK.root) */
+#define CRYPTO_SLH256F_SIG (49856u)                       /* n*(1 + k*(1+a) + h + d*len) */
+#define CRYPTO_SLH256F_SEED (32u)                         /* R and every internal seed */
+
+_Static_assert(CRYPTO_SLH256F_PK == 64, "SLH-DSA-SHA2-256f public key size");
+_Static_assert(CRYPTO_SLH256F_SK == 128, "SLH-DSA-SHA2-256f secret key size");
+_Static_assert(CRYPTO_SLH256F_SIG == 49856, "SLH-DSA-SHA2-256f signature size");
+
 #endif /* CRYPTO_SIZES_H */

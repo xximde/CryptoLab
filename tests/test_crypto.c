@@ -2,8 +2,8 @@
  * KEM round-trips with implicit-rejection semantics, signature round-trips,
  * argument/overlap validation, output zeroization on failure.
  *
- * Runs in every build configuration (no test-RNG hooks needed). All three
- * algorithms of the fixed set are always registered.
+ * Runs in every build configuration (no test-RNG hooks needed). All four
+ * post-quantum algorithms of the fixed set are always registered.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -26,11 +26,11 @@ static int fails;
     } while (0)
 
 /*
- * Registry size: the three post-quantum algorithms are always built. Each
+ * Registry size: the four post-quantum algorithms are always built. Each
  * Foundation wave adds its own entries, and the count is asserted exactly,
  * never as a lower bound (bumping it is part of landing a group).
  */
-#define CRYPTO_PQ_ALGS 3u
+#define CRYPTO_PQ_ALGS 4u
 #ifdef CRYPTO_FOUNDATION
 #define CRYPTO_FOUNDATION_ALGS 58u /* rng, 8 blake/siphash, ascon, aegis-256,
    argon2id,
@@ -51,6 +51,9 @@ static int fails;
 #define ML87_PK 2592
 #define ML87_SK 4896
 #define ML87_SIG 4627
+#define SLH_PK 64
+#define SLH_SK 128
+#define SLH_SIG 49856
 #define SN_PK 2067
 #define SN_SK 3059
 #define SN_CT 1847
@@ -70,6 +73,11 @@ static uint8_t ml_adj[ML1024_PK + ML1024_CT + ML1024_SS];
 static uint8_t ml_adj_ks[ML1024_PK + ML1024_SK];
 static uint8_t sn_adj[SN_PK + SN_CT + SN_SS];
 static uint8_t sn_adj_ks[SN_PK + SN_SK];
+/* SLH-DSA signature buffers are large; .bss keeps them off the test stack. */
+static uint8_t slh_pk[SLH_PK], slh_sk[SLH_SK], slh_pk2[SLH_PK], slh_sk2[SLH_SK];
+static uint8_t slh_sig[SLH_SIG], slh_sig2[SLH_SIG];
+static uint8_t slh_adj[SLH_SIG + 1024];
+static uint8_t slh_adj_ks[SLH_PK + SLH_SK];
 
 /* Capability bits are the contract for which members a caller may use
  * (include/crypto.h: the library never calls a NULL member, the caller tests
@@ -236,6 +244,7 @@ static void registry_tests(void) {
     CHECK(crypto_get_alg("kem_ml1024") != NULL, "lookup kem_ml1024");
     CHECK(crypto_get_alg("sign_ml87") != NULL, "lookup sign_ml87");
     CHECK(crypto_get_alg("kem_sntrup1277") != NULL, "lookup kem_sntrup1277");
+    CHECK(crypto_get_alg("slh-dsa-sha2-256f") != NULL, "lookup slh-dsa-sha2-256f");
     CHECK(crypto_get_alg("kem_ml768") == NULL, "unknown algorithm");
     CHECK(crypto_get_alg("") == NULL, "empty name");
     CHECK(crypto_get_alg(NULL) == NULL, "NULL name");
@@ -534,10 +543,124 @@ static void sntrup_tests(void) {
           "sntrup works after arg rejects");
 }
 
+static void slh_tests(void) {
+    const crypto_algorithm *a = crypto_get_alg("slh-dsa-sha2-256f");
+    const crypto_sign_ops *s;
+    static const size_t lens[] = {0, 1, 2, 7, 64, 255, 1000, 1024};
+    int rc, i, j, t;
+
+    CHECK(a != NULL, "slh256f present");
+    if (a == NULL) return;
+    s = &a->sign;
+    CHECK(a->public_key_size == SLH_PK, "slh256f pk size");
+    CHECK(a->secret_key_size == SLH_SK, "slh256f sk size");
+    CHECK(s->signature_size == SLH_SIG, "slh256f sig size");
+
+    rc = s->keygen(slh_pk, slh_sk);
+    CHECK(rc == CRYPTO_OK, "slh256f keygen");
+    rc = s->keygen(slh_pk2, slh_sk2);
+    CHECK(rc == CRYPTO_OK, "slh256f keygen second");
+    CHECK(memcmp(slh_pk, slh_pk2, SLH_PK) != 0, "slh256f keygen independent");
+
+    /* Empty message, both documented spellings, and the deterministic contract:
+     * the adapter signs with addrnd == NULL, so the two forms must produce the
+     * same bytes. ML-DSA is randomized and cannot be checked this way. */
+    rc = s->sign(slh_sig, NULL, 0, slh_sk);
+    CHECK(rc == CRYPTO_OK, "slh256f sign empty msg NULL");
+    rc = s->sign(slh_sig2, msg, 0, slh_sk);
+    CHECK(rc == CRYPTO_OK, "slh256f sign empty msg pointer");
+    CHECK(memcmp(slh_sig, slh_sig2, SLH_SIG) == 0,
+          "slh256f deterministic across msg forms");
+    CHECK(s->verify(slh_sig, msg, 0, slh_pk) == CRYPTO_OK,
+          "slh256f verify empty msg pointer");
+    CHECK(s->verify(slh_sig2, NULL, 0, slh_pk) == CRYPTO_OK,
+          "slh256f verify empty msg NULL");
+
+    /* Non-empty message round-trip and tampering. */
+    memset(msg, 0x5A, 100);
+    rc = s->sign(slh_sig, msg, 100, slh_sk);
+    CHECK(rc == CRYPTO_OK, "slh256f sign");
+    rc = s->sign(slh_sig2, msg, 100, slh_sk);
+    CHECK(rc == CRYPTO_OK && memcmp(slh_sig, slh_sig2, SLH_SIG) == 0,
+          "slh256f sign deterministic");
+    CHECK(s->verify(slh_sig, msg, 100, slh_pk) == CRYPTO_OK,
+          "slh256f verify");
+    slh_sig[0] ^= 1;
+    CHECK(s->verify(slh_sig, msg, 100, slh_pk) == CRYPTO_ERR_VERIFY,
+          "slh256f corrupted sig head rejected");
+    slh_sig[0] ^= 1;
+    slh_sig[SLH_SIG - 1] ^= 0x80;
+    CHECK(s->verify(slh_sig, msg, 100, slh_pk) == CRYPTO_ERR_VERIFY,
+          "slh256f corrupted sig tail rejected");
+    slh_sig[SLH_SIG - 1] ^= 0x80;
+    CHECK(s->verify(slh_sig, msg, 101, slh_pk) == CRYPTO_ERR_VERIFY,
+          "slh256f wrong msg length rejected");
+    msg[0] ^= 1;
+    CHECK(s->verify(slh_sig, msg, 100, slh_pk) == CRYPTO_ERR_VERIFY,
+          "slh256f corrupted msg rejected");
+    msg[0] ^= 1;
+    CHECK(s->verify(slh_sig, msg, 100, slh_pk2) == CRYPTO_ERR_VERIFY,
+          "slh256f wrong pk rejected");
+    memset(slh_sig2, 0, SLH_SIG);
+    CHECK(s->verify(slh_sig2, msg, 100, slh_pk) == CRYPTO_ERR_VERIFY,
+          "slh256f zero sig rejected");
+
+    /* NULL / overlap argument validation. */
+    CHECK(s->sign(NULL, msg, 100, slh_sk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f sign NULL sig");
+    CHECK(s->sign(slh_sig, NULL, 100, slh_sk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f sign NULL msg with length");
+    CHECK(s->sign(slh_sig, msg, 100, NULL) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f sign NULL sk");
+    CHECK(s->sign(slh_sig, slh_sig, 100, slh_sk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f sign sig/msg overlap");
+    CHECK(s->sign(slh_sig, msg, 100, slh_sig) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f sign sig/sk overlap");
+    CHECK(s->verify(NULL, msg, 100, slh_pk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f verify NULL sig");
+    CHECK(s->verify(slh_sig, NULL, 100, slh_pk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f verify NULL msg with length");
+    CHECK(s->verify(slh_sig, msg, 100, NULL) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f verify NULL pk");
+    CHECK(s->keygen(NULL, slh_sk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f keygen NULL pk");
+    CHECK(s->keygen(slh_pk, NULL) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f keygen NULL sk");
+    CHECK(s->keygen(slh_pk, slh_pk) == CRYPTO_ERR_INVALID_ARG,
+          "slh256f keygen overlap");
+    /* Adjacent, non-overlapping buffers are legal (spans_overlap boundary). */
+    CHECK(s->keygen(slh_adj_ks, slh_adj_ks + SLH_PK) == CRYPTO_OK,
+          "slh256f keygen adjacent pk/sk");
+    CHECK(s->sign(slh_adj, slh_adj + SLH_SIG, 100, slh_sk) == CRYPTO_OK,
+          "slh256f sign adjacent sig/msg");
+    CHECK(s->verify(slh_adj, slh_adj + SLH_SIG, 100, slh_pk) == CRYPTO_OK,
+          "slh256f verify adjacent sig/msg");
+    CHECK(s->sign(slh_sig, msg, 100, slh_sk) == CRYPTO_OK,
+          "slh256f works after arg rejects");
+
+    /* Many messages, alternating key pairs, a few signature bits flipped each. */
+    for (i = 0; i < (int)(sizeof lens / sizeof lens[0]); i++) {
+        for (j = 0; j < (int)lens[i] && j < 1024; j++)
+            msg[j] = (uint8_t)(i * 31 + j * 7 + 3);
+        rc = s->sign(slh_sig, msg, lens[i], i % 2 ? slh_sk2 : slh_sk);
+        CHECK(rc == CRYPTO_OK, "slh256f multi sign");
+        rc = s->verify(slh_sig, msg, lens[i], i % 2 ? slh_pk2 : slh_pk);
+        CHECK(rc == CRYPTO_OK, "slh256f multi verify");
+        for (t = 0; t < 2; t++) {
+            slh_sig[(i * 7 + t * 997) % SLH_SIG] ^= 1;
+            CHECK(s->verify(slh_sig, msg, lens[i],
+                            i % 2 ? slh_pk2 : slh_pk) == CRYPTO_ERR_VERIFY,
+                  "slh256f multi tampered verify");
+            slh_sig[(i * 7 + t * 997) % SLH_SIG] ^= 1;
+        }
+    }
+}
+
 int main(void) {
     registry_tests();
     mlkem_tests();
     mldsa_tests();
+    slh_tests();
     sntrup_tests();
     printf(fails ? "TEST_CRYPTO_FAIL=%d\n" : "TEST_CRYPTO_ALL_PASS\n", fails);
     return fails != 0;

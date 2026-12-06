@@ -91,6 +91,21 @@ static const crypto_algorithm crypto_registry[] = {
             .decaps = crypto_sntrup1277_decaps,
         },
     },
+    {
+        /* Owner decision RD-10 of 2026-12-06: integrated, and the constant-time
+         * audit stays conditional (audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md),
+         * so this entry is INTEGRATED and not VERIFIED. */
+        .name = "slh-dsa-sha2-256f",
+        .type = CRYPTO_ALG_SIGN,
+        .public_key_size = CRYPTO_SLH256F_PK,
+        .secret_key_size = CRYPTO_SLH256F_SK,
+        .sign = {
+            .signature_size = CRYPTO_SLH256F_SIG,
+            .keygen = crypto_slh256f_keygen,
+            .sign = crypto_slh256f_sign,
+            .verify = crypto_slh256f_verify,
+        },
+    },
 #ifdef CRYPTO_FOUNDATION
     /*
      * Foundation registry entries. The system CSPRNG bridge is reused as

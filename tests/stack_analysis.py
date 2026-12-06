@@ -30,6 +30,7 @@ ROOTS = [
     "crypto_mlkem1024_decaps", "crypto_mldsa87_keygen", "crypto_mldsa87_sign",
     "crypto_mldsa87_verify", "crypto_sntrup1277_keygen",
     "crypto_sntrup1277_encaps", "crypto_sntrup1277_decaps",
+    "crypto_slh256f_keygen", "crypto_slh256f_sign", "crypto_slh256f_verify",
 ]
 
 SU_RE = re.compile(r"^(.*?):(\d+):(\d+):([^\t]+)\t(\d+)\t(\w+)\s*$")
@@ -179,10 +180,15 @@ def main():
             continue
         total, missing = max_stack(root, graph, frames)
         libc_missing = sorted(m for m in missing
+                              # Own code and the imported kernels carry their
+                              # upstream prefixes; anything else is a real
+                              # external call the frame budget cannot see.
                               if not (m.startswith("crypto") or
                                       m.startswith("mlk") or
                                       m.startswith("mld") or
-                                      m.startswith("sntrup")))
+                                      m.startswith("sntrup") or
+                                      m.startswith("slh") or
+                                      m.startswith("sha2")))
         print("TOTAL %-28s %7d bytes (max single frame %d)" %
               (root, total, frames[root][0]))
         if libc_missing:

@@ -2,7 +2,10 @@
   "baseline_version": 1,
   "generated_utc": "2026-12-05T00:00:00Z",
   "note": "Namespace allowances for defined globals that carry no CryptoLab prefix. Recorded from the live object set with tests/check_static_link.py, not copied from documentation. Each pattern must match at least one symbol or the gate fails, so entries cannot outlive the code they excuse. Adding an entry requires the owner's approval of the namespacing mechanism (D-7: upstream mechanism, then compile definition, then a documented minimal patch).",
-  "allowed_prefixes": ["crypto_", "cf_"],
+  "allowed_prefixes": [
+    "crypto_",
+    "cf_"
+  ],
   "namespaces": [
     {
       "pattern": "^mlkem_",
@@ -33,6 +36,22 @@
       "when_built": "src/foundation/upstream/xxhash/",
       "reason": "xxHash carries its own renaming facility, XXH_NAMESPACE (xxhash.h:462-515), which the build activates with -DXXH_NAMESPACE=CFLAB_; that is D-7 mechanism (a), so no rename header or patch is added. 49 defined globals, all prefixed by that mechanism: the XXH32/XXH64 one-shot, streaming and canonical entry points, the XXH3 64/128-bit set including the secret-parameterised variants, and XXH_versionNumber. Only the wrapper's cf_xxh* entry points are reachable through the registry (D-10); the withSecret symbols exist in the object because nothing strips them from a static archive, which is why they are named here rather than left to be discovered later. Because the prefix is one CryptoLab chose, a host that also links an unprefixed system xxHash cannot collide with these names.",
       "measured": "2026-12-05, build-foundation object set (95 objects, 788 defined globals)"
+    },
+    {
+      "pattern": "^slh_",
+      "component": "slhdsa-c (PQ kernel, src/kernels/slh-dsa-sha2-256f)",
+      "mechanism": "upstream",
+      "when_built": "src/kernels/slh-dsa-sha2-256f/",
+      "reason": "slhdsa-c namespaces its own API with a fixed slh_ prefix (slh_dsa.h, and the slh_dsa_<params> parameter objects in slh_sha2.c); that is D-7 mechanism (a), so nothing is renamed. 16 defined globals: the keygen/sign/verify entry points, the three size queries, slh_alg_id and the six SHA2 parameter objects. Renaming the kernel is forbidden by the owner decision of 2026-12-06 (the kernels are imported byte-identically and are never edited). Only the adapter's crypto_slh256f_* entry points reach the registry (D-10), and the parameter objects of the other SLH sets exist in the archive because nothing strips unreferenced initializers.",
+      "measured": "2026-12-06, build-slh object set (Release, CRYPTO_FOUNDATION=ON)"
+    },
+    {
+      "pattern": "^sha2_",
+      "component": "slhdsa-c SHA-2 helpers (PQ kernel, src/kernels/slh-dsa-sha2-256f)",
+      "mechanism": "upstream",
+      "when_built": "src/kernels/slh-dsa-sha2-256f/",
+      "reason": "sha2_256.c and sha2_512.c are the kernel's own SHA-2 implementation with unprefixed sha2_* names (22 defined globals, the one-shot and streaming forms of SHA-224/256/384/512/512-224/512-256 plus compress/copy/final_pad/final_len helpers). They are not renamed because the kernel is byte-identical to the audited source. Collision risk is real rather than theoretical: this tree also carries HACL* SHA-2, which the gate checks independently -- CONFLICT is reported if two strong definitions ever appear, and the HACL* symbols are Hacl_* in the object, so no name is shared today.",
+      "measured": "2026-12-06, build-slh object set (Release, CRYPTO_FOUNDATION=ON)"
     }
   ]
 }
