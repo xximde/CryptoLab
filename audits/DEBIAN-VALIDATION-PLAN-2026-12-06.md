@@ -1,8 +1,10 @@
 # Стадия 5 / RD-13: воспроизводимая Debian-инфраструктура — план прогона
 
-Дата: **2026-12-06**. Нормативная база: `AGENTS.md`,
+Дата: **2026-12-06**, переработан в тот же день под HEAD `14ade57` (включает
+SLH-DSA-SHA2-256f из RD-10). Нормативная база: `AGENTS.md`,
 `audits/OWNER-DECISIONS-RD-2026-12-05.md` (включая пополнение 2026-12-06 по
-D-5/D-8), `scripts/verify_matrix.sh`.
+D-5/D-8), `scripts/verify_matrix.sh`,
+`audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md`.
 
 ## 0. Честная рамка этого документа
 
@@ -33,9 +35,13 @@ sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build
 - `python3` — все гейты (`tests/*.py`) написаны на чистом stdlib, зависимостей
   из pip нет;
 - `git` — **обязательно**: `tests/check_kernel_integrity.py` сверяет
-  `src/kernels/` с baseline-коммитом `1efa11b8312e…` через `git ls-tree`/
-  `git cat-file`. Клон должен содержать историю; экспорт исходников (tarball,
-  `git archive` без `.git`, копирование дерева) даёт
+  `src/kernels/` с **двумя** baseline-коммитами через `git ls-tree`/
+  `git cat-file` — `1efa11b8312e60f02375396acf7016cabd7659e7`
+  (ядро `p1-kernel-import-2026-11-26`: mlkem1024, mldsa87, sntrup1277) и
+  `0a7fabeab64cbc64f2a648da6781e04f8f27d818`
+  (`slh-dsa-sha2-256f-2026-12-06`); оба записаны в самом файле, `:55` и `:68`.
+  Клон должен содержать историю; экспорт исходников (tarball, `git archive` без
+  `.git`, копирование дерева) даёт
   `KERNEL_INTEGRITY_FAIL … is not reachable in this checkout` и код 2. Это
   сознательный fail-closed: отсутствие свидетеля не засчитывается как совпадение;
 - `binutils` (`objdump`, `nm`, `readelf`) — объектный слой
@@ -55,11 +61,13 @@ sh -c 'for t in cmake ninja python3 git objdump nm readelf gcc clang; do printf 
 Клон (история обязательна):
 
 ```sh
-git clone <url-of-CryptoLab> ~/cryptolab && cd ~/cryptolab && git log --oneline -1 1efa11b8312e60f02375396acf7016cabd7659e7
+git clone <url-of-CryptoLab> ~/cryptolab && cd ~/cryptolab && git log --oneline -1 1efa11b8312e60f02375396acf7016cabd7659e7 && git log --oneline -1 0a7fabeab64cbc64f2a648da6781e04f8f27d818
 ```
 
-Вторая команда должна напечатать коммит; если `fatal: bad object` — история
-обрезана и `check_kernel_integrity` пройдёт не может.
+Обе команды должны напечатать по коммиту; если `fatal: bad object` — история
+обрезана и `check_kernel_integrity` пройдёт не может. Второй якорь (`0a7fabe…`)
+появился вместе с SLH-импортом: клон, сделанный до него, формально содержит
+историю, но не содержит свидетеля для нового ядра, и гейта на нём падает.
 
 ## 2. Что именно собирает матрица
 
@@ -85,6 +93,16 @@ git clone <url-of-CryptoLab> ~/cryptolab && cd ~/cryptolab && git log --oneline 
 `nm -D`/`readelf` (контракт — ровно `crypto_get_alg`,
 `crypto_get_algorithms`).
 
+Потребитель печатает строку вида `consumer: registry 62 entries, fingerprint
+7457081b… (sha256 of the sha256 of each name, in registry order), sha256("abcd")
+api self-test 88d4266f…`. На Debian ожидаются те же 62 записи и тот же
+`7457081b…`: fingerprint зависит только от имён и их порядка, а не от компилятора,
+формата объекта или способа линковки. Значение `88d4266f…` — digest константного
+входа `sha256("abcd")`, то есть самотест API-вызова; реестра оно не касается (см.
+`SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md` §7.4). Расхождение fingerprint между
+gcc- и clang-деревом или между статикой и динамкой означает, что реестр собран
+по-разному, и это FAIL независимо от числа записей.
+
 Гарантии, вокруг которых построен скрипт (это не комментарии, а поведение):
 
 - каждое дерево создаётся заново; ошибка подготовки останавливает прогон
@@ -108,7 +126,9 @@ cd ~/cryptolab && CRYPTOLAB_REPO=~/cryptolab JOBS="$(nproc)" CTEST_TIMEOUT=900 s
 ```
 
 Ожидаемый финал: строка `MATRIX_OK` и таблица, где все 8 `ctest rc=0` и две
-`abi-*  PASS`.
+`abi-*  PASS`. На текущем HEAD это 42 теста в семи конфигурациях и 43 в
+`gcc-stack`; `gcc-testrng` даёт 42 (правка счётчика RNG в `2512036`). Полная
+таблица с замерами — §5 и §8.
 
 ### 3.2 Быстрый срез (первая проверка окружения, ~2–3 мин)
 
@@ -132,13 +152,13 @@ LSan-бэкенда скрипт убирает это значение сам, 
 
 ```sh
 cd ~/cryptolab && python3 tests/check_kernel_integrity.py . && python3 tests/check_kernel_integrity.py --selftest .
-cd ~/cryptolab && python3 tests/check_portability.py build/gcc-release
-cd ~/cryptolab && python3 tests/check_portability.py --selftest build/gcc-release
+cd ~/cryptolab && python3 tests/check_portability.py build-debian/gcc-release
+cd ~/cryptolab && python3 tests/check_portability.py --selftest build-debian/gcc-release
 cd ~/cryptolab && python3 tests/verify_sha256.py .
-cd ~/cryptolab && python3 tests/check_noalloc.py build/gcc-release/CMakeFiles
-cd ~/cryptolab && python3 tests/check_globals.py build/gcc-release/CMakeFiles
-cd ~/cryptolab && python3 tests/check_exports.py build/gcc-release
-cd ~/cryptolab && python3 tests/check_static_link.py build/gcc-release
+cd ~/cryptolab && python3 tests/check_noalloc.py build-debian/gcc-release/CMakeFiles
+cd ~/cryptolab && python3 tests/check_globals.py build-debian/gcc-release/CMakeFiles
+cd ~/cryptolab && python3 tests/check_exports.py build-debian/gcc-release
+cd ~/cryptolab && python3 tests/check_static_link.py build-debian/gcc-release
 cd ~/cryptolab && python3 tests/test_infra_negative.py
 ```
 
@@ -148,10 +168,10 @@ cd ~/cryptolab && python3 tests/test_infra_negative.py
 ### 3.5 Один гейт через CTest (без ручного вызова скрипта)
 
 ```sh
-cd ~/cryptolab && ctest --test-dir build-matrix/gcc-release -R "check_kernel_integrity|check_portability" --output-on-failure
+cd ~/cryptolab && ctest --test-dir build-debian/gcc-release -R "check_kernel_integrity|check_portability" --output-on-failure
 ```
 
-`BUILD_ROOT` по умолчанию — `$REPO/build-matrix`; id конфигурации — подкаталоги.
+`BUILD_ROOT` по умолчанию — `$REPO/build-debian`; id конфигурации — подкаталоги.
 
 ## 4. Артефакты прогона
 
@@ -185,41 +205,75 @@ abi… / <config>/consumer.c, link_static.log, link_shared.log,
 
 ## 5. Оценки времени и ресурсов
 
-Измерено на этом Windows-хосте (12 потоков, `JOBS=12`), пересчёт на Debian —
-грубый, поэтому дан с запасом:
+Замерено на этом Windows-хосте 2026-12-06 на полном прогоне
+`results/mingw64_nt-10.0-26300-x86_64-20261206T120442Z/` (12 потоков, `JOBS=12`,
+`ctest` без `-j`, то есть серии идут последовательно). Пересчёт на Debian —
+грубый, поэтому дан с запасом.
 
-| конфигурация | configure+build | ctest |
+| конфигурация | ctest (Total Test time) | тесты |
 |---|---|---|
-| gcc-debug | 16 с | 39.69 с (41 тестов) |
-| clang-debug | 5 с | 31.54 с |
-| gcc-release | 8 с | 39.03 с |
-| clang-release | 5 с | 34.05 с |
+| gcc-debug | 46.48 с | 42/42 |
+| clang-debug | 35.27 с | 42/42 |
+| gcc-release | 41.46 с | 42/42 |
+| clang-release | 33.59 с | 42/42 |
+| clang-ubsan | 36.43 с | 42/42 |
+| clang-asan | 39.55 с | 42/42 |
+| gcc-stack | 45.63 с | 43/43 |
+| gcc-testrng | 40.91 с | 42/42 |
 
-Отсюда: одна конфигурация ≈ 40–60 с, полный прогон из 8 конфигураций плюс две
-ABI-проверки ≈ **6–10 минут** на 4–8-ядерной машине; на 2 ядрах — умножить на
-число потоков `JOBS` грубо до **20–30 минут**. `ctest`-часть даёт 41 тест, из
-которых самые дорогие — `test_crypto`, `check_portability` (полный препроцесс 139
-единиц трансляции) и `stack_analysis`; `CTEST_TIMEOUT=900` на тест оставлен с
-тройным запасом против худшего замеренного (~40 с).
+Самые дорогие тесты в `gcc-release` (по `ctest.log`): `check_portability_selftest`
+14.25 с, `check_portability` 12.19 с, `check_infra_negative` 2.93 с,
+`test_foundation_argon2` 2.52 с, `check_kernel_integrity_selftest` 2.37 с,
+`test_foundation_xkcp` 1.68 с, `test_crypto` 0.93 с, `test_kat_slhdsa` 0.34 с. На
+`check_portability` + его контроль приходится ~65 % времени серии, и именно они
+растут вместе с числом единиц трансляции.
 
-Диск: ~16–17 МБ на дерево сборки, 8 деревьев + префиксы install ≈ **200 МБ**
-на `build-matrix/` и **~0,5 МБ** на `results/` (замер: 237 КБ на 4 конфигурации).
-Память: сборка одним TU ≤ ~300 МБ; на 2 ГБ RAM ставьте `JOBS=2`.
+Полный прогон восьми конфигураций плюс две ABI-проверки вместе с configure, build,
+install и CTest: **7 мин 36 с** wall-clock на 12 потоках (старт дерева `12:04:42Z`,
+последняя запись в `run.log` — `12:12:18Z`). Отсюда для Debian: на 4–8 ядрах
+ориентир **8–20 минут**, на 2 ядрах с `JOBS=2` — **до 40–60 минут**.
+`CTEST_TIMEOUT=900` на тест оставлен с запасом против худшего замеренного (14.25 с).
+
+Диск: от 17 МБ (`clang-release`, `gcc-release`) до 82–88 МБ на отладочных и
+sanitizer-деревьях; восемь деревьев вместе с install-префиксами — **357 МБ**
+(замер на этом хосте, `build-matrix-win/`; на Debian порядок величины тот же).
+Дерево результатов полного прогона (все логи, 12 файлов на конфигурацию) —
+**4,7 МБ** (в `$REPO/results/<host>-<utc>/`, §4). Память:
+сборка одним TU ≤ ~300 МБ; на 2 ГБ RAM ставьте `JOBS=2`.
 
 Если нужно уложиться в несколько минут, срез §3.2 покрывает GCC/Clang Debug+
 Release и все гейты, но не санитайзеры и не `stack_analysis`; RD-13 в полном
 виде требует все восемь.
+
+Число единиц трансляции, которые видят гейты, тоже изменилось с приходом SLH:
+`check_portability` препроцессит все единицы трансляции, которые реально вошли в
+цель (замер — §6.1), и `check_kernel_integrity` работает по 188 файлам вместо 176.
+Совпадение числа 176 с «176 различных текстов ASM-участков» (§8) случайно: это
+разные величины, файлы ядра и тексты разрешённых регионов.
 
 ## 6. Что именно должен решить Debian-прогон
 
 ### 6.1 ELF-ветки property-гейтов
 
 `check_exports.py`, `check_static_link.py`, `check_noalloc.py`, `check_globals.py`
-содержат разбор ELF наряду с COFF. На этом хосте они прошли только по COFF
-(замер: `checked 139 objects (coff 139, elf 0, unknown 0)`), то есть **ELF-парсер
-ни разу не выполнялся**. Проверка: в `ctest.log` строки `check_noalloc` и
-`check_static_link` должны показать `elf N` с N > 0 при нуле `unknown`. Если
-появится `unknown N` — это дефект гейта, а не поставки, и он не «проглатывается».
+содержат разбор ELF наряду с COFF. На этом хосте они прошли только по COFF. Замер
+на текущем HEAD (`build-matrix-win/gcc-release`):
+
+```
+checked 114 objects (coff 114, elf 0, unknown 0), 918 defined globals, …   # check_static_link
+checked 114 objects (coff 114, elf 0)                                      # check_globals
+checked 145 objects (coff 145, elf 0): harness 31, kernel 86, own 28       # check_noalloc
+checked 145 translation unit(s) in the active configuration (448 project source file(s) reached),
+32 permitted assembler barrier(s), 200 permitted kernel assembler region(s) across 8 kernel file(s),
+114 library object(s), problems: 0                                         # check_portability
+```
+
+То есть **ELF-парсер ни разу не выполнялся**: `elf 0` во всех четырёх. Разница 114
+против 145 — область: `check_noalloc` считает и объекты харнесса (тесты тоже обязаны
+быть без аллокаций), property-гейты работают по объектам библиотеки. Проверка на
+Debian: те же строки должны показать `elf N` с N > 0 и при нуле `unknown`. Если
+появится `unknown N` — это дефект гейта, а не поставки, и он не «проглатывается»
+(`truncated`/пустое множество объектов тоже жёсткий FAIL).
 
 ### 6.2 Путь `getrandom()` в `src/random.c`
 
@@ -241,10 +295,25 @@ defined(__linux__)`, иначе `#error "unsupported platform"`), значит �
 препроцессор разворачивает заголовки `cryptoint`. Проверено здесь: GCC 16.2 и
 clang 23.1.5 дают **одинаковый** набор (200/8, `problems: 0` в
 `build-found` и в `build-m-clang-rel`). Версия GCC на Debian-машине не
-проверена. Диагноз при расхождении:
+проверена.
+
+Два факта об этом пине после SLH-интеграции (оба замерены; ни один не ослабляет
+гейту — это описания, а не исключения):
+
+- Разрешённые участки живут **только** в `src/kernels/sntrup1277/**` — восемь
+  заголовков `cryptoint`. В `src/kernels/slh-dsa-sha2-256f/**` их ноль (замер:
+  подстрока `slh` в JSON отсутствует), так что приход SLH не расширил разрешение
+  ни на один регион и не изменил `totals: {files: 8, regions: 200}`.
+- Поле `units_replayed` в пине осталось `139`: оно записано генератором в момент
+  создания пина (до SLH), живой прогон даёт 145 единиц. Значение описательное —
+  `check_portability.py` его не читает и не сверяет, поэтому оно не может ни
+  «просрочить» вердикт, ни смягчить его. Перегенерация пина — решение владельца
+  (см. `AGENTS.md`), а не способ снять красный вывод.
+
+Диагноз при расхождении:
 
 ```sh
-cd ~/cryptolab && python3 tests/check_portability.py build-matrix/gcc-release 2>&1 | grep -E "KERNEL ASM" | head -20
+cd ~/cryptolab && python3 tests/check_portability.py build-debian/gcc-release 2>&1 | grep -E "KERNEL ASM" | head -20
 ```
 
 Сообщение печатает путь, номер строки и нормализованный шаблон участка, поэтому
@@ -329,6 +398,29 @@ MinGW (на Debian ни одна не проявляется):
 бессмысленно — важен вердикт гейта и отсутствие новых превышений лимита, а не
 совпадение байт в байт.
 
+### 6.9 Что именно меняет SLH-ядро в Debian-прогоне
+
+- **Новых вопросов к LSan SLH не приносит** — и это замер, а не предположение: в
+  `src/kernels/slh-dsa-sha2-256f/` и в `src/adapters/` ноль вхождений
+  `malloc`/`calloc`/`realloc`, а тестовые буферы объявления подписи лежат в
+  файловом `static` (`tests/test_kat_slhdsa.c:26-28`), не на стеке и не в куче.
+  Значит 49 856-байтная подпись не создаёт ни нового выделения, ни нового кадра, и
+  искать под LSan на SLH-пути нечего. Ценность LSan на Debian — Foundation-компоненты,
+  где аллокации разрешены контрактом (D-0) и живут в upstream-ветках.
+- **`test_kat_slhdsa` входит в сюиту** (42 теста в обычных конфигурациях, 43 в
+  `gcc-stack`) и стоит дёшево: 0.34 с на этом хосте. Он должен пройти в каждой
+  конфигурации; его отсутствие в `ctest.log` означает, что дерево собрано не от
+  этого HEAD.
+- **`check_kernel_integrity` требует два якоря** — `1efa11b8312e…` и
+  `0a7fabeab64c…` (§1). Ожидаемая строка: `KERNEL_INTEGRITY_OK 188 file(s)
+  byte-identical across 2 baseline(s)`.
+- **`check_portability` видит больше единиц трансляции** (замер на текущем HEAD:
+  145 вместо 139) и обязан дать те же `200 permitted kernel assembler region(s)
+  across 8 kernel file(s)`: SLH-ядро не содержит ассемблерных вставок, поэтому
+  увеличение числа TU не должно двигать ни разрешений, ни `problems`.
+- **`abi-*`-строка обязана совпасть по fingerprint** (`7457081b…`, §2). Это первая
+  строка ABI-доказательства, которая реально привязана к содержимому реестра.
+
 ## 7. Критерий приёмки стадии 5
 
 Прогон считается завершённым и пригодным для отчёта, если выполнены все пункты:
@@ -337,12 +429,22 @@ MinGW (на Debian ни одна не проявляется):
    `abi-gcc-release`/`abi-clang-release` со списком из ровно двух символов;
 2. в `toolchain.txt` записаны версии и HEAD, и `repo dirty` соответствует
    состоянию на момент коммита;
-3. `check_kernel_integrity` даёт `176 file(s) … byte-identical to
-   1efa11b8312e`, а его selftest — `KERNEL_INTEGRITY_SELFTEST OK`;
+3. `check_kernel_integrity` даёт
+   `KERNEL_INTEGRITY_OK 188 file(s) byte-identical across 2 baseline(s): p1-kernel-import-2026-11-26@1efa11b8312e, slh-dsa-sha2-256f-2026-12-06@0a7fabeab64c`,
+   а его selftest — `KERNEL_INTEGRITY_SELFTEST OK`. Число 176 в этом пункте было
+   актуально до RD-10; теперь это 175 наблюдаемых файлов прежних трёх ядер плюс 13
+   файлов SLH (расхождение объяснено в `SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md`
+   §6.1.1). Оба baseline-коммита должны быть достижимы в клоне (§1);
 4. `check_portability` даёт `problems: 0` и строку
-   `200 permitted kernel assembler region(s) across 8 kernel file(s)`;
+   `200 permitted kernel assembler region(s) across 8 kernel file(s)` — SLH не
+   добавляет ни региона, ни файла (§6.3);
 5. `check_portability_selftest` даёт `PORTABILITY_SELFTEST_OK`;
-6. ни один тест не переведён в «прошёл» изменением гейта, флага или опции:
+6. `test_kat_slhdsa` проходит в каждой конфигурации (входит в 42/43 теста сюиты) и
+   `test_crypto` подтверждает 62 записи реестра;
+7. строка `abi-*` потребительского вывода содержит `registry 62 entries,
+   fingerprint 7457081b5fc84bc5fed6e0620c6bd4074b97b77f417f13a162b066de8a12010a`,
+   одинаково на статике и динамике и на обоих компиляторах (§2);
+8. ни один тест не переведён в «прошёл» изменением гейта, флага или опции:
    любое такое изменение в ходе Debian-прогона оформляется отдельной записью и
    требует решения владельца.
 
@@ -357,39 +459,64 @@ MinGW (на Debian ни одна не проявляется):
 `build-m-asan` 41/41, `build-m-su2` 42/42, `build-off` 16/16.
 
 Матрица `scripts/verify_matrix.sh` (`BUILD_ROOT=build-matrix-win`, clang-флаг
-через `CRYPTO_MATRIX_C_FLAGS_CLANG`, `PYTHON=F:/System/Python/python.exe`)
-закрыта полным одиночным прогоном
-`results/mingw64_nt-10.0-26300-x86_64-20261206T091029Z/summary.tsv`:
+через `CRYPTO_MATRIX_C_FLAGS_CLANG`, `PYTHON=F:/System/Python/python.exe`) закрыта
+полным одиночным прогоном на текущем HEAD
+`results/mingw64_nt-10.0-26300-x86_64-20261206T120442Z/summary.tsv` (содержимое
+`scripts/verify_matrix.sh` в этом прогоне побайтово равно коммиту `14ade57`):
 
 | строка | результат |
 |---|---|
-| `gcc-debug` | PASS, 41/41 |
-| `clang-debug` | PASS, 41/41 |
-| `gcc-release` | PASS, 41/41 |
-| `clang-release` | PASS, 41/41 |
-| `clang-ubsan` | PASS, 41/41 |
-| `clang-asan` | PASS, 41/41, утечки не проверялись (§6.4) |
-| `gcc-stack` | PASS, 42/42 |
-| `gcc-testrng` | PASS, 41/41 |
+| `gcc-debug` | PASS, 42/42 |
+| `clang-debug` | PASS, 42/42 |
+| `gcc-release` | PASS, 42/42 |
+| `clang-release` | PASS, 42/42 |
+| `clang-ubsan` | PASS, 42/42 |
+| `clang-asan` | PASS, 42/42, утечки не проверялись (§6.4) |
+| `gcc-stack` | PASS, 43/43 |
+| `gcc-testrng` | PASS, 42/42 |
 | `abi-gcc-release` | PASS, `crypto_get_alg crypto_get_algorithms` |
 | `abi-clang-release` | PASS, `crypto_get_alg crypto_get_algorithms` |
 
-Потребитель (хеш `sha256` + размер реестра) даёт на статике и на динамике, на GCC
-и на clang один и тот же вывод: `registry 61 entries, sha256 digest
+Прежний прогон `…T091029Z` (HEAD до RD-10) дал ту же картину на 41/41 (в
+`gcc-stack` — 42/42): разница в один тест — это `test_kat_slhdsa`, а в `gcc-stack`
+— он же плюс своя гейта. Он остаётся свидетельством закрытия D-5/D-8 и не
+перечёркнут, но числа реестра и сюиты в нём прежние.
+
+Потребитель даёт на статике и на динамике, на GCC и на clang один и тот же вывод:
+`registry 62 entries, fingerprint
+7457081b5fc84bc5fed6e0620c6bd4074b97b77f417f13a162b066de8a12010a (sha256 of the
+sha256 of each name, in registry order), sha256("abcd") api self-test
 88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589`, а общий артефакт
-публикует ровно два символа. Это репетиция формы проверки, а не замена §7: на
-Debian к этим строкам добавятся ELF-ветки гейтов, LSan и `getrandom()`.
+публикует ровно два символа.
+
+В первом варианте этого абзаца (коммит `2c911de`) число `88d4266f…` называлось
+«digest реестра» и использовалось как доказательство неизменности реестра между 61
+и 62 записями. Это неверно: значение — digest константного входа `sha256("abcd")`,
+проверяется одной командой (`printf "abcd" | sha256sum`), и от содержимого реестра
+не зависит. Исправлено в `14ade57`: потребитель считает настоящий fingerprint
+имён, а константный самотест подписан своим именем. Подробные следствия и контроли
+— `SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md` §7.4. Это репетиция формы проверки,
+а не замена §7: на Debian к этим строкам добавятся ELF-ветки гейтов, LSan и
+`getrandom()`.
 
 Пиновка разрешённых участков ядра стала воспроизводимым артефактом: генератор
 переехал из игнорируемого `.scratch/` в `tests/gen_kernel_allowance.py`, и
 `python tests/gen_kernel_allowance.py build-found` (без `--write`) печатает
-`DERIVED_MATCHES_PIN` — 139 воспроизведённых TU, 8 файлов ядра, 200 сайтов в 176
-различных текстов участков, после чего `tests/PQ_KERNEL_ASM_ALLOWANCE.json`
-пересобран тем же отслеживаемым скриптом и гейты на нём зелёные:
+`DERIVED_MATCHES_PIN` — 8 файлов ядра, 200 сайтов в 176 различных текстов участков,
+после чего `tests/PQ_KERNEL_ASM_ALLOWANCE.json` пересобран тем же отслеживаемым
+скриптом и гейты на нём зелёные:
 `check_portability` → `problems: 0` и
 `200 permitted kernel assembler region(s) across 8 kernel file(s)` (одинаково на
-GCC- и clang-дереве), `PORTABILITY_SELFTEST_OK`,
-`KERNEL_INTEGRITY_OK 176 file(s) … byte-identical to 1efa11b8312e`.
+GCC- и clang-дереве), `PORTABILITY_SELFTEST_OK`.
 Регенерация пиновки с изменением набора участков — решение владельца, а не
-средство починки падающего гейта (§7.6).
+средство починки падающего гейта (§7, пункт 8).
+
+Замер того же генератора на текущем HEAD после SLH-интеграции
+(`python tests/gen_kernel_allowance.py build-matrix-win/gcc-release`, без
+`--write`): `units replayed 145, kernel files with active assembler 8, region sites
+200 in 176 distinct region text(s)` и `DERIVED_MATCHES_PIN … reproduces
+tests/PQ_KERNEL_ASM_ALLOWANCE.json exactly`, файл не тронут. То есть пин,
+построенный на 139 единицах, воспроизводится и на 145: SLH-ядро не добавило ни
+одного разрешённого участка, и расширение набора единиц трансляции само по себе не
+ослабило контроль.
 

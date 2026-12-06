@@ -392,6 +392,27 @@ Actually exercised in this environment; nothing else is claimed:
   default suite; trees configured before the change keep their cached `OFF`
   until they are reconfigured. Full per-gate readings:
   `audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md` §24.
+- Current state (re-measured 2026-12-06 at HEAD `14ade57`, after the RD-10
+  SLH-DSA-SHA2-256f import — this supersedes the counts in the previous bullet,
+  which were recorded before that import): the full `scripts/verify_matrix.sh`
+  run is green on all 8 configurations and both ABI steps, 42 tests per
+  configuration and 43 in the `CRYPTO_STACK_USAGE` tree
+  (`results/mingw64_nt-10.0-26300-x86_64-20261206T120442Z/`).
+  `check_portability` reports 0 findings over 145 translation units (448 project
+  sources reached), 32 permitted optimizer barriers, `200 permitted kernel
+  assembler region(s) across 8 kernel file(s)` — unchanged, because the SLH
+  kernel contains no assembler — and 114 library objects.
+  `check_kernel_integrity` reports `188 file(s) byte-identical across 2
+  baseline(s)`: `p1-kernel-import-2026-11-26@1efa11b8312e` (175 watched files —
+  mlkem1024, mldsa87, sntrup1277) and
+  `slh-dsa-sha2-256f-2026-12-06@0a7fabeab64c` (13 files). The ABI consumer now
+  fingerprints the registry itself: `registry 62 entries, fingerprint
+  7457081b5fc84bc5fed6e0620c6bd4074b97b77f417f13a162b066de8a12010a`, identical for
+  GCC and Clang and for static and shared linkage. Earlier ABI lines labelled
+  `88d4266f…` a registry digest; that value is `sha256("abcd")`, an API self-test,
+  and never depended on the registry — see
+  `audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md` §7.4. Full readings:
+  `audits/DEBIAN-VALIDATION-PLAN-2026-12-06.md` §5 and §8.
 - Foundation matrix (owner decision D-0 in force: the allocation ban binds
   CryptoLab's own components, imported upstream code may allocate): the
   8-component readings below were recorded before the xxHash import, when CTest
