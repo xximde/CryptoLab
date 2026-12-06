@@ -18,26 +18,49 @@ import exist and the distinction is deliberate:
 | ML-KEM-1024 kernel | mlkem-native (fork of the public-domain Kyber reference), https://github.com/pq-crystals/mlkem-native | MIT OR ISC OR Apache-2.0 (recipient's choice) | 35 | `src/kernels/mlkem1024/LICENSE` |
 | ML-DSA-87 kernel | mldsa-native (fork of the public-domain Dilithium reference), https://github.com/pq-crystals/mldsa-native | Apache-2.0 | 35 | `src/kernels/mldsa87/LICENSE` |
 | sntrup1277 kernel | libntruprime 20260717 (NIST Round-3 ntruprime-20201007), https://ntruprime.cr.yp.to | Public domain / CC0 | 101 | `src/kernels/sntrup1277/LICENSE` |
+| SLH-DSA-SHA2-256f kernel | slhdsa-c (pq-code-package), https://github.com/pq-code-package/slhdsa-c at `dbfe42e6b0268ba31d568166550ee5bffa3be67d` | Apache-2.0 OR ISC OR MIT (recipient's choice) | 13 | `src/kernels/slh-dsa-sha2-256f/slhdsa-c/LICENSE` |
 
-Provenance: `src/kernels/EXTRACTION_MANIFEST.json` pins the SHA-256 of all 171
+Provenance: `src/kernels/EXTRACTION_MANIFEST.json` pins the SHA-256 of all 184
 imported files and records that they are byte-identical to the extraction
-source; the source tree itself is pinned by the FINAL tree manifest
-(`FINAL/SHA256SUMS`, 559 files, list digest
-`c27bb9afef9257578dfa5c078ddc9ec3dec3a574318e54ac02abd5437ace5164`). Upstream
-**git revisions are not recorded in this repository** — a known provenance gap:
-integrity is pinned by file hashes rather than by commit IDs. Closing it is an
-owner decision for the trust-lock work (Foundation report §19).
+source; the source tree itself is pinned by the FINAL tree manifest. That list
+grew when RD-10 imported SLH-DSA, so two digests are in play and the difference
+is deliberate rather than a drift: the three P1 kernels were verified against
+`FINAL/SHA256SUMS` at 559 files (list digest
+`c27bb9afef9257578dfa5c078ddc9ec3dec3a574318e54ac02abd5437ace5164`), and the
+SLH-DSA files against the same list as it stands now, 640 files (list digest
+`30f4cd681ecd317824a1505dc3296448407268fbd3c22bc48869f7fa3bfe189d`). Upstream
+**git revisions are recorded for SLH-DSA only** — `EXTRACTION_MANIFEST.json`
+`provenance` names the commit above for that kernel, while the three earlier
+kernels keep the known provenance gap: their integrity is pinned by file hashes
+rather than by commit IDs. Closing the gap for them is an owner decision for the
+trust-lock work (Foundation report §19).
+
+Byte identity of what is *shipped* — as opposed to what was extracted — is bound
+to this repository's own history by `tests/check_kernel_integrity.py`, which
+pins one baseline tree object per kernel: `src/kernels` at `1efa11b` for the P1
+import (the extraction manifest itself excluded, since it is CryptoLab's record)
+and `src/kernels/slh-dsa-sha2-256f` at `0a7fabe` for the SLH kernel.
 
 Local modifications are recorded separately in the patch manifests
 (`src/kernels/sntrup1277/RNG_ERROR_PATCH.json`, `SECRET_SCRUB_PATCH.json`,
 `EXTENDED_SCRUB_PATCH.json`), each with pre- and post-patch hashes.
 `tests/verify_sha256.py` re-checks the whole chain.
 
-Portable-reference C only: no upstream assembly, intrinsics or CPU dispatch is
-imported for any kernel (owner decision D-8), and the namespacing of kernel
-symbols is done with the upstream mechanism
-(`MLK_CONFIG_NAMESPACE_PREFIX`, `MLD_CONFIG_NAMESPACE_PREFIX`) rather than by
-renaming (D-7).
+Portable-reference C for every shipped kernel build. The one exception is the
+owner ruling of 2026-12-06 on D-5/D-8: sntrup1277's byte-identical `cryptoint`
+headers keep their original x86-64 **scalar** inline assembler, permitted
+per-region by `tests/PQ_KERNEL_ASM_ALLOWANCE.json` and refused anywhere else,
+so the kernel tree is not edited to make it text-portable. No kernel imports a
+SIMD backend or runtime CPU dispatch, and no intrinsics are imported for any
+kernel (D-8 as revised). Namespacing is done with each upstream's own mechanism
+rather than by renaming (D-7): `MLK_CONFIG_NAMESPACE_PREFIX` and
+`MLD_CONFIG_NAMESPACE_PREFIX` for ML-KEM and ML-DSA; libntruprime names are
+already suffixed by the parameter set; slhdsa-c already carries its prefix in the
+source — all 38 defined globals of its four translation units are 16 `slh_*` and
+22 `sha2_*`, and its `fors_*`, `wots_*` and `xmss_*` names are file-scope statics
+that never reach the link — so nothing is renamed there and
+`tests/static_link_baseline.json` records both namespaces as upstream-owned
+rather than silently reclassifying them.
 
 ## 2. Foundation components
 
