@@ -7,9 +7,10 @@
   "counts": {
     "mlkem1024": 35,
     "mldsa87": 35,
-    "sntrup1277": 101
+    "sntrup1277": 101,
+    "slh-dsa-sha2-256f": 13
   },
-  "total_files": 171,
+  "total_files": 184,
   "files": [
     {
       "algorithm": "mlkem1024",
@@ -1549,6 +1550,135 @@
       "sha256_production": "93876184fd1bdd14430c3f4fc5ef38119a0541bbf240ade080fe94a4e36229fe",
       "byte_identical": true,
       "reason": "implementors attribution file (upstream license context)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/LICENSE",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/LICENSE",
+      "sha256_final": "f5f353e7c2308465c5e82021a06acfba74d3d5e70d13e4af8226e9051a25ce2c",
+      "sha256_production": "f5f353e7c2308465c5e82021a06acfba74d3d5e70d13e4af8226e9051a25ce2c",
+      "byte_identical": true,
+      "reason": "license (Apache-2.0 OR ISC OR MIT)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c",
+      "sha256_final": "306430bf2475600c5b82dcf663f9df0bef612bdf444cd70517aabac7cf32d7d4",
+      "sha256_production": "306430bf2475600c5b82dcf663f9df0bef612bdf444cd70517aabac7cf32d7d4",
+      "byte_identical": true,
+      "reason": "kernel TU: FIPS 205 algorithms 17-25 (keygen, sign, verify)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c",
+      "sha256_final": "1c541614e6eb3ce2699c5f8f6a1d32cc798561fcf5c0492b39ec9373c7f13041",
+      "sha256_production": "1c541614e6eb3ce2699c5f8f6a1d32cc798561fcf5c0492b39ec9373c7f13041",
+      "byte_identical": true,
+      "reason": "kernel TU: SHA-2 family parameter sets and hash bindings"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c",
+      "sha256_final": "5549450700247929989511f388b7e494f27fd091c5c6d7d06e8b872f7865cc9f",
+      "sha256_production": "5549450700247929989511f388b7e494f27fd091c5c6d7d06e8b872f7865cc9f",
+      "byte_identical": true,
+      "reason": "kernel TU: FIPS 180-4 SHA-224/256"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c",
+      "sha256_final": "32ea1034e09e4879ad3326ff7ac810feb17756867e380508e8fc499984098e96",
+      "sha256_production": "32ea1034e09e4879ad3326ff7ac810feb17756867e380508e8fc499984098e96",
+      "byte_identical": true,
+      "reason": "kernel TU: FIPS 180-4 SHA-384/512/512-224/512-256"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.h",
+      "sha256_final": "cce0d50708185920271faa88309c1cb9480a71096cf6f5169298d6e493d8f421",
+      "sha256_production": "cce0d50708185920271faa88309c1cb9480a71096cf6f5169298d6e493d8f421",
+      "byte_identical": true,
+      "reason": "kernel header: public API of the SLH-DSA variants"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_param.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_param.h",
+      "sha256_final": "d848f41c5f5ac2b911d077209da0f9fb313ffcc8865c55b43dd09cdfce009ac7",
+      "sha256_production": "d848f41c5f5ac2b911d077209da0f9fb313ffcc8865c55b43dd09cdfce009ac7",
+      "byte_identical": true,
+      "reason": "kernel header: internal parameter-set structure"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_var.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_var.h",
+      "sha256_final": "0c87ae009a76c07f3c0c066b2d255e5f6cb18e6f38f7df3d805e395d37ef96b0",
+      "sha256_production": "0c87ae009a76c07f3c0c066b2d255e5f6cb18e6f38f7df3d805e395d37ef96b0",
+      "byte_identical": true,
+      "reason": "kernel header: working-state structure"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_adrs.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_adrs.h",
+      "sha256_final": "75a5ed6b5636e013471190efa88ccdd3d39fb2e12fe51e8ba22a4d158980a98c",
+      "sha256_production": "75a5ed6b5636e013471190efa88ccdd3d39fb2e12fe51e8ba22a4d158980a98c",
+      "byte_identical": true,
+      "reason": "kernel header: ADRS helpers (compressed form for SHA-2)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_sys.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sys.h",
+      "sha256_final": "7cf5a5dd7ebc76dd3f576606c6936486945feb59750483fc3b2aacd2b901d210",
+      "sha256_production": "7cf5a5dd7ebc76dd3f576606c6936486945feb59750483fc3b2aacd2b901d210",
+      "byte_identical": true,
+      "reason": "kernel header: platform config and CT-testing hooks (no-op by default)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_api.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_api.h",
+      "sha256_final": "4315f4891acfdcadfdc220770fd3a8a080aec94f6346eec9d8badbea1bb3a6ba",
+      "sha256_production": "4315f4891acfdcadfdc220770fd3a8a080aec94f6346eec9d8badbea1bb3a6ba",
+      "byte_identical": true,
+      "reason": "kernel header: SHA-2 API declarations"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/plat_local.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/plat_local.h",
+      "sha256_final": "bf40bd38691272a7751639a65b1bf1dd086e710f8d74db725035590ed1243111",
+      "sha256_production": "bf40bd38691272a7751639a65b1bf1dd086e710f8d74db725035590ed1243111",
+      "byte_identical": true,
+      "reason": "kernel header: platform glue (endianness, inline control)"
+    },
+    {
+      "algorithm": "slh-dsa-sha2-256f",
+      "final_path": "FINAL/slh-dsa-sha2-256f/slhdsa-c/cbmc.h",
+      "production_path": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/cbmc.h",
+      "sha256_final": "4f90b426dc23e18b36ac8f4b9ef43cecb66c82d70ece15b43f16577b2fde536d",
+      "sha256_production": "4f90b426dc23e18b36ac8f4b9ef43cecb66c82d70ece15b43f16577b2fde536d",
+      "byte_identical": true,
+      "reason": "kernel header: CBMC contract annotations (no-op in normal builds)"
     }
-  ]
+  ],
+  "provenance": {
+    "slh-dsa-sha2-256f": {
+      "upstream": "https://github.com/pq-code-package/slhdsa-c",
+      "commit": "dbfe42e6b0268ba31d568166550ee5bffa3be67d",
+      "license": "Apache-2.0 OR ISC OR MIT",
+      "local_modifications": "none",
+      "audited": "constant-time campaign run-20261204-194050; see audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md for the verdict and its limits",
+      "recorded_utc": "2026-12-06T00:00:00Z",
+      "note": "Upstream commit recorded for this kernel only; the three earlier PQ kernels keep the gap documented in section 1 of THIRD_PARTY_NOTICES.md until the trust-lock work closes it."
+    }
+  },
+  "updated_utc": "2026-12-06T10:59:43Z"
 }
