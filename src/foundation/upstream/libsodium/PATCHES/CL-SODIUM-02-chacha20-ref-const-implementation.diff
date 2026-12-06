@@ -1,0 +1,20 @@
+--- a/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c
++++ b/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c
+@@ -303,7 +303,7 @@
+     return 0;
+ }
+ 
+-struct crypto_stream_chacha20_implementation
++const struct crypto_stream_chacha20_implementation
+     crypto_stream_chacha20_ref_implementation = {
+         SODIUM_C99(.stream =) stream_ref,
+         SODIUM_C99(.stream_ietf_ext =) stream_ietf_ext_ref,
+--- a/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h
++++ b/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h
+@@ -4,5 +4,5 @@
+ #include "../stream_chacha20.h"
+ #include "crypto_stream_chacha20.h"
+ 
+-extern struct crypto_stream_chacha20_implementation
++extern const struct crypto_stream_chacha20_implementation
+     crypto_stream_chacha20_ref_implementation;

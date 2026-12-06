@@ -1,0 +1,94 @@
+--- a/src/libsodium/crypto_stream/chacha20/stream_chacha20.c
++++ b/src/libsodium/crypto_stream/chacha20/stream_chacha20.c
+@@ -59,7 +59,7 @@
+                        const unsigned char *n, const unsigned char *k)
+ {
+     if (clen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream(c, clen, n, k);
+ }
+@@ -71,7 +71,7 @@
+                               const unsigned char *k)
+ {
+     if (mlen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream_xor_ic(c, m, mlen, n, ic, k);
+ }
+@@ -82,7 +82,7 @@
+                            const unsigned char *k)
+ {
+     if (mlen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream_xor_ic(c, m, mlen, n, 0U, k);
+ }
+@@ -92,7 +92,7 @@
+                                 const unsigned char *n, const unsigned char *k)
+ {
+     if (clen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream_ietf_ext(c, clen, n, k);
+ }
+@@ -104,7 +104,7 @@
+                                        const unsigned char *k)
+ {
+     if (mlen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream_ietf_ext_xor_ic(c, m, mlen, n, ic, k);
+ }
+@@ -115,7 +115,7 @@
+                                     const unsigned char *k)
+ {
+     if (mlen > crypto_stream_chacha20_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return implementation->stream_ietf_ext_xor_ic(c, m, mlen, n, 0U, k);
+ }
+@@ -125,7 +125,7 @@
+                             const unsigned char *n, const unsigned char *k)
+ {
+     if (clen > crypto_stream_chacha20_ietf_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return crypto_stream_chacha20_ietf_ext(c, clen, n, k);
+ }
+@@ -138,7 +138,7 @@
+ {
+     if ((unsigned long long) ic >
+         (64ULL * (1ULL << 32)) / 64ULL - (mlen + 63ULL) / 64ULL) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return crypto_stream_chacha20_ietf_ext_xor_ic(c, m, mlen, n, ic, k);
+ }
+@@ -149,7 +149,7 @@
+                                 const unsigned char *k)
+ {
+     if (mlen > crypto_stream_chacha20_ietf_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     return crypto_stream_chacha20_ietf_ext_xor(c, m, mlen, n, k);
+ }
+--- a/src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c
++++ b/src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c
+@@ -159,7 +159,7 @@
+     int                ret;
+ 
+     if (mlen > crypto_aead_xchacha20poly1305_ietf_MESSAGEBYTES_MAX) {
+-        sodium_misuse(); /* LCOV_EXCL_LINE */
++        return -1;
+     }
+     ret = crypto_aead_xchacha20poly1305_ietf_encrypt_detached
+         (c, c + mlen, NULL, m, mlen, ad, adlen, nsec, npub, k);

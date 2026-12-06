@@ -403,6 +403,44 @@ if(CRYPTO_FOUNDATION)
         INCLUDES src/foundation/upstream/aegis/src
         UPSTREAM_FLAGS -include cf_aegis_namespace.h)
 
+    # RD-6, option B: the isolated libsodium XChaCha closure. Eight
+    # translation units and their 22-header include closure, pinned to
+    # 77e1ce5d6dee871c49ef211222ba18ef0c486bda (ISC); see
+    # src/foundation/upstream/libsodium/FOUNDATION_MANIFEST.json. The dispatchers
+    # (CL-SODIUM-04/05) are made stateless, so the portable scalar path
+    # (chacha20_ref, donna32) is what this build produces by construction rather
+    # than by an uninitialised library, which is the D-8 requirement for these
+    # two algorithms. CONFIGURED=1 is what makes private/common.h take the
+    # "build was configured" branch instead of falling back to detection;
+    # tests/check_portability.py re-derives the active preprocessed view from the
+    # compile command, so the inert SIMD/text branches in the imported files are
+    # judged as configured, not as raw text. HAVE_GCC_MEMORY_FENCES is the macro
+    # upstream's own configure step defines for GCC and Clang; without it
+    # private/common.h:288-293 expands ACQUIRE_FENCE to (void) 0 and the barrier
+    # that aead_xchacha20poly1305.c:115 puts between crypto_verify_16() and the
+    # plaintext write disappears from the source-level build. Measured on this
+    # target: defining it changes no instruction (x86-64 acquire fences are free)
+    # for GCC and Clang at -O1/-O2/-O3/-Os, and adds no undefined symbol, so this
+    # is fidelity to the configured upstream rather than a claim of new machine
+    # protection; the ordering itself is confirmed in the shipped object, where
+    # the verify call precedes the branch that skips the keystream call.
+    crypto_foundation_component(libsodium
+        UPSTREAM_SOURCES
+            src/foundation/upstream/libsodium/src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_core/hchacha20/core_hchacha20.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/stream_chacha20.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c
+            src/foundation/upstream/libsodium/src/libsodium/crypto_verify/verify.c
+        OWN_SOURCES src/foundation/wrappers/libsodium/cf_libsodium.c
+        DEFINES CONFIGURED=1 HAVE_GCC_MEMORY_FENCES=1
+        INCLUDES
+            src/foundation/upstream/libsodium/src/libsodium/include
+            src/foundation/upstream/libsodium/src/libsodium/include/sodium
+        UPSTREAM_FLAGS -include cf_libsodium_namespace.h)
+
     crypto_foundation_component(bearssl
         UPSTREAM_SOURCES
             src/foundation/upstream/bearssl/src/symcipher/aes_ct64.c
@@ -533,6 +571,7 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/argon2
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xkcp
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/hacl
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/libsodium
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/xxhash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rapidhash
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/crc
@@ -548,7 +587,8 @@ if(CRYPTO_FOUNDATION)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/hacl
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xkcp
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/xxhash
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/rapidhash)
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/rapidhash
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/libsodium)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -749,7 +789,7 @@ if(CRYPTO_BUILD_TESTS)
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
         # private entry point.
-        foreach(cf_suite blake argon2 ascon aegis aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc)
+        foreach(cf_suite blake argon2 ascon aegis aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc libsodium)
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)
@@ -813,6 +853,30 @@ if(CRYPTO_BUILD_TESTS)
                 selftest)
             set_tests_properties(check_aegis_vectors_selftest PROPERTIES
                 LABELS "foundation;aegis;tier1" TIMEOUT 120)
+        endif()
+
+        # RD-6: kat_xchacha.h is generated from the byte-pinned Appendix A.3 slice
+        # of draft-irtf-cfrg-xchacha-03, and check_libsodium_vectors re-derives it
+        # so neither the header nor the source text can be edited into a smaller or
+        # reinterpreted vector set unnoticed. The generator's own consistency
+        # assertions are what make the published values load-bearing: plaintext XOR
+        # keystream equals ciphertext, and the counter-1 keystream is the counter-0
+        # keystream advanced exactly one 64-byte block. The second case runs the
+        # negative controls, where a mutation with a missing anchor counts as a
+        # failure, so a reworded draft cannot pass by doing nothing.
+        if(Python3_Interpreter_FOUND)
+            add_test(NAME check_libsodium_vectors
+                COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/libsodium/gen_xchacha_vectors.py
+                check)
+            set_tests_properties(check_libsodium_vectors PROPERTIES
+                LABELS "foundation;libsodium;tier1" TIMEOUT 120)
+            add_test(NAME check_libsodium_vectors_selftest
+                COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/libsodium/gen_xchacha_vectors.py
+                selftest)
+            set_tests_properties(check_libsodium_vectors_selftest PROPERTIES
+                LABELS "foundation;libsodium;tier1" TIMEOUT 120)
         endif()
 
         # RD-8 (owner decision D-3): XZ's own size-optimized CRC-64 module as the
@@ -879,6 +943,29 @@ if(CRYPTO_BUILD_TESTS)
             add_test(NAME test_oracle_monocypher COMMAND test_oracle_monocypher)
             set_tests_properties(test_oracle_monocypher PROPERTIES
                 LABELS "foundation;oracle;monocypher;tier1"
+                TIMEOUT 600)
+
+            # RD-6: the same Monocypher objects drive the XChaCha differential for
+            # the two libsodium registry entries. Separate executable on purpose --
+            # the AEGIS/BLAKE/ChaCha matrix above is pinned by its own manifest
+            # rows, and the XChaCha suite needs the generated libsodium vectors on
+            # the include path.
+            add_executable(test_oracle_libsodium_xchacha
+                tests/foundation/test_oracle_libsodium_xchacha.c)
+            target_link_libraries(test_oracle_libsodium_xchacha PRIVATE crypto)
+            target_sources(test_oracle_libsodium_xchacha PRIVATE
+                $<TARGET_OBJECTS:crypto_oracle_monocypher>)
+            target_include_directories(test_oracle_libsodium_xchacha PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/monocypher
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/libsodium
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/libsodium)
+            target_compile_options(test_oracle_libsodium_xchacha PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_oracle_libsodium_xchacha
+                     COMMAND test_oracle_libsodium_xchacha)
+            set_tests_properties(test_oracle_libsodium_xchacha PROPERTIES
+                LABELS "foundation;oracle;libsodium;tier1"
                 TIMEOUT 600)
         endif()
 

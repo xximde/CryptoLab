@@ -1,0 +1,22 @@
+--- a/src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c
++++ b/src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c
+@@ -112,7 +112,7 @@
+     return crypto_verify_16(h, correct);
+ }
+ 
+-struct crypto_onetimeauth_poly1305_implementation
++const struct crypto_onetimeauth_poly1305_implementation
+     crypto_onetimeauth_poly1305_donna_implementation = {
+         SODIUM_C99(.onetimeauth =) crypto_onetimeauth_poly1305_donna,
+         SODIUM_C99(.onetimeauth_verify =)
+--- a/src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.h
++++ b/src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.h
+@@ -6,7 +6,7 @@
+ #include "../onetimeauth_poly1305.h"
+ #include "crypto_onetimeauth_poly1305.h"
+ 
+-extern struct crypto_onetimeauth_poly1305_implementation
++extern const struct crypto_onetimeauth_poly1305_implementation
+     crypto_onetimeauth_poly1305_donna_implementation;
+ 
+ #endif /* poly1305_donna_H */

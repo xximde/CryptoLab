@@ -1,0 +1,19 @@
+--- a/src/libsodium/crypto_verify/verify.c
++++ b/src/libsodium/crypto_verify/verify.c
+@@ -57,8 +57,6 @@
+ 
+ #else
+ 
+-static volatile uint16_t optblocker_u16;
+-
+ static inline int
+ crypto_verify_n(const unsigned char *x_, const unsigned char *y_,
+                 const int n)
+@@ -68,6 +66,7 @@
+     const volatile unsigned char *volatile y =
+         (const volatile unsigned char *volatile) y_;
+     volatile uint16_t d = 0U;
++    const volatile uint16_t optblocker_u16 = 0U;
+     int               i;
+ 
+     for (i = 0; i < n; i++) {

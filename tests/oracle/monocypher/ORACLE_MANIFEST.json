@@ -6,10 +6,10 @@
   "url": "https://github.com/LoupVaillant/Monocypher",
   "version": "4.0.3",
   "revision": "ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f",
-  "revision_note": "the tag 4.0.3 points at this commit (git describe --tags = 4.0.3, working tree clean); re-verified on 2026-12-05 by hashing each upstream file in the pinned clone and comparing it with the imported copy: all five match the sha256 recorded below",
+  "revision_note": "the tag 4.0.3 points at this commit (git describe --tags = 4.0.3, working tree clean); re-verified on 2026-12-05 by hashing each upstream file in the pinned clone and comparing it with the imported copy: all five match the sha256 recorded below; re-checked on 2026-12-06 with no drift, this time also as the RD-6 XChaCha oracle",
   "local_source": "H:/code/Projects/_research/upstreams/monocypher @ ab2b16dd (src/monocypher.{c,h}, src/optional/monocypher-ed25519.{c,h}, LICENCE.md)",
   "license": "dual 2-clause BSD OR CC0-1.0 (upstream LICENCE.md reproduced verbatim in this directory, file sha256 recorded below)",
-  "owner_decision": "D-3 (external differential oracle, test subsystem only), RD-1",
+  "owner_decision": "D-3 (external differential oracle, test subsystem only), RD-1, RD-6",
   "import": {
     "method": "verbatim copy of the pinned upstream files; no edit, no rename, no prefix rewrite",
     "verified_on": "2026-12-05",
@@ -23,7 +23,7 @@
     ]
   },
   "usage_constraints": {
-    "linkage": "compiled into the crypto_oracle_monocypher object target, which only tests/foundation/test_oracle_monocypher.c links. No library, kernel or Foundation target references any file below tests/oracle/, so no shipped static or shared artifact can contain an oracle symbol; check_static_link.py reads the defined globals of every non-harness object in the build tree and fails with ORACLE-SYMBOL if any name listed here appears in one, and tests/test_infra_negative.py stages a library object that defines such a name to prove the rule fires.",
+    "linkage": "compiled into the crypto_oracle_monocypher object target, which only two test executables link: tests/foundation/test_oracle_monocypher.c (the RD-1 matrix) and tests/foundation/test_oracle_libsodium_xchacha.c (RD-6, the XChaCha20 and XChaCha20-Poly1305 differentials). No library, kernel or Foundation target references any file below tests/oracle/, so no shipped static or shared artifact can contain an oracle symbol; check_static_link.py reads the defined globals of every non-harness object in the build tree and fails with ORACLE-SYMBOL if any name listed here appears in one, and tests/test_infra_negative.py stages a library object that defines such a name to prove the rule fires.",
     "api": "the oracle never changes the public API; it is only ever called from the differential test.",
     "symbols": [
       "crypto_verify16", "crypto_verify32", "crypto_verify64", "crypto_wipe",
@@ -49,7 +49,7 @@
   "not_oracle_for": {
     "argon2id-encode": "Monocypher 4.0.3 exposes no PHC encoder or verifier (crypto_argon2 takes a caller-supplied work area and returns nothing else); the PHC rows are covered by RFC 9106 / reference KAT vectors in tests/foundation/argon2, not by this oracle.",
     "argon2id-verify_string": "same reason as argon2id-encode.",
-    "chacha20-extended-nonce": "not a registry entry; the XChaCha20 rows matter for RD-6 research, where crypto_chacha20_x and crypto_aead_lock are the relevant oracle functions.",
+    "chacha20-extended-nonce": "Monocypher 4.0.3 has no extended-nonce entry point under that name; the 24-byte-nonce construction is covered instead by the xchacha20 and xchacha20-poly1305 rows in tests/foundation/test_oracle_libsodium_xchacha.c, which reach crypto_chacha20_h + crypto_chacha20_djb and crypto_chacha20_h + crypto_chacha20_ietf.",
     "blake2s, blake3, sha2, sha3, shake, cshake, turboshake, kt128, kt256, kmac, hmac, hkdf, siphash, aes, aes-gcm, ascon, mlkem1024, mldsa87, sntrup1277, system-rng": "no counterpart in Monocypher 4.0.3, or a counterpart whose semantics differ from the registry entry. Name agreement is not treated as compatibility (RD-1)."
   }
 }

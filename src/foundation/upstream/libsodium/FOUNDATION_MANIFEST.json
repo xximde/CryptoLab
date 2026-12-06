@@ -1,0 +1,380 @@
+{
+  "schema_version": 3,
+  "component": "libsodium",
+  "upstream": "libsodium",
+  "url": "https://github.com/jedisct1/libsodium",
+  "version": null,
+  "revision": "77e1ce5d6dee871c49ef211222ba18ef0c486bda",
+  "archive_sha256": "035b97fbbe06cc477a5c192f16f056f4a06bb1d17ba0f150cf7ba8eefbffae87",
+  "license": "ISC",
+  "namespace_mechanism": "libsodium has no upstream namespacing mechanism (D-7 step a unavailable: there is no --package-name or symbol-prefix knob in its build that applies to a source import), so the mechanism is a project-supplied header forced into every translation unit of this component: -include cf_libsodium_namespace.h (src/foundation/wrappers/libsodium/). It holds 53 #define lines: 50 rename a link-visible global exactly as X -> cf_libsodium_upstream_X, 2 rename the dispatcher selection entry points _crypto_stream_chacha20_pick_best_implementation and _crypto_onetimeauth_poly1305_pick_best_implementation (whose leading underscore is dropped, because the cf_ prefix already carries the component and a double underscore would read as a reserved identifier), and 1 rewrites the sodium_memzero() reference that CL-SODIUM-08 introduces to cf_libsodium_memzero, which the wrapper TU defines over cf_scrub. The set is measured, not curated: nm -g --defined-only over the eight shipped objects yields 54 symbols, 50 of them text (T), 4 in read-only data (the two const descriptors plus the two .refptr thunks that address them, which MinGW places in .rdata), and all 52 upstream-defined names are covered by the header with none left over and none unused. Renaming is mandatory here rather than merely tidy for a reason that is specific to this repository: the RD-5 test-only libsodium oracle links the same upstream crypto_verify/verify.c into the same test executables, so crypto_verify_16/32/64 would otherwise be defined twice -- a collision the oracle's ORACLE_MANIFEST.json predicted and recorded as collision_note. The wrapper's own API keeps the cf_libsodium_* spelling with the CryptoLab argument contract, which is why the prefix is not shortened to something the macros could also rewrite. Nothing else needs an entry: the crypto_*_KEYBYTES/NONCEBYTES/MESSAGEBYTES_MAX spellings are preprocessor constants that are gone before the linker sees them, the static functions (crypto_verify_n, _encrypt_detached, _decrypt_detached, stream_ref_xor_ic, chacha20_encrypt_bytes, poly1305_ctr_wrapfun and friends) emit no symbol, and the size-query entry points that are renamed are not called by the wrapper because the registry carries the constants directly. The chosen prefix also stays clear of libsodium's own public crypto_* ABI, which the differential oracle links against.",
+  "portability": "portable scalar C in the active configuration, and -- after CL-SODIUM-02 to CL-SODIUM-05 -- portable scalar C as a property of the binary: the only ChaCha20 descriptor is the const chacha20_ref one, the only Poly1305 descriptor is the const donna one, and both dispatcher pointers are compile-time constant addresses, so no runtime selection can happen even in principle (D-8 as revised by the owner on 2026-12-05). What the imported files do carry is platform text that the configuration keeps inactive. Measured over the 30 source/header files of the shipped tree: 1 inline assembler statement -- the empty-template optimizer barrier __asm__ __volatile__ (\"\" : \"+r\"(d) :) at crypto_verify/verify.c in the scalar crypto_verify_n, permitted and counted by the revised D-8, carrying no instruction; 0 allocator references (the malloc/free text in include/sodium/utils.h is the sodium_malloc/sodium_free declaration block, and the closure only needs that header for the sodium_memzero prototype); 0 thread, mutex or TLS references; 0 abort/exit/assert/longjmp/setjmp/signal calls; 0 dynamic loading; 91 __attribute__/__declspec occurrences, all inside the declaration macros (SODIUM_EXPORT in export.h:15-41 resolves to __attribute__((visibility(\"default\"))) for GCC/Clang and to nothing at all under SODIUM_STATIC, and CRYPTO_ALIGN picks __attribute__((aligned(x))) because the __declspec branch needs __INTEL_COMPILER or _MSC_VER) -- exported symbols are governed by src/cryptolab.def and src/cryptolab.exports, not by visibility, so the attribute is inert; and 35 HAVE_* uses, all gated by 16 spellings that the tree only defines inside the #ifdef _MSC_VER block at include/sodium/private/common.h:240-272. That is the whole hardware story: crypto_verify/verify.c:27 needs HAVE_EMMINTRIN_H && __SSE2__, crypto_stream/chacha20/stream_chacha20.c:11-17 and :160-170 need HAVE_AVX2INTRIN_H / HAVE_EMMINTRIN_H / HAVE_TMMINTRIN_H for the dolbeau AVX2 and SSSE3 backends plus sodium_runtime_has_* CPU queries, crypto_onetimeauth/poly1305/onetimeauth_poly1305.c:10-12 and :84-88 need HAVE_TI_MODE && HAVE_EMMINTRIN_H for the SSE2 Poly1305, and donna/poly1305_donna.c:7 needs HAVE_TI_MODE for the 128-bit path. None of those macros exists in this build, so the preprocessed view of verify.c contains no _mm_* call at all and the include closure of the eight translation units contains no dolbeau, sse2 or avx2 header: the portable branches (scalar verify_n, chacha20_ref, donna32) are what compiles. tests/check_portability.py re-derives that from compile_commands.json rather than trusting this sentence, and the negative control direction matters here for a reason this import discovered empirically: a bare clang.exe on Windows defaults to the pc-windows-msvc triple, which defines _MSC_VER, and under that target the dolbeau include at stream_chacha20.c:13 becomes live and fails with a missing header. The supported Clang configuration is therefore the MinGW triple (--target=x86_64-w64-mingw32, which is what CMake passes), and an MSVC-target build of this component would need the SIMD headers imported and the hardware backends explicitly disabled rather than accidentally absent. One more configuration consequence: CONFIGURED=1 silences common.h:13's undocumented-method warning and, together with the absence of a generated config.h, leaves ACQUIRE_FENCE at private/common.h:288-293 as a no-op; the build therefore also defines HAVE_GCC_MEMORY_FENCES, the macro upstream's own configure sets for GCC and Clang, so the barrier in the AEAD decrypt path is expressed the way upstream intended. Measured with .scratch/g4/rd6/fence_check.py: on x86-64 that define changes no instruction (the code streams of the AEAD object are identical with and without it for GCC and Clang at -O1/-O2/-O3/-Os) and adds no undefined symbol -- an acquire fence is free on x86-64 -- so this is fidelity to a configured upstream build, not a claim of new machine protection; the ordering it annotates is separately confirmed in the shipped object, where the crypto_verify_16 call precedes the branch that skips the keystream call. Imported as 8 translation units (1238 lines) plus their 22-header include closure (1644 lines) and LICENSE (18 lines) = 31 files, 2900 lines in the pristine tree; the shipped tree is the same 31 files at 2878 lines, the 22-line difference being what CL-SODIUM-07 deleted and CL-SODIUM-06/08 added inside the eight translation units. The object-level answer to the dispatch question, which is the layer D-8 revised keeps for precisely that question: nm over the eight shipped objects gives 13 distinct undefined symbols, none of them a CPU query, an allocator, abort/exit or randombytes -- they are the intra-closure calls, cf_libsodium_memzero from the own class, and libc memset -- so the closure cannot reach runtime detection even if a later build defined one of the HAVE_* macros without importing sodium/runtime.c. That is also why this component gets no REAL_BUILD_CONTROLS entry: the live direction cannot be produced by a flag. Defining HAVE_EMMINTRIN_H, HAVE_TMMINTRIN_H, HAVE_SMMINTRIN_H and HAVE_AVX2INTRIN_H on the same preprocess the gate uses fails at stream_chacha20.c:13 with \"dolbeau/chacha20_dolbeau-avx2.h: No such file or directory\", because the hardware sources are absent from the import rather than switched off inside a present file. The aegis entry exercises the flag mechanism because its vector path lives in the same translation unit the build compiles; here the two-direction requirement is met by the clean scan of this real output plus the synthetic intrinsic_avx.c / dispatch.c controls in the same selftest. Not imported, on purpose: crypto_onetimeauth/poly1305/{sse2,avx2,sse41}/*, crypto_stream/chacha20/dolbeau/*, crypto_stream/salsa20/*, crypto_core/{salsa20,ed25519,hmac25519,siphashx24}/*, crypto_auth/*, crypto_secretbox/*, crypto_aead/{chacha20poly1305,api.c} (the registry that pulls in every AEAD), crypto_verify/api.c, randombytes.c (D-13 and the entropy-pool dependency), sodium/{core.c,runtime.c,cpucache.c,cpu.h,features.h} (initialization and CPU detection), crypto_onetimeauth/onetimeauth.c and crypto_stream/chacha20/api.c (the algorithm registries), and include/sodium/core.h's sodium_init surface beyond the declaration that verify.c's sibling headers need. api.c files are the specific reason a wider import is impossible: each one statically references every implementation of its family, which would drag the whole SIMD set and the runtime detection into the link.",
+  "allocation": {
+    "alloc_policy": "none: the imported closure contains no allocator reference at all (measured: 0 malloc/calloc/realloc/VirtualAlloc/mmap calls over the 30 source files; the only allocator-adjacent text is the sodium_malloc/sodium_free/mem_sodium_* declaration block in include/sodium/utils.h, which nothing in the closure calls and which is present only because CL-SODIUM-08 needs that header for the sodium_memzero prototype). D-0 permits allocation inside imported code; this component simply does not use it, so the wrapper has no allocation-shaped failure to map and CRYPTO_ERR_MEMORY is unreachable from every cf_libsodium_* entry point.",
+    "oom_channel": "not used: nothing can fail to allocate. The failure channels that do exist are the upstream int return codes, which CL-SODIUM-06 turned into error returns rather than sodium_misuse() aborts, and which the wrapper maps to CRYPTO_ERR_INVALID_ARG (argument contract), CRYPTO_ERR_VERIFY (authentication) or CRYPTO_ERR_INTERNAL (an upstream return that validation was supposed to make impossible).",
+    "ownership": "every buffer is caller-provided and caller-owned. The closure writes only through the pointers it is given (c/m/out/tag/state), stores no pointer anywhere, and keeps no allocation of its own: the only state is caller-visible (the Poly1305 streaming context in the AEAD case) plus stack frames. The caller is never asked to free anything.",
+    "lifecycle": "one-shot for both registry identities. There is no context object anywhere in these eight TUs: crypto_stream_xchacha20_* derives the HChaCha20 subkey per call and the AEAD does the same inside one function, so no CF_*_CTX_* macro, no ctx_* entry point, and no CRYPTO_CAP_STREAMING/RESET/CLONE is offered. The poly1305 init/update/final entry points that the imported dispatcher exposes are internal machinery of the one-shot AEAD call here, not a public streaming surface.",
+    "freeing": "nothing to free: no upstream deallocation entry point is reached (sodium_free is declared and never called), and the caller never receives an allocation.",
+    "partial_init_handling": "no initialization function is imported and none is required. sodium_init()/runtime detection are exactly what CL-SODIUM-04/05 removed the dependency on: upstream's dispatch state was only ever written by that path, so with the dispatcher pointers made constant the component has no state to bring up. The Poly1305 context is fully written by crypto_onetimeauth_poly1305_init before any update reads it, inside the same call.",
+    "secret_scrubbing": "measured over the shipped tree (grep for sodium_memzero/memset in the eight translation units), not asserted. What upstream already does: the HChaCha20 subkey k2 on both AEAD paths (aead_xchacha20poly1305.c:142, :194), the Poly1305 keystream block0 (:41, :87) and the Poly1305 streaming state (:58, :103) -- which matters because donna/poly1305_donna.c contains no wipe of its own, so the r/h limbs are cleared here only by the caller's sodium_memzero(&state, sizeof state) -- the computed tag (:107), the whole plaintext span on a verification failure (:112, memset(m, 0, mlen) before the -1 return), the ChaCha20 key schedule in every chacha20_ref entry point (chacha20_ref.c:237, :256, :281, :301). The other memsets in the tree are not wipes and are not counted as such: :235/:254 clear the destination before the keystream is XORed over it in the two pure keystream-generation entry points, and :114 clears the tail-block scratch before it is partially filled. One gap was found and it is closed: stream_xchacha20.c left its subkey on the stack, because core_hchacha20.c writes the subkey into the caller's buffer and has no wipe of its own -- CL-SODIUM-08. No unpatched secret-residue gap remains inside this closure in the ways the component is used; the streaming Poly1305 surface is not exposed, so the donna-state case above cannot be reached except through the AEAD, which wipes. On top of that the wrapper scrubs the spans it is responsible for on every failure path -- the ciphertext and tag of a detached encrypt that returned an internal error, the plaintext span of a detached decrypt, and the whole output buffer of a combined-form call -- so no partially-written secret survives a failed call. Residual stack material inside kernel frames (function arguments copied to registers or to a frame, and the caller's own plaintext on success) is a documented limitation of this upstream, recorded here and in audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md.",
+    "resource_limits": "no internal cap in the closure: lengths are unsigned long long and the upstream bounds are SODIUM_SIZE_MAX (crypto_stream_chacha20_MESSAGEBYTES_MAX, hence CF_LIBSODIUM_XCHACHA20_MAX_DATA = SIZE_MAX) and SODIUM_SIZE_MAX - ABYTES for the AEAD (CF_LIBSODIUM_XCHACHAPOLY_MAX_DATA). What the wrapper bounds instead is the counter: the stream cipher's block counter is 64 bits (chacha20_ref.c:266-280) so a call is refused when ceil(len/64) would wrap counter + blocks past 2^64, and the combined AEAD form computes pt_len + 16 through cf_add_overflow_u64 so a saturating length cannot silently truncate the tag region. There is no AD length cap, no maximum key count and no per-call work limit beyond the address space."
+  },
+  "provenance": {
+    "source": "git",
+    "archive_url": "https://github.com/jedisct1/libsodium/archive/77e1ce5d6dee871c49ef211222ba18ef0c486bda.tar.gz",
+    "bundle": "libsodium.tar.gz",
+    "method": "commit archive of the full 40-hex revision, not a branch snapshot (RD-5 item 4 applies to this import as well): the extracted tree is .scratch/g4/research/libsodium-77e1ce5d6dee/. The provenance evidence is deliberately the git blob identity rather than the tarball digest, because GitHub's archive endpoint is not byte-stable across time and a recorded sha256 of a tarball is not reproducible for a third party. For each imported file the git hash-object digest of the extracted copy was compared with the blob id of the same path in the tree of the pinned commit.",
+    "verified_on": "2026-12-06",
+    "version_note": "the imported revision is a commit on the master branch, not a tagged release; the authoritative pin is the full commit SHA in revision. The short form 77e1ce5d6dee is the archive's top-level directory name and is not a pin.",
+    "evidence": ".scratch/g4/rd6/verify_upstream.py over .scratch/g4/rd6/sodium_tree.json (the GitHub commit tree listing): RD-6 8 TUs commit-blob mismatches=0, LICENSE blob match True, and the same script re-confirms the RD-5 oracle's 16 files at 16/16 against this commit. .scratch/g4/rd6/verify_import.py: RD-6 import 31 files, upstream-identity mismatches=0, final-digest mismatches=0, status inconsistencies=0 -- that is, every shipped file's pristine snapshot equals the commit blob and every shipped file equals the recorded sha256_final. .scratch/g4/rd6/check_apply.py: git apply -p1 of the eight PATCHES/*.diff files onto the pristine snapshot reproduces the shipped tree exactly (31 files compared, 0 mismatches); re-run on 2026-12-06 after the final prose edit with the same result. Semantic-preservation evidence, i.e. that the eight patches changed no output byte: .scratch/g4/rd6/ab_pristine/ builds the pristine versions of the eight translation units from the extracted tree with the compile flags the shipped target uses (read from build-found/compile_commands.json for crypto_foundation_libsodium_up, minus only the -include cf_libsodium_namespace.h that renames the patched side) and runs both closures in one process against each other: 968 assertions over byte-level comparisons -- the keystream at 21 lengths x 6 counters, the detached AEAD at 21 message lengths x 8 AD lengths (ciphertext, tag, and each side decrypting the other's output in both shapes), and the combined form at 21 lengths -- with the FNV-1a digest of every output and tag compared. Identical (digest 181082e8ffa4d580 on both sides), and the harness requires sodium_misuse, randombytes_buf and the sodium_runtime_has_* counters to all read 0, which they do; the harness's own sensitivity was confirmed by perturbing one probe case and watching the comparison fail. tests/foundation/test_oracle_libsodium_xchacha.c adds the independent second opinion (Monocypher 4.0.3, test subsystem only, owner decision D-3): 23 checks over the same length/counter and length/AD sweeps in both AEAD shapes, each side first anchored on the published draft-irtf-cfrg-xchacha-03 A.3 vectors so the agreement is with the specification and not only between two implementations. Local archive facts, measured rather than inherited: .scratch/g4/research/libsodium.tar.gz, sha256 035b97fbbe06cc477a5c192f16f056f4a06bb1d17ba0f150cf7ba8eefbffae87, 2269252 bytes.",
+    "archive_bytes": 2269252
+  },
+  "patches": [
+    {
+      "id": "CL-SODIUM-01",
+      "patch_file": "PATCHES/CL-SODIUM-01-verify-optblocker-local.diff",
+      "sha256_patch": "55d06d1e0ca1f8051938c2740e831777127dba10f8b46ff2f9f8a9c515b5569b",
+      "files": [
+        "src/libsodium/crypto_verify/verify.c"
+      ],
+      "reason": "Localize the one writable object in crypto_verify/verify.c: delete the file-scope `static volatile uint16_t optblocker_u16;` and introduce `const volatile uint16_t optblocker_u16 = 0U;` as a local of crypto_verify_n(), which is its only reader. tests/check_globals.py forbids any defined symbol -- external or static -- in a writable section of a shipped library object, including imported upstream objects, and it detects them through the COFF symbol table rather than through nm -g. Measured with that parser on the pristine closure: `.bss:optblocker_u16` is present for GCC and for Clang at -O0, -O2 and -O3. The variable is never assigned anywhere in the imported tree, so its whole contract is 'an opaque volatile uint16_t the compiler may not constant-fold'; the local has the same type qualifications and the same initial value the static was guaranteed to hold. The protective semantics were read back out of the machine code rather than argued: in the GCC -Os -flto whole-program object the function still materializes the blocker in its own stack slot (movw $0x0,0xc(%rsp)) and still folds it through memory -- xor 0xc(%rsp),%ax sits between shr $0xd,%ax ((d-1)>>13) and shr $0x2,%ax -- and the only branch in the body is the loop bound cmp %eax,%r8d / jg against the public length. Per object, every -O level of both compilers keeps 2-3 volatile stack loads per function, the only cmp operands are the constants $0x10/$0x20/$0x40 of the public lengths, -O3 unrolls the loop entirely (0 conditional jumps), and a driver that flips one byte prints -3 (three mismatches) identically to the pristine tree. CL-SODIUM-01 also had to touch this file rather than drop it because the SSE2 alternative at verify.c:27-56 is inert in the active configuration: its guard needs HAVE_EMMINTRIN_H, which include/sodium/private/common.h:240-272 defines only inside its _MSC_VER block, so the preprocessed view contains no _mm_* call at all and the scalar loop below it -- the one carrying optblocker_u16 -- is what the build produces, which is the D-8 requirement for this component. No hunk changes a comparison, a width or a return value.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-02",
+      "patch_file": "PATCHES/CL-SODIUM-02-chacha20-ref-const-implementation.diff",
+      "sha256_patch": "442f82dd7ffc4ad6b73df52f2e5794d7ffac140034d6901df03abe2c4e15115e",
+      "files": [
+        "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c",
+        "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h"
+      ],
+      "reason": "Const-qualify the ChaCha20 implementation descriptor: `struct crypto_stream_chacha20_implementation crypto_stream_chacha20_ref_implementation = {...}` in crypto_stream/chacha20/ref/chacha20_ref.c and the matching `extern struct` declaration in ref/chacha20_ref.h both become const. Upstream leaves it mutable only because its dispatcher re-points a global at one of several descriptors; nothing in this closure -- and nothing in the whole of libsodium -- writes a field of the struct itself. Measured with the check_globals.py COFF parser on the pristine objects: `.data:crypto_stream_chacha20_ref_implementation`, for both compilers at -O0/-O2/-O3. That is a writable vtable of function pointers in a shipped library object, which is exactly what the global-state rule exists to prevent (D-10: no mutable global, no hidden context). After the patch the object contributes no writable symbol and the descriptor lands in .rdata together with the R-located .refptr thunk that references it. Functionality is unchanged: the pointers read through it are the same ones, and the KAT vectors are byte-identical between the pristine and the patched tree. Two hunks over two files, one per spelling, because a definition whose declared type disagrees with its extern would not compile.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-03",
+      "patch_file": "PATCHES/CL-SODIUM-03-donna-const-implementation.diff",
+      "sha256_patch": "01393ac3573cf1c57fa8e9dec5dab05abc73345c29bffa438ab22f9f134e8ed4",
+      "files": [
+        "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c",
+        "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.h"
+      ],
+      "reason": "Const-qualify the Poly1305 descriptor the same way: `struct crypto_onetimeauth_poly1305_implementation crypto_onetimeauth_poly1305_donna_implementation` in crypto_onetimeauth/poly1305/donna/poly1305_donna.c plus its `extern struct` in donna/poly1305_donna.h. Same reason and same measurement as CL-SODIUM-02: the pristine objects carry `.data:crypto_onetimeauth_poly1305_donna_implementation` under GCC and Clang at -O0/-O2/-O3, and the shipped objects carry no writable symbol at all. donna is the only Poly1305 implementation in this closure, so the descriptor's four function pointers are fixed for the lifetime of the program; making that visible in the type is what lets CL-SODIUM-05 drop the dispatcher state without changing a call site. No arithmetic, no constant and no branch in the file is touched.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-04",
+      "patch_file": "PATCHES/CL-SODIUM-04-chacha20-dispatcher-stateless.diff",
+      "sha256_patch": "53a0d01cde34d51fc6395cb801be270e859f171628bd7d87797a4e8be264afdd",
+      "files": [
+        "src/libsodium/crypto_stream/chacha20/stream_chacha20.c"
+      ],
+      "reason": "Make the ChaCha20 dispatcher stateless. Upstream keeps `static const crypto_stream_chacha20_implementation *implementation = &crypto_stream_chacha20_ref_implementation;` at file scope in crypto_stream/chacha20/stream_chacha20.c: the pointee is const but the pointer is a writable file-scope variable, and it is one of the five writable symbols the pristine objects export (measured: `.data:implementation` for GCC at -O0/-O2/-O3). Its only writer is `_crypto_stream_chacha20_pick_best_implementation()`, which is reached only from sodium_init()/runtime detection -- an initialization path this import excludes by contract (no mandatory init, no hidden context, no TLS). Leaving it in place would mean the shipped behaviour depends on whether somebody called an entry point that does not exist here. The patch therefore replaces the variable with `#define implementation (&crypto_stream_chacha20_ref_implementation)`, which keeps every call site in its upstream spelling (nine of them below), and deletes the assignment inside pick_best, which cannot name a macro; pick_best keeps its upstream signature and returns 0. The SIMD alternatives stay as inert text: their include guards need HAVE_AVX2INTRIN_H/HAVE_EMMINTRIN_H/HAVE_TMMINTRIN_H, and those are defined only in the _MSC_VER block of private/common.h, so the dolbeau AVX2/SSSE3 headers are not even in the include closure of this component. Combined with CL-SODIUM-02, the shipped code can execute exactly one ChaCha20 implementation -- the portable scalar one -- which is the D-8 requirement stated as a property of the binary rather than of the build flags. tests/check_portability.py re-derives the same conclusion from the preprocessed active view.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-05",
+      "patch_file": "PATCHES/CL-SODIUM-05-poly1305-dispatcher-stateless.diff",
+      "sha256_patch": "7c50db12322a49f17d49e295173c7e9d8dbb0c122abb7970f3765331d69b14f5",
+      "files": [
+        "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c"
+      ],
+      "reason": "Make the Poly1305 dispatcher stateless, identically to CL-SODIUM-04: the writable file-scope pointer `static const crypto_onetimeauth_poly1305_implementation *implementation` in crypto_onetimeauth/poly1305/onetimeauth_poly1305.c becomes `#define implementation (&crypto_onetimeauth_poly1305_donna_implementation)` and the `implementation = ...` line inside `_crypto_onetimeauth_poly1305_pick_best_implementation()` is deleted. The second hunk's context keeps the inert SSE2 branch (`#if defined(HAVE_TI_MODE) && defined(HAVE_EMMINTRIN_H)`) exactly as upstream wrote it: those macros are not defined in this configuration, so `sodium_runtime_has_sse2()` never appears in the preprocessed view and no runtime CPU query is reachable. After the patch the five entry points (onetimeauth, verify, init, update, final) call donna directly through a constant address; no behaviour can depend on library initialization. Measured: the shipped objects contain no writable symbol, where the pristine ones contained .data:implementation.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-06",
+      "patch_file": "PATCHES/CL-SODIUM-06-misuse-guards-return-error.diff",
+      "sha256_patch": "0a0f7dbff8d579e9d83113e3138eb9a4b132fdad8f566d5aff99998d24b5f3e8",
+      "files": [
+        "src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c",
+        "src/libsodium/crypto_stream/chacha20/stream_chacha20.c"
+      ],
+      "reason": "Turn the ten sodium_misuse() argument guards into error returns: `sodium_misuse(); /* LCOV_EXCL_LINE */` becomes `return -1;` in nine places in crypto_stream/chacha20/stream_chacha20.c (one per dispatcher entry point) and in one place in crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c (the combined-encrypt length guard). This is not a stub of a noreturn function: sodium_misuse() has no definition anywhere in the imported tree, so the shipped objects reference no such symbol (measured: it is absent from the undefined list of all eight objects), and abort()/exit()/longjmp are forbidden in a library object regardless. Returning an error is what the contract asks for -- the API reports failure, it never terminates the host. Requirement 2 of the RD-6 review asked that the *semantics* of each guard survive, so each of the ten was traced rather than replaced wholesale: (a) the nine length guards test `len > crypto_stream_chacha20_MESSAGEBYTES_MAX`, and that constant is SODIUM_SIZE_MAX = min(UINT64_MAX, SIZE_MAX), so no length the wrapper can pass (it takes size_t) ever exceeds it -- the guards stay in the source as upstream wrote them and cannot fire, which makes them a second line of defence rather than the API's error path; (b) the AEAD guard tests `mlen > SODIUM_SIZE_MAX - 16`, which the wrapper excludes up front with cf_add_overflow_u64(pt_len, 16); (c) the return values that upstream *ignored* at the two internal call sites inside _encrypt_detached and _decrypt_detached (aead_xchacha20poly1305.c:46 and :116, the crypto_stream_chacha20_ietf_ext_xor_ic calls) cannot carry a failure in this configuration either, because the only guard on that path is the same unreachable length test -- the ext block counter is 64 bits wide here (chacha_ietf_ivsetup puts the 32-bit ic in word 12 and the zeroed first four npub2 bytes in word 13, so a wrap would need a 2^70-byte buffer), and the wrapper still refuses any span that could wrap. The one reachable -1 -- crypto_aead_..._decrypt's `clen < ABYTES` at :213, which is indistinguishable from a tag mismatch -- is decided in the wrapper as CRYPTO_ERR_INVALID_ARG before the kernel is entered, so a buffer too small to hold a tag never surfaces as an authentication result. No hunk changes a value that upstream returned.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-07",
+      "patch_file": "PATCHES/CL-SODIUM-07-drop-keygen-entry-points.diff",
+      "sha256_patch": "61f493371a51968454cfa78617763079e2ce536494a0b0071cb717d522b984cf",
+      "files": [
+        "src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c",
+        "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c",
+        "src/libsodium/crypto_stream/chacha20/stream_chacha20.c",
+        "src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c"
+      ],
+      "reason": "Delete the five *_keygen entry points -- crypto_aead_xchacha20poly1305_ietf_keygen, crypto_stream_xchacha20_keygen, crypto_stream_chacha20_keygen and crypto_stream_chacha20_ietf_keygen, crypto_onetimeauth_poly1305_keygen -- which are the only callers of randombytes_buf() in the closure (four hunks over the four files that define them). Three reasons, all contract-level: D-13 makes the caller supply keys, so a key generator is not part of the public surface here; each has void return, so an operating-system RNG failure has no channel and the function would have to hand back a silently weak key; and keeping them would mean importing randombytes.c with its mutexes, its fork detection, its stateful entropy pool and its mandatory initialization -- every one of which is independently blocking. The measurement that closes the question: the shipped objects' undefined-symbol set contains no randombytes_* reference at all, so the component is self-contained and src/random.c stays the only entropy source in the library. What is left behind is harmless and is recorded rather than tidied away: the prototypes in include/sodium/*.h still declare seven *_keygen functions (five whose definitions this patch deletes, plus crypto_aead_chacha20poly1305_keygen and crypto_aead_chacha20poly1305_ietf_keygen, whose definitions live in the crypto_aead/chacha20poly1305 translation unit that was never imported), and four translation units still carry the #include \"randombytes.h\" line that the deleted bodies were the reason for. Declarations emit nothing, the headers stay byte-identical to upstream, and no randombytes entry point is referenced at link time.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    },
+    {
+      "id": "CL-SODIUM-08",
+      "patch_file": "PATCHES/CL-SODIUM-08-stream-subkey-scrub.diff",
+      "sha256_patch": "9bcebb52944d5275672ba9f01ec95f0fb3fb86f6d21ac87382506a15dd017ac2",
+      "files": [
+        "src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c"
+      ],
+      "reason": "Wipe the HChaCha20 subkey on the stream side, matching what the AEAD side already does. crypto_stream/xchacha20/stream_xchacha20.c derived a 32-byte subkey into the stack local `k2` in crypto_stream_xchacha20() and crypto_stream_xchacha20_xor_ic() and returned without clearing it, while aead_xchacha20poly1305.c calls sodium_memzero(k2, crypto_core_hchacha20_OUTPUTBYTES) for the same subkey in the same position (its :142 and :194). Same secret, same lifetime, so the asymmetry is an oversight rather than a design: both stream functions now store the inner call's result in `ret`, sodium_memzero(k2, sizeof k2), and return ret. That is four hunks -- the added `#include \"utils.h\"` (this translation unit never needed the utility header before; without it the namespace rewrite of sodium_memzero into cf_libsodium_memzero has no prototype and C17 rejects the implicit declaration), plus two call-site restructurings. Output-affecting content: none. The wipe happens after the last read of k2 and before the value is observable anywhere, the return value is the same int that upstream returned directly, and the pristine-versus-shipped keystream comparison is part of the test suite for this component. The substrate the rewritten name resolves to is defined in the own class (src/foundation/wrappers/libsodium/cf_libsodium.c: cf_libsodium_memzero -> cf_scrub), a volatile-byte wipe, which is what keeps utils.c -- with its allocator, guard pages and VirtualAlloc/mmap paths -- out of the import entirely.",
+      "kind": "CryptoLab-authored patch record; no upstream counterpart"
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "upstream_path": "LICENSE",
+      "sha256_upstream": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+      "sha256_final": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c",
+      "upstream_path": "src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c",
+      "sha256_upstream": "0941f6bcc3a781168fbeaf7b6bda820a062d40978e20b268812568c4285776c2",
+      "sha256_final": "3da6264c28294cecfcac3267d7a6c0d0e7f92f1b6e82ab22dfb9024eb1303da5",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-06",
+        "CL-SODIUM-07"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-06, CL-SODIUM-07"
+    },
+    {
+      "path": "src/libsodium/crypto_core/hchacha20/core_hchacha20.c",
+      "upstream_path": "src/libsodium/crypto_core/hchacha20/core_hchacha20.c",
+      "sha256_upstream": "9c891c646f9e6ec20d0597464d5d987512697a3d5b00051ad9ed67501ebdecc9",
+      "sha256_final": "9c891c646f9e6ec20d0597464d5d987512697a3d5b00051ad9ed67501ebdecc9",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c",
+      "upstream_path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.c",
+      "sha256_upstream": "ccbfba9202f7f7e318043bc9eb518277fadd171082202f85676a8f800287bf32",
+      "sha256_final": "0ffdbb6fe25d408f1812c296af6156c17c417a73d2c3f6674578f23083909dab",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-03"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-03"
+    },
+    {
+      "path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.h",
+      "upstream_path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna.h",
+      "sha256_upstream": "fe81733c21c22b47b8217627d40709e0d2f96fbfa385f2346ce697b7cebdd89b",
+      "sha256_final": "70f753d9962fab7c495b618ddd21eee56faa0067f99941fdeddcaa2a398f637e",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-03"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-03"
+    },
+    {
+      "path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna32.h",
+      "upstream_path": "src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna32.h",
+      "sha256_upstream": "a3b6269c4533d9d2dec55b1d2887fd283df07ec21d1d7c366c049a1e56dc4998",
+      "sha256_final": "a3b6269c4533d9d2dec55b1d2887fd283df07ec21d1d7c366c049a1e56dc4998",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c",
+      "upstream_path": "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c",
+      "sha256_upstream": "0bbd1eec53c47abe43246962c8e655f7c159d152205b107c09d189e8d92792ad",
+      "sha256_final": "9bc9efef318fb633ea963b70b78c809e306dd47f03f0d147e9f4e2b0ae57549d",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-05",
+        "CL-SODIUM-07"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-05, CL-SODIUM-07"
+    },
+    {
+      "path": "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.h",
+      "upstream_path": "src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.h",
+      "sha256_upstream": "7481732850bbe2cfbf6034581dfb8ab17b9005d2d22afdb030319072d637d1d3",
+      "sha256_final": "7481732850bbe2cfbf6034581dfb8ab17b9005d2d22afdb030319072d637d1d3",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c",
+      "upstream_path": "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c",
+      "sha256_upstream": "a93ebb4cc15c590798cb095d48ed39eb5d8929fda7904ce148908485e38914c3",
+      "sha256_final": "a79a07b51197399b707b426fa88f85bd49358c9ed443914089ad5268fcd9131c",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-02"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-02"
+    },
+    {
+      "path": "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h",
+      "upstream_path": "src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h",
+      "sha256_upstream": "04942a791be36ecd42568d9ee34b751f4ff8a02d919fa8b16e1a6e604d246726",
+      "sha256_final": "b260c2601364054a45e46804e44274116db70398d0926afce1a6c28c3e7c0fef",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-02"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-02"
+    },
+    {
+      "path": "src/libsodium/crypto_stream/chacha20/stream_chacha20.c",
+      "upstream_path": "src/libsodium/crypto_stream/chacha20/stream_chacha20.c",
+      "sha256_upstream": "7102f58bb7e125de8c49f7da238cca0d497ae574e3bb85d3ecd1021f74b0a7ff",
+      "sha256_final": "607e21248a68bf70828dbafb8bbf07ba46b794a37e41da6e340fa65f6a76f376",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-04",
+        "CL-SODIUM-06",
+        "CL-SODIUM-07"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-04, CL-SODIUM-06, CL-SODIUM-07"
+    },
+    {
+      "path": "src/libsodium/crypto_stream/chacha20/stream_chacha20.h",
+      "upstream_path": "src/libsodium/crypto_stream/chacha20/stream_chacha20.h",
+      "sha256_upstream": "91848ca3f4b7badcf29aa8b03d3179a20e4ff4d4662f64d42612a2b0a9a367b3",
+      "sha256_final": "91848ca3f4b7badcf29aa8b03d3179a20e4ff4d4662f64d42612a2b0a9a367b3",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c",
+      "upstream_path": "src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c",
+      "sha256_upstream": "db04ab9c17b43330c0c109ca8c545e7cc9cae106b6313ca6b04cf80c113558b1",
+      "sha256_final": "b42b353b32a1c5d47d0427477079ac0e4bbc7c062e2b5549af3e8f688032bdb1",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-07",
+        "CL-SODIUM-08"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-07, CL-SODIUM-08"
+    },
+    {
+      "path": "src/libsodium/crypto_verify/verify.c",
+      "upstream_path": "src/libsodium/crypto_verify/verify.c",
+      "sha256_upstream": "19539ba6a8485f602216a9728f72eb82c5eda6186eb8926758f17f50310bd4e8",
+      "sha256_final": "238a3a908506bd694b997685de1c1194e293c1ba1266419c334cc630ca815df6",
+      "status": "patched",
+      "patch_ids": [
+        "CL-SODIUM-01"
+      ],
+      "note": "verified reproducible: git apply -p1 of this file's PATCHES/CL-SODIUM-*.diff entries onto the pristine archive member yields byte-identical content (sha256_final above), measured by .scratch/g4/rd6/check_apply.py on 2026-12-06; patches: CL-SODIUM-01"
+    },
+    {
+      "path": "src/libsodium/include/sodium/core.h",
+      "upstream_path": "src/libsodium/include/sodium/core.h",
+      "sha256_upstream": "692c9a03eb49591a3ccacbef293f473c619cc86ef5dd4776a6e2e4321426fb07",
+      "sha256_final": "692c9a03eb49591a3ccacbef293f473c619cc86ef5dd4776a6e2e4321426fb07",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_aead_chacha20poly1305.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_aead_chacha20poly1305.h",
+      "sha256_upstream": "829054e89c68f98c660c5f5cc65318e2fda345a888a0c337534a338bc96ee757",
+      "sha256_final": "829054e89c68f98c660c5f5cc65318e2fda345a888a0c337534a338bc96ee757",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_aead_xchacha20poly1305.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_aead_xchacha20poly1305.h",
+      "sha256_upstream": "be76cd253ee5ba929156186ff6b21477dac7f5e8d23da881b5a7babc3c2eba39",
+      "sha256_final": "be76cd253ee5ba929156186ff6b21477dac7f5e8d23da881b5a7babc3c2eba39",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_core_hchacha20.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_core_hchacha20.h",
+      "sha256_upstream": "d2a265946fab3fddb8ee4b7ee6b3fb34b6526efa6ba45c6609c7e395ed302fc1",
+      "sha256_final": "d2a265946fab3fddb8ee4b7ee6b3fb34b6526efa6ba45c6609c7e395ed302fc1",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_onetimeauth_poly1305.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_onetimeauth_poly1305.h",
+      "sha256_upstream": "3323953bac999bcf33089f53542cc9e347733e676176d90d90c2fc1633a2c32b",
+      "sha256_final": "3323953bac999bcf33089f53542cc9e347733e676176d90d90c2fc1633a2c32b",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_stream_chacha20.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_stream_chacha20.h",
+      "sha256_upstream": "e4ece6ece524777d8fab8c73e91e87b83303f7689a74f54f67cf35aa816f22af",
+      "sha256_final": "e4ece6ece524777d8fab8c73e91e87b83303f7689a74f54f67cf35aa816f22af",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_stream_xchacha20.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_stream_xchacha20.h",
+      "sha256_upstream": "676427c59256a5be18fd2f169387d002cc0888ab45b3dffa77ae316455847d2a",
+      "sha256_final": "676427c59256a5be18fd2f169387d002cc0888ab45b3dffa77ae316455847d2a",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_verify_16.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_verify_16.h",
+      "sha256_upstream": "d3b4fbea4b6d2bf23a9a079939a181625be76a006af129732af86bf4b544456c",
+      "sha256_final": "d3b4fbea4b6d2bf23a9a079939a181625be76a006af129732af86bf4b544456c",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_verify_32.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_verify_32.h",
+      "sha256_upstream": "6ea1ea855b691a2b08510afe74f893d4ff44e40b14501d774d1a73dd79ad4e73",
+      "sha256_final": "6ea1ea855b691a2b08510afe74f893d4ff44e40b14501d774d1a73dd79ad4e73",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/crypto_verify_64.h",
+      "upstream_path": "src/libsodium/include/sodium/crypto_verify_64.h",
+      "sha256_upstream": "9736126e6d38864b7c2aa0edf0075e3f6b1fe485a060067ce8c06afb340171a8",
+      "sha256_final": "9736126e6d38864b7c2aa0edf0075e3f6b1fe485a060067ce8c06afb340171a8",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/export.h",
+      "upstream_path": "src/libsodium/include/sodium/export.h",
+      "sha256_upstream": "acc6ee537f831d535b0607be90f05150103765b7ca82170fd61a85bd5e6f73ff",
+      "sha256_final": "acc6ee537f831d535b0607be90f05150103765b7ca82170fd61a85bd5e6f73ff",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/private/chacha20_ietf_ext.h",
+      "upstream_path": "src/libsodium/include/sodium/private/chacha20_ietf_ext.h",
+      "sha256_upstream": "116e6f97313959c5c45eadeb1722b52f5ec0f38ad57ef1177b3eae4d57d3fa3f",
+      "sha256_final": "116e6f97313959c5c45eadeb1722b52f5ec0f38ad57ef1177b3eae4d57d3fa3f",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/private/common.h",
+      "upstream_path": "src/libsodium/include/sodium/private/common.h",
+      "sha256_upstream": "9a652cc7be3ca2137e6126819bb403887c4d152b618be652be4708a618f18d3a",
+      "sha256_final": "9a652cc7be3ca2137e6126819bb403887c4d152b618be652be4708a618f18d3a",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/private/implementations.h",
+      "upstream_path": "src/libsodium/include/sodium/private/implementations.h",
+      "sha256_upstream": "03698de77646893a1150ee2f94c685270fbe6c78a2048fc63e4274bad15af2f1",
+      "sha256_final": "03698de77646893a1150ee2f94c685270fbe6c78a2048fc63e4274bad15af2f1",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/randombytes.h",
+      "upstream_path": "src/libsodium/include/sodium/randombytes.h",
+      "sha256_upstream": "a53f6a47df2c7792f8762fd4ab0671e167e22fc60ad0307e7abd63f65217bc6d",
+      "sha256_final": "a53f6a47df2c7792f8762fd4ab0671e167e22fc60ad0307e7abd63f65217bc6d",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/runtime.h",
+      "upstream_path": "src/libsodium/include/sodium/runtime.h",
+      "sha256_upstream": "5d8d4bdda77efb0d32e30613ffd9d28cfa3ce1c4920c4cebfac878371ae0ead5",
+      "sha256_final": "5d8d4bdda77efb0d32e30613ffd9d28cfa3ce1c4920c4cebfac878371ae0ead5",
+      "status": "identical"
+    },
+    {
+      "path": "src/libsodium/include/sodium/utils.h",
+      "upstream_path": "src/libsodium/include/sodium/utils.h",
+      "sha256_upstream": "c9a2e873da8d4c5fdfd004a821a2ec0550160d8b0bebd67517d53fe29d7269a8",
+      "sha256_final": "c9a2e873da8d4c5fdfd004a821a2ec0550160d8b0bebd67517d53fe29d7269a8",
+      "status": "identical"
+    }
+  ]
+}

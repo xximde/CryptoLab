@@ -44,8 +44,11 @@
  *
  * Monocypher-side functions with no CryptoLab counterpart (x25519, eddsa,
  * prehashed ed25519, elligator, chacha20_h, the djb/x AEAD and chacha20
- * variants, crypto_wipe, crypto_verify*) are not driven here; the djb/x rows
- * matter for RD-6 research, not for the current registry.
+ * variants, crypto_wipe, crypto_verify*) are not driven here. The x variant is
+ * driven by the sibling test tests/foundation/test_oracle_libsodium_xchacha.c,
+ * which covers the two XChaCha registry entries RD-6 added; the djb variant
+ * stays undriven because no registry entry uses original ChaCha20 with the
+ * 8-byte nonce.
  *
  * Own-code test: it allocates nothing (the harness class keeps the allocation
  * ban) and every buffer is static. The oracle is only ever called inside the

@@ -32,12 +32,13 @@ static int fails;
  */
 #define CRYPTO_PQ_ALGS 3u
 #ifdef CRYPTO_FOUNDATION
-#define CRYPTO_FOUNDATION_ALGS 56u /* rng, 8 blake/siphash, ascon, aegis-256,
+#define CRYPTO_FOUNDATION_ALGS 58u /* rng, 8 blake/siphash, ascon, aegis-256,
    argon2id,
    aes x3, aes-gcm x3, xkcp x8 (cshake/turboshake/kt x2, kmac x2), hacl x22
    (sha2 x4, sha3 x4, shake x2, hmac x7, poly1305, hkdf x3, chacha20,
-   chacha20-poly1305), xxhash x4 (xxh32, xxh64, xxh3-64, xxh3-128), rapidhash,
-   crc32, crc32c (RD-7), crc64-xz (RD-8) */
+   chacha20-poly1305), libsodium x2 (xchacha20, xchacha20-poly1305), xxhash x4
+   (xxh32, xxh64, xxh3-64, xxh3-128), rapidhash, crc32, crc32c (RD-7), crc64-xz
+   (RD-8) */
 #else
 #define CRYPTO_FOUNDATION_ALGS 0u
 #endif

@@ -22,6 +22,7 @@
 #include "foundation/wrappers/blake3/cf_blake3.h"
 #include "foundation/wrappers/crc/cf_crc.h"
 #include "foundation/wrappers/hacl/cf_hacl.h"
+#include "foundation/wrappers/libsodium/cf_libsodium.h"
 #include "foundation/wrappers/rapidhash/cf_rapidhash.h"
 #include "foundation/wrappers/rng/cf_rng.h"
 #include "foundation/wrappers/siphash/cf_siphash.h"
@@ -1002,6 +1003,55 @@ static const crypto_algorithm crypto_registry[] = {
             .decrypt_detached = cf_hacl_chacha20poly1305_decrypt_detached,
             .encrypt_combined = cf_hacl_chacha20poly1305_encrypt_combined,
             .decrypt_combined = cf_hacl_chacha20poly1305_decrypt_combined,
+        },
+    },
+    /*
+     * libsodium XChaCha20 (owner decision RD-6, variant B). The 24-byte nonce
+     * is the point of the construction: it removes the nonce-unicity burden that
+     * the 12-byte ChaCha20 nonce imposes, at the cost of an HChaCha20 key
+     * derivation per call. max_data_size is SIZE_MAX rather than a fixed cap
+     * because the kernel's block counter is 64 bits wide here, so the stream is
+     * 2^70 bytes -- wider than a size_t on every supported target. The bound is
+     * therefore per call against the counter, not against the length: the
+     * wrapper refuses any span counter + ceil(in_len / 64) that would wrap.
+     */
+    {
+        .name = "xchacha20",
+        .type = CRYPTO_ALG_CIPHER,
+        .cipher = {
+            .key_size = CF_LIBSODIUM_XCHACHA20_KEY_SIZE,
+            .nonce_size = CF_LIBSODIUM_XCHACHA20_NONCE_SIZE,
+            .block_size = 0u,
+            .max_data_size = CF_LIBSODIUM_XCHACHA20_MAX_DATA,
+            .context_size = 0u,
+            .context_alignment = 0u,
+            .capabilities = CF_LIBSODIUM_XCHACHA20_CAPS,
+            .xor = cf_libsodium_xchacha20_xor,
+        },
+    },
+    /*
+     * libsodium XChaCha20-Poly1305 (RD-6). One tag length, so min_tag_size and
+     * max_tag_size both equal tag_size: a shorter tag would be a truncation this
+     * construction cannot express, and the wrapper rejects it as an argument
+     * error rather than reporting it as an authentication failure.
+     */
+    {
+        .name = "xchacha20-poly1305",
+        .type = CRYPTO_ALG_AEAD,
+        .aead = {
+            .key_size = CF_LIBSODIUM_XCHACHAPOLY_KEY_SIZE,
+            .nonce_size = CF_LIBSODIUM_XCHACHAPOLY_NONCE_SIZE,
+            .tag_size = CF_LIBSODIUM_XCHACHAPOLY_TAG_SIZE,
+            .min_tag_size = CF_LIBSODIUM_XCHACHAPOLY_TAG_SIZE,
+            .max_tag_size = CF_LIBSODIUM_XCHACHAPOLY_TAG_SIZE,
+            .max_plaintext_size = CF_LIBSODIUM_XCHACHAPOLY_MAX_DATA,
+            .max_ad_size = SIZE_MAX,
+            .nonce_policy = CRYPTO_NONCE_UNIQUE_REQUIRED,
+            .capabilities = CF_LIBSODIUM_XCHACHAPOLY_CAPS,
+            .encrypt_detached = cf_libsodium_xchachapoly_encrypt_detached,
+            .decrypt_detached = cf_libsodium_xchachapoly_decrypt_detached,
+            .encrypt_combined = cf_libsodium_xchachapoly_encrypt_combined,
+            .decrypt_combined = cf_libsodium_xchachapoly_decrypt_combined,
         },
     },
     /*

@@ -1,0 +1,62 @@
+--- a/src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c
++++ b/src/libsodium/crypto_aead/xchacha20poly1305/aead_xchacha20poly1305.c
+@@ -255,9 +255,3 @@
+ {
+     return crypto_aead_xchacha20poly1305_ietf_MESSAGEBYTES_MAX;
+ }
+-
+-void
+-crypto_aead_xchacha20poly1305_ietf_keygen(unsigned char k[crypto_aead_xchacha20poly1305_ietf_KEYBYTES])
+-{
+-    randombytes_buf(k, crypto_aead_xchacha20poly1305_ietf_KEYBYTES);
+-}
+--- a/src/libsodium/crypto_stream/chacha20/stream_chacha20.c
++++ b/src/libsodium/crypto_stream/chacha20/stream_chacha20.c
+@@ -154,18 +154,6 @@
+     return crypto_stream_chacha20_ietf_ext_xor(c, m, mlen, n, k);
+ }
+ 
+-void
+-crypto_stream_chacha20_ietf_keygen(unsigned char k[crypto_stream_chacha20_ietf_KEYBYTES])
+-{
+-    randombytes_buf(k, crypto_stream_chacha20_ietf_KEYBYTES);
+-}
+-
+-void
+-crypto_stream_chacha20_keygen(unsigned char k[crypto_stream_chacha20_KEYBYTES])
+-{
+-    randombytes_buf(k, crypto_stream_chacha20_KEYBYTES);
+-}
+-
+ int
+ _crypto_stream_chacha20_pick_best_implementation(void)
+ {
+--- a/src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c
++++ b/src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c
+@@ -71,13 +71,6 @@
+     return sizeof(crypto_onetimeauth_poly1305_state);
+ }
+ 
+-void
+-crypto_onetimeauth_poly1305_keygen(
+-    unsigned char k[crypto_onetimeauth_poly1305_KEYBYTES])
+-{
+-    randombytes_buf(k, crypto_onetimeauth_poly1305_KEYBYTES);
+-}
+-
+ int
+ _crypto_onetimeauth_poly1305_pick_best_implementation(void)
+ {
+--- a/src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c
++++ b/src/libsodium/crypto_stream/xchacha20/stream_xchacha20.c
+@@ -60,10 +60,3 @@
+ {
+     return crypto_stream_xchacha20_xor_ic(c, m, mlen, n, 0U, k);
+ }
+-
+-void
+-crypto_stream_xchacha20_keygen(
+-    unsigned char k[crypto_stream_xchacha20_KEYBYTES])
+-{
+-    randombytes_buf(k, crypto_stream_xchacha20_KEYBYTES);
+-}
