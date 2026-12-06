@@ -231,7 +231,12 @@ int main(void) {
         rc = s2->keygen(spk, ssk);
         CHECK(rc == CRYPTO_OK, "slh256f keygen recovers");
 
+        /* crypto_test_rng_count() is cumulative since the last mode switch, so
+         * each call-site assertion is armed from its own reset, exactly as the
+         * sntrup section above does. Without the reset the keygen calls in this
+         * block would be charged to sign and verify. */
         memset(msg, 0x77, 128);
+        crypto_test_rng_set_seed(0x51D7C0DEULL);
         rc = s2->sign(ssig, msg, 128, ssk);
         CHECK(rc == CRYPTO_OK, "slh256f sign succeeds");
         CHECK(crypto_test_rng_count() == 0,
@@ -240,6 +245,7 @@ int main(void) {
         rc = s2->sign(ssig2, msg, 128, ssk);
         CHECK(rc == CRYPTO_OK, "slh256f sign unaffected by armed RNG failure");
         CHECK(memcmp(ssig, ssig2, SLH_SIG) == 0, "slh256f sign deterministic");
+        crypto_test_rng_set_seed(0x51D7C0DEULL);
         rc = s2->verify(ssig, msg, 128, spk);
         CHECK(rc == CRYPTO_OK, "slh256f verify succeeds");
         CHECK(crypto_test_rng_count() == 0,
