@@ -1,0 +1,122 @@
+{
+  "coff_short_section": [
+    "coff",
+    [
+      [
+        "audit_mutable",
+        ".data"
+      ]
+    ],
+    0
+  ],
+  "coff_long_section": [
+    "coff",
+    [],
+    0
+  ],
+  "elf_le_globals": [
+    "elf",
+    [
+      [
+        "audit_mutable",
+        ".data"
+      ]
+    ],
+    0
+  ],
+  "elf_be_globals": [
+    "elf",
+    [],
+    0
+  ],
+  "elf_le_alloc": [
+    "elf",
+    [
+      "malloc"
+    ]
+  ],
+  "elf_be_alloc": [
+    "elf",
+    []
+  ],
+  "elf_surface": {
+    "dedicated_export_parser": [
+      "crypto_get_alg",
+      "crypto_get_algorithms"
+    ],
+    "matrix_readelf_filter": [
+      "crypto_get_alg",
+      "crypto_get_algorithms",
+      "malloc"
+    ],
+    "matrix_extra": [
+      "malloc"
+    ],
+    "note": "Same Type-only predicate as verify_matrix.sh:158; binary never executed."
+  },
+  "preflight_empty_database_missing_tool": [
+    "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-preflight-empty",
+    [],
+    [
+      "build-plan check not run: the build tool 'H:\\\\code\\\\Projects\\\\CryptoLab\\\\audits\\\\independent-2026-12-06\\\\reproductions\\\\missing-ninja.exe' recorded in the cache is not available; the per-unit age check above still applied, so a source edited after its object was built is still caught"
+    ]
+  ],
+  "gate_processes": [
+    {
+      "gate": "check_globals.py",
+      "artifact": "main-coff-long-section.o",
+      "rc": 0,
+      "output": "checked 1 objects (coff 1, elf 0)\nCHECK_GLOBALS_OK\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_globals.py",
+      "artifact": "main-elf-big-endian.o",
+      "rc": 0,
+      "output": "checked 1 objects (coff 0, elf 1)\nCHECK_GLOBALS_OK\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_noalloc.py",
+      "artifact": "main-elf-big-endian.o",
+      "rc": 0,
+      "output": "checked 1 objects (coff 0, elf 1): strict 1\nCHECK_NOALLOC_OK\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_globals.py",
+      "artifact": "main-coff-short-section.o",
+      "rc": 1,
+      "output": "FAIL H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-coff-short-section.o: audit_mutable in .data\nchecked 1 objects (coff 1, elf 0)\nCHECK_GLOBALS_FAIL=1\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_noalloc.py",
+      "artifact": "main-elf-little-endian.o",
+      "rc": 1,
+      "output": "FAIL H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-elf-little-endian.o [strict]: malloc\nchecked 1 objects (coff 0, elf 1): strict 1\nCHECK_NOALLOC_FAIL=1\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_exports.py",
+      "artifact": "main-elf-surface-linked.so",
+      "rc": 0,
+      "output": "exports (2): crypto_get_alg, crypto_get_algorithms\nCHECK_EXPORTS_OK\n",
+      "stderr": ""
+    },
+    {
+      "gate": "gate_artifacts.py",
+      "artifact": "main-preflight-empty",
+      "rc": 0,
+      "output": "PREFLIGHT NOTE build-plan check not run: the build tool 'H:\\\\code\\\\Projects\\\\CryptoLab\\\\audits\\\\independent-2026-12-06\\\\reproductions\\\\missing-ninja.exe' recorded in the cache is not available; the per-unit age check above still applied, so a source edited after its object was built is still caught\nPREFLIGHT_OK\n",
+      "stderr": ""
+    },
+    {
+      "gate": "check_portability.py",
+      "artifact": "main-preflight-empty",
+      "rc": 0,
+      "output": "PREFLIGHT NOTE build-plan check not run: the build tool 'H:\\\\code\\\\Projects\\\\CryptoLab\\\\audits\\\\independent-2026-12-06\\\\reproductions\\\\missing-ninja.exe' recorded in the cache is not available; the per-unit age check above still applied, so a source edited after its object was built is still caught\nNOTE 101 imported source(s) not part of this configuration (first: src/foundation/upstream/aegis/src/aegis256.c)\nNOTE 224 imported header(s) not reached by this configuration (first: src/foundation/upstream/aegis/src/aes-bs8.h)\nchecked 0 translation unit(s) in the active configuration (0 project source file(s) reached), 0 permitted assembler barrier(s), 0 permitted kernel assembler region(s) across 0 kernel file(s), 0 library object(s), problems: 0\n",
+      "stderr": ""
+    }
+  ]
+}

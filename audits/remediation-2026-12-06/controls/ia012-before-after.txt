@@ -1,0 +1,31 @@
+# IA-012: HEAD vs FIXED run against the same staged control trees, from the repository root.
+# check_portability.run_gate() is called directly; gen_kernel_allowance runs as a script in dry-run mode (the pin file is never written).
+
+# HEAD blobs were extracted with:
+#   git show HEAD:tests/check_portability.py   > tests/_head_probe_port.tmp.py
+#   git show HEAD:tests/gen_kernel_allowance.py > tests/_head_probe_allow.tmp.py
+# (HEAD at the time of the run, commit 070b30766f8ec1bc3ef6009be04313beda21425e,
+#  the pre-remediation audit baseline; the probes are removed after the run).
+
+=== fixture: vacuum (valid, empty database, no library objects)
+    tree: H:/code/Projects/CryptoLab/.scratch/ia012_vacuum
+    check_portability HEAD  units=0 objects=0 reached=0 verdict=PASS
+    check_portability FIXED units=0 objects=0 reached=0 verdict=FAIL -> EMPTY COVERAGE: this run examined 0 translation unit(s), 0 project source file(s) and 0 library object(s) under H:\code\Projects\CryptoLab\.scratch\ia012_vacuum; a portability verdict needs at least one of each, so an unexplored configuration is reported as a problem instead of a pass
+    gen_kernel_allowance HEAD  rc=0  dry run: H:\code\Projects\CryptoLab\tests\PQ_KERNEL_ASM_ALLOWANCE.json untouched (pass --write to regenerate)
+    gen_kernel_allowance FIXED rc=2  ALLOWANCE_INCOMPLETE  0 unit(s) replayed, 0 preprocess failure(s), 0 unusable record(s) under H:\code\Projects\CryptoLab\.scratch\ia012_vacuum; a partial replay yields no match verdict and no --write
+
+=== fixture: norecord (the single record names no source file)
+    tree: H:/code/Projects/CryptoLab/.scratch/ia012_norecord
+    check_portability HEAD  raised KeyError: 'file'
+    check_portability FIXED units=0 objects=1 reached=0 verdict=FAIL -> UNATTRIBUTED BUILD RECORDS: 1 of 1 compile_commands entries name no source file, so they are not part of what this gate can certify | UNATTRIBUTABLE object built without a recorded compile command: H:\code\Projects\CryptoLab\.scratch\ia012_norecord\CMakeFiles\x.dir\src\a.c.obj
+    gen_kernel_allowance HEAD  rc=1  Traceback (most recent call last):
+  File "H:\code\Projects\CryptoLab\tests\_head_probe_allow.tmp.py", line 187, in <mod
+    gen_kernel_allowance FIXED rc=2  ALLOWANCE_INCOMPLETE  0 unit(s) replayed, 0 preprocess failure(s), 1 unusable record(s) under H:\code\Projects\CryptoLab\.scratch\ia012_norecord; a partial replay yields no match verdict and no --writ
+
+=== fixture: replayfail (the recorded command cannot be replayed)
+    tree: H:/code/Projects/CryptoLab/.scratch/ia012_replayfail
+    check_portability HEAD  units=0 objects=0 reached=0 verdict=FAIL -> .scratch/ia012_replayfail/src/a.c.missing: preprocess failed under the recorded flags: FileNotFoundError: [WinError 2] Не удается найти указанный файл
+    check_portability FIXED units=0 objects=1 reached=0 verdict=FAIL -> .scratch/ia012_replayfail/src/a.c.missing: preprocess failed under the recorded flags: FileNotFoundError: [WinError 2] Не удается найти указанный файл | UNATTRIBUTABLE object built without a recorded compile command: H:\code\Projects\CryptoLab\.scratch\ia012_replayfail\CMakeFiles\x.dir\src\a.c.obj
+    gen_kernel_allowance HEAD  rc=0  dry run: H:\code\Projects\CryptoLab\tests\PQ_KERNEL_ASM_ALLOWANCE.json untouched (pass --write to regenerate)
+    gen_kernel_allowance FIXED rc=2  ALLOWANCE_INCOMPLETE  0 unit(s) replayed, 1 preprocess failure(s), 0 unusable record(s) under H:\code\Projects\CryptoLab\.scratch\ia012_replayfail; a partial replay yields no match verdict and no --wr
+

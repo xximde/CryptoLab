@@ -1,0 +1,3 @@
+COMMAND git -C H:\code\Projects\CryptoLab diff HEAD --stat
+
+EXIT 0 ELAPSED 0.028s

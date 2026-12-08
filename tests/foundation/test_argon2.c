@@ -39,11 +39,16 @@
 
 static int fails;
 
-#define CHECK(cond, tag)                                   \
-    do {                                                   \
-        printf("%s %s\n", (cond) ? "PASS" : "FAIL", tag);  \
-        if (!(cond))                                       \
-            fails++;                                       \
+/*
+ * CHECK evaluates COND exactly once: several conditions here call the derive
+ * kernel, so a twice-expanded COND would hash the password a second time and
+ * report the verdict of a run the buffers never saw.
+ */
+#define CHECK(cond, tag)                                    \
+    do {                                                    \
+        int check_ok_ = !!(cond);                           \
+        printf("%s %s\n", check_ok_ ? "PASS" : "FAIL", tag); \
+        if (!check_ok_) fails++;                            \
     } while (0)
 
 #define TAGMAX 1024u
@@ -82,17 +87,22 @@ static int unhex(uint8_t *dst, size_t dst_sz, const char *s) {
     return (int)n;
 }
 
-static int all_zero(const void *p, size_t n) {
-    const unsigned char *b = (const unsigned char *)p;
-    size_t i;
-    unsigned char acc = 0;
-    for (i = 0; i < n; i++) acc |= b[i];
-    return acc == 0;
-}
-
 static void fill_up_to(uint8_t *p, size_t n, size_t upto, uint8_t v) {
     size_t i;
     for (i = 0; i < n && i < upto; i++) p[i] = v;
+}
+
+/* A refusal must leave the caller's bytes exactly as they were, so the tests
+ * that used to demand a zeroed buffer now demand this instead: a sentinel that
+ * survives the call. all_zero would pass by accident on a buffer that was
+ * already zero, which is not the property being asserted. */
+static int all_pattern(const void *p, size_t n, uint8_t v) {
+    const unsigned char *b = (const unsigned char *)p;
+    size_t i;
+    for (i = 0; i < n; i++) {
+        if (b[i] != v) return 0;
+    }
+    return 1;
 }
 
 /*
@@ -312,11 +322,12 @@ static void test_limits(void) {
      * unpatched upstream would ask for about 4.4 TB from a stored string. The
      * wrapper cap bites first and the answer is a bad argument, not a failed
      * allocation and not a hang. */
+    fill_up_to(out, TAGMAX, 32u, 0xAAu);
     ret = cf_argon2id_derive(out, 32u, (const uint8_t *)"password", 8u,
                              (const uint8_t *)"somesalt", 8u, 2u, 4294967295u,
                              1u);
     CHECK(ret == CRYPTO_ERR_INVALID_ARG, "m_cost = UINT32_MAX rejected");
-    CHECK(all_zero(out, 32u), "rejected derive left no output");
+    CHECK(all_pattern(out, 32u, 0xAAu), "rejected derive left no output");
 
     ret = cf_argon2id_derive(out, 32u, (const uint8_t *)"password", 8u,
                              (const uint8_t *)"somesalt", 8u, 2u, 32u, 4294967u);
@@ -348,10 +359,11 @@ static void test_limits(void) {
     ret = cf_argon2id_derive(out, 32u, big_password, 0x100000u,
                              (const uint8_t *)"somesalt", 8u, 1u, 64u, 1u);
     CHECK(ret == CRYPTO_OK, "1 MiB password accepted");
+    fill_up_to(out, TAGMAX, 32u, 0xAAu);
     ret = cf_argon2id_derive(out, 32u, big_password, 0x100001u,
                              (const uint8_t *)"somesalt", 8u, 1u, 64u, 1u);
     CHECK(ret == CRYPTO_ERR_INVALID_ARG, "1 MiB + 1 password rejected");
-    CHECK(all_zero(out, 32u), "rejected derive scrubbed the output");
+    CHECK(all_pattern(out, 32u, 0xAAu), "rejected derive left the caller bytes");
 
     /* m_cost has to cover the lane geometry: upstream requires two segments
      * per lane over four slices, i.e. m_cost >= 8 * lanes. */
@@ -366,7 +378,7 @@ static void test_limits(void) {
                              8u, (const uint8_t *)"somesalt", 8u, 2u, 256u, 1u);
     CHECK(ret == CRYPTO_ERR_OUTPUT_TOO_SMALL, "encode reports small buffer");
     CHECK(written == 0u, "small buffer reports nothing written");
-    CHECK(all_zero(phc, 64u), "small buffer scrubbed");
+    CHECK(all_pattern(phc, 64u, 0x5Au), "small buffer left untouched");
 
     /* A caller limit tighter than the wrapper cap must be honoured. */
     ret = cf_argon2id_verify_string(cases[0].encoded,
@@ -532,7 +544,7 @@ static void test_scrub_and_edge(void) {
     fill_up_to(out, TAGMAX, 32u, 0xAAu);
     ret = cf_argon2id_derive(out, 0u, (const uint8_t *)"password", 8u,
                              (const uint8_t *)"salt", 8u, 2u, 256u, 1u);
-    CHECK(ret == CRYPTO_ERR_INVALID_ARG, "zero output length rejected");
+    CHECK(ret == CRYPTO_ERR_OUTPUT_TOO_SMALL, "zero output length rejected");
     CHECK(out[0] == 0xAAu, "pre-validation rejection leaves buffer alone");
     fill_up_to(out, TAGMAX, 32u, 0xAAu);
     ret = cf_argon2id_derive(out, 32u, (const uint8_t *)"password", 8u,

@@ -27,6 +27,17 @@
 #   JOBS            parallelism (default: number of processors)
 #   CTEST_TIMEOUT   per-test timeout in seconds (default: 900)
 #   CONFIGS         space-separated subset of the configuration ids below
+#   COMPOSITION_FLAGS  extra -D switches for the registry composition
+#                   (cmake/CryptoComposition.cmake), passed to every configure.
+#                   Empty by default, which is the full registry: all families
+#                   and all algorithms ON. Use it to run the same compiler
+#                   matrix over a partial or minimal composition, for example
+#                   COMPOSITION_FLAGS='-DCRYPTO_ENABLE_AEAD=OFF' or
+#                   '-DCRYPTO_MINIMAL_BUILD=kem-ml-kem-1024-90s;aegis-256'.
+#   COMPOSITION_NEGATIVES
+#                   on (default) replays the impossible-composition cases and
+#                   requires each to be refused by cmake/CryptoComposition.cmake;
+#                   off skips them.
 #   CC_GCC          gcc-compatible compiler for the gcc-* ids (default: gcc)
 #   CC_CLANG        clang-compatible compiler for the clang-* ids (default: clang)
 #   CRYPTO_MATRIX_C_FLAGS  extra -DCMAKE_C_FLAGS for every configuration
@@ -85,6 +96,7 @@ esac
 # id | generator | compiler | build type | extra cmake flags
 CONFIGS_ALL="gcc-debug clang-debug gcc-release clang-release clang-ubsan clang-asan gcc-stack gcc-testrng"
 CONFIGS=${CONFIGS:-$CONFIGS_ALL}
+COMPOSITION_FLAGS=${COMPOSITION_FLAGS:-}
 
 mkdir -p "$RESULTS" || die "cannot create $RESULTS"
 SUMMARY="$RESULTS/summary.tsv"
@@ -144,18 +156,21 @@ san_runtime_dir() {
     return 0
 }
 
-# The symbols a shared artifact actually publishes, one per line: the dynamic
-# table on ELF, the .edata export table on PE (which is all the loader reads).
-# tests/check_exports.py is the gate that FAILs on a wrong set; this is only the
-# matrix log's independent reading of the same fact, so both formats are asked
-# in their own terms rather than reported as "nothing found".
+# The symbols a shared artifact actually publishes, read with the platform's own
+# tools. This is an informational cross-check only: the verdict comes from
+# tests/check_exports.py, the single export predicate of the project, because a
+# second, looser predicate here used to turn correct libraries into FAIL (the
+# Type-only filter counted an undefined FUNC - an import - as an export).
+# The filter therefore mirrors what the dynamic linker publishes: a defined
+# GLOBAL or WEAK symbol with DEFAULT visibility, no version metadata rows.
 shared_exports() {
     f=$1
     {
         nm -D --defined-only "$f" 2>/dev/null |
             awk '$2=="T"||$2=="D"||$2=="B"{print $3}'
         readelf -W --dyn-syms "$f" 2>/dev/null |
-            awk '$4=="FUNC"||$4=="OBJECT"{print $8}' | sed 's/@.*//'
+            awk '($4=="FUNC"||$4=="OBJECT") && ($5=="GLOBAL"||$5=="WEAK") &&
+                 $6=="DEFAULT" && $7!="UND" && $7!="ABS" {gsub(/@.*/,"",$8); print $8}'
         case "$(uname -s)" in
             MINGW*|MSYS*|CYGWIN*)
                 # In objdump's .edata dump the address table lines end with the
@@ -242,8 +257,8 @@ run_config() {
         -DCMAKE_C_FLAGS="$(flags_of "$cfg")" \
         -DCMAKE_BUILD_TYPE="$bt" \
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-        -DCRYPTO_FOUNDATION=ON \
         -DCRYPTO_BUILD_TESTS=ON \
+        ${COMPOSITION_FLAGS} \
         $extra >"$cfglog/configure.log" 2>&1
     rc=$?
     if [ $rc -ne 0 ]; then
@@ -514,30 +529,130 @@ CONSUMER
         return 1
     fi
     # The published set lives in the shared object itself: the dynamic table on
-    # ELF, .edata on the DLL. tests/check_exports.py remains the gate that FAILs
-    # on a wrong set (and it also covers the static archive); here the same
-    # question is read from the artifact, so the two views cannot disagree
-    # silently. With no tool able to read the file, that is reported as such
-    # rather than as an empty pass.
+    # ELF, .edata on the DLL. The verdict is tests/check_exports.py's, the one
+    # predicate the project gates with: asking it for the list instead of
+    # re-deriving it here is what keeps a correct shared object from failing on
+    # an import. The tool view is compared afterwards and a difference is a NOTE,
+    # never a result.
+    if [ -z "$runtime" ]; then
+        log "abi-$cfg: FAIL (no runtime shared artifact found to inspect)"
+        printf 'abi-%s\tFAIL\texports\n' "$cfg" >>"$SUMMARY"
+        return 1
+    fi
     share_obj=$runtime
-    [ -n "$share_obj" ] || share_obj=$imp
-    published=$(shared_exports "$share_obj")
-    n_pub=$(printf '%s\n' "$published" | sed '/^$/d' | wc -l | tr -d ' ')
     log "abi-$cfg: consumer identical for static and shared ($(cat "$alog/consumer_static.txt"))"
+    published=$("$PY" -B "$REPO/tests/check_exports.py" --list "$share_obj" 2>"$alog/exports.err")
+    pub_rc=$?
+    if [ "$pub_rc" -gt 1 ]; then
+        log "abi-$cfg: FAIL (the export gate could not read $share_obj: $(tr '\n' ' ' <"$alog/exports.err"))"
+        printf 'abi-%s\tFAIL\texports-unreadable\n' "$cfg" >>"$SUMMARY"
+        return 1
+    fi
+    if [ "$pub_rc" -ne 0 ]; then
+        log "abi-$cfg: FAIL (shared artifact does not publish exactly the contract: $(tr '\n' ' ' <"$alog/exports.err"))"
+        printf 'abi-%s\tFAIL\texports\n' "$cfg" >>"$SUMMARY"
+        return 1
+    fi
+    n_pub=$(printf '%s\n' "$published" | sed '/^$/d' | wc -l | tr -d ' ')
     if [ "$n_pub" = "0" ]; then
-        log "abi-$cfg: NOTE no nm/readelf/objdump view of $share_obj — export contract covered by tests/check_exports.py only"
+        log "abi-$cfg: FAIL (the export gate read no symbol at all from $share_obj)"
+        printf 'abi-%s\tFAIL\texports-empty\n' "$cfg" >>"$SUMMARY"
+        return 1
+    fi
+    log "abi-$cfg: shared artifact publishes exactly $n_pub symbol(s): $(printf '%s' "$published" | tr '\n' ' ')"
+    tools=$(shared_exports "$share_obj")
+    if [ -n "$tools" ]; then
+        missed=""
+        for name in $published; do
+            printf '%s\n' "$tools" | grep -qx -- "$name" || missed="$missed$name "
+        done
+        [ -n "$missed" ] &&
+            log "abi-$cfg: NOTE the platform tools did not list $missed - the parser decided, this view is evidence only"
     else
-        extra=$(printf '%s\n' "$published" |
-                grep -vE '^(crypto_get_alg|crypto_get_algorithms)$')
-        if [ -n "$extra" ]; then
-            log "abi-$cfg: FAIL (shared artifact publishes $n_pub symbol(s), beyond the contract: $(printf '%s' "$extra" | tr '\n' ' '))"
-            printf 'abi-%s\tFAIL\texports\n' "$cfg" >>"$SUMMARY"
-            return 1
-        fi
-        log "abi-$cfg: shared artifact publishes exactly $n_pub symbol(s): $(printf '%s' "$published" | tr '\n' ' ')"
+        log "abi-$cfg: NOTE no nm/readelf/objdump view of $share_obj, so only the parser checked it"
     fi
     printf 'abi-%s\tPASS\t%s\n' "$cfg" "$(printf '%s' "$published" | tr '\n' ' ')" >>"$SUMMARY"
     return 0
+}
+
+# An impossible composition has to be a CMake error, not a silent fallback, so
+# the refusals are part of the contract and are replayed here instead of living
+# in a notebook: every case configures a throwaway tree, must fail, and must fail
+# with a CMake Error raised by cmake/CryptoComposition.cmake. Requiring the site
+# is what stops a host without a compiler (or any unrelated configure breakage)
+# from reading as "correctly refused". Skip with COMPOSITION_NEGATIVES=off for a
+# quick single-configuration run; these rows are evidence about the composition
+# module, not about a compiler, so they are not part of the CONFIGS subset.
+NEG_CASES="unknown-knob unknown-alg-spelling unknown-min dup-min empty-trailing
+empty-leading empty-middle empty-minimal conflict-min conflict-min-omitted
+conflict-fam garbage nothing retired-foundation retired-foundation-off"
+
+neg_flags() {
+    case $1 in
+        unknown-knob)          printf -- '-DCRYPTO_ENABLE_BLAH=ON\n' ;;
+        unknown-alg-spelling)  printf -- '-DCRYPTO_ENABLE_ALG_SHA256=OFF\n' ;;
+        unknown-min)           printf -- '-DCRYPTO_MINIMAL_BUILD=sha256;nosuchalgo\n' ;;
+        dup-min)               printf -- '-DCRYPTO_MINIMAL_BUILD=sha256;sha256\n' ;;
+        empty-trailing)        printf -- '-DCRYPTO_MINIMAL_BUILD=sha256;\n' ;;
+        empty-leading)         printf -- '-DCRYPTO_MINIMAL_BUILD=;sha256\n' ;;
+        empty-middle)          printf -- '-DCRYPTO_MINIMAL_BUILD=sha256;;blake2b\n' ;;
+        empty-minimal)         printf -- '-DCRYPTO_MINIMAL_BUILD=;\n' ;;
+        conflict-min)          printf -- '-DCRYPTO_MINIMAL_BUILD=sha256\n
+                                          -DCRYPTO_ENABLE_SHA256=OFF\n' ;;
+        conflict-min-omitted)  printf -- '-DCRYPTO_MINIMAL_BUILD=sha256\n
+                                          -DCRYPTO_ENABLE_BLAKE2B=ON\n' ;;
+        conflict-fam)          printf -- '-DCRYPTO_ENABLE_HASH=OFF
+                                          -DCRYPTO_ENABLE_SHA256=ON\n' ;;
+        garbage)               printf -- '-DCRYPTO_ENABLE_SHA256=MAYBE\n' ;;
+        nothing)
+            for fam in KEM SIGN RNG HASH XOF MAC KDF PBKDF CIPHER AEAD \
+                       FAST_HASH CHECKSUM; do
+                printf -- '-DCRYPTO_ENABLE_%s=OFF\n' "$fam"
+            done ;;
+        retired-foundation)     printf -- '-DCRYPTO_FOUNDATION=ON\n' ;;
+        retired-foundation-off) printf -- '-DCRYPTO_FOUNDATION=OFF\n' ;;
+        *) die "unknown negative case '$1'" ;;
+    esac
+}
+
+neg_refusals() {
+    negcc=${CC_GCC:-gcc}
+    command -v "$negcc" >/dev/null 2>&1 || {
+        for name in $NEG_CASES; do
+            printf 'neg-%s\tNOT RUN\tcompiler %s missing\n' "$name" "$negcc" >>"$SUMMARY"
+        done
+        log "negatives: NOT RUN (no $negcc to configure with)"
+        return 0
+    }
+    mkdir -p "$RESULTS/negatives" || die "cannot write $RESULTS/negatives"
+    rc_all=0
+    for name in $NEG_CASES; do
+        flags=$(neg_flags "$name")
+        tree="$BUILD_ROOT/neg-$name"
+        nlog="$RESULTS/negatives/$name.log"
+        prepare_tree "$tree" || return 1
+        # shellcheck disable=SC2086
+        cmake -S "$REPO" -B "$tree" -G Ninja -DCMAKE_C_COMPILER="$negcc" \
+            -DCRYPTO_BUILD_TESTS=OFF $flags >"$nlog" 2>&1
+        rc=$?
+        if [ $rc -eq 0 ]; then
+            log "neg-$name: FAIL (cmake accepted it: $(printf '%s' "$flags" | tr '\n' ' '))"
+            printf 'neg-%s\tFAIL\tconfigured-clean\n' "$name" >>"$SUMMARY"
+            rc_all=1
+            continue
+        fi
+        why=$(grep -m1 -A1 '^CMake Error at cmake/CryptoComposition[.]cmake' "$nlog" |
+              tail -n 1 | tr -s ' ' | cut -c1-110)
+        if [ -z "$why" ]; then
+            log "neg-$name: FAIL (rc=$rc but the composition module raised nothing: $(tail -n 3 "$nlog" | tr '\n' ' '))"
+            printf 'neg-%s\tFAIL\trefused-elsewhere\n' "$name" >>"$SUMMARY"
+            rc_all=1
+            continue
+        fi
+        log "neg-$name: refused -- $why"
+        printf 'neg-%s\tPASS\trefused: %s\n' "$name" "$why" >>"$SUMMARY"
+    done
+    return $rc_all
 }
 
 say "CryptoLab stage-5 validation matrix"
@@ -555,6 +670,14 @@ for cfg in $CONFIGS; do
     esac
     run_config "$cfg" || overall=1
 done
+
+# A refused composition is a result too, so it is replayed on every matrix run
+# unless explicitly switched off; the trees it uses are throwaways under
+# BUILD_ROOT and never feed a gate.
+case "${COMPOSITION_NEGATIVES:-on}" in
+    off|OFF) log "negatives: NOT RUN (COMPOSITION_NEGATIVES=off)" ;;
+    *) neg_refusals || overall=1 ;;
+esac
 
 # One ABI/API pass per available compiler, on the Release-shaped tree.
 [ -d "$BUILD_ROOT/gcc-release" ] && { abi_check gcc-release || overall=1; }

@@ -465,6 +465,26 @@ static void test_overlap(void) {
     rc = ops->encrypt_combined(buf + 700, 64u + 32u, &written, buf + 100, 64u, n32,
                                32u, buf + 750, 32u, k32, 32u);
     CHECK(rc == CRYPTO_ERR_INVALID_ARG, "combined output over the associated data refused");
+
+    /* The two outputs of one call may not share bytes either. With ct == tag the
+     * kernel writes the ciphertext and then the tag over the same span, so the
+     * call would return success on a tag of bytes that no longer exist -- an
+     * AEAD image that decrypts to something else than what was encrypted. */
+    memset(buf + 500, 0x77, 64u);
+    rc = ops->encrypt_detached(buf + 500, buf + 500, buf, 64u, n32, 32u, NULL, 0u,
+                               k32, 32u);
+    CHECK(rc == CRYPTO_ERR_INVALID_ARG, "ct == tag refused");
+    CHECK(is_full(buf + 500, 64u, 0x77u), "a refused ct/tag alias writes nothing");
+    rc = ops->encrypt_detached(buf + 500, buf + 520, buf, 64u, n32, 32u, NULL, 0u,
+                               k32, 32u);
+    CHECK(rc == CRYPTO_ERR_INVALID_ARG, "tag inside the ciphertext span refused");
+    CHECK(is_full(buf + 500, 64u, 0x77u), "a refused partial ct/tag alias writes nothing");
+    memset(buf + 850, 0x77, 96u);
+    rc = ops->encrypt_combined(buf + 850, 64u + 32u, &written, buf, 64u, n32, 32u,
+                               NULL, 0u, buf + 860, 32u);
+    CHECK(rc == CRYPTO_ERR_INVALID_ARG, "combined output over the key refused");
+    CHECK(is_full(buf + 850, 96u, 0x77u),
+          "a refused combined output/key alias writes nothing");
 }
 
 /*

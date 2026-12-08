@@ -1,0 +1,100 @@
+{
+  "reports": [
+    "00-EXECUTIVE-SUMMARY.md",
+    "01-ARCHITECTURE-INVENTORY.md",
+    "02-API-ABI-AUDIT.md",
+    "03-WRAPPERS-CONTRACTS-AUDIT.md",
+    "04-UPSTREAM-PROVENANCE-AUDIT.md",
+    "05-CONSTANT-TIME-AUDIT.md",
+    "06-RNG-MEMORY-AUDIT.md",
+    "07-BUILD-GATES-AUDIT.md",
+    "08-TEST-INFRASTRUCTURE-AUDIT.md",
+    "09-ALGORITHM-COVERAGE-62.md",
+    "10-PQ-INTEGRITY-AUDIT.md",
+    "11-DEBIAN-READINESS-PLAN.md",
+    "12-FINDINGS-REGISTER.md",
+    "13-REMEDIATION-ROADMAP.md",
+    "14-EVIDENCE-AND-LIMITATIONS.md"
+  ],
+  "coverage_rows": 62,
+  "coverage_columns": 13,
+  "reference_id_count": 45,
+  "findings": [
+    "001",
+    "002",
+    "003",
+    "004",
+    "005",
+    "006",
+    "007",
+    "008",
+    "009",
+    "010",
+    "011",
+    "012",
+    "013",
+    "014",
+    "015",
+    "016",
+    "017",
+    "018"
+  ],
+  "priorities": {
+    "P0": 0,
+    "P1": 4,
+    "P2": 13,
+    "P3": 1
+  },
+  "debian_commands_syntax_only": [
+    {
+      "command_number": 1,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 2,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 3,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 4,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 5,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 6,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 7,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 8,
+      "syntax_rc": 0,
+      "stderr": ""
+    },
+    {
+      "command_number": 9,
+      "syntax_rc": 0,
+      "stderr": ""
+    }
+  ],
+  "errors": [],
+  "limitations": [
+    "bash -n checks syntax only; no Debian command, server connection, build, or campaign executed.",
+    "Document structure checks do not prove every claim or source citation."
+  ]
+}

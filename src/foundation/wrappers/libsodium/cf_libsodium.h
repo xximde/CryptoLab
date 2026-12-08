@@ -138,7 +138,10 @@ int cf_libsodium_xchachapoly_decrypt_detached(
     size_t tag_len, const uint8_t *nonce, size_t nonce_len, const uint8_t *ad,
     size_t ad_len, const uint8_t *key, size_t key_len);
 
-/* AEAD encrypt, combined form: pt_len ciphertext bytes then the 16-byte tag. */
+/* AEAD encrypt, combined form: pt_len ciphertext bytes then the 16-byte tag.
+ * *written receives the total length; it may be NULL, is set to 0 on any
+ * failure, and must not overlap any other buffer of the call (then
+ * CRYPTO_ERR_INVALID_ARG, pointer untouched). */
 int cf_libsodium_xchachapoly_encrypt_combined(
     uint8_t *out, size_t out_len, size_t *written, const uint8_t *pt,
     size_t pt_len, const uint8_t *nonce, size_t nonce_len, const uint8_t *ad,
@@ -147,6 +150,9 @@ int cf_libsodium_xchachapoly_encrypt_combined(
 /*
  * AEAD decrypt, combined form. ct_len must be at least the tag; a buffer that
  * cannot contain one is an argument error, not an authentication result.
+ * *written receives the plaintext length; it may be NULL, is set to 0 on any
+ * failure, and must not overlap any other buffer of the call (then
+ * CRYPTO_ERR_INVALID_ARG, pointer untouched).
  */
 int cf_libsodium_xchachapoly_decrypt_combined(
     uint8_t *out, size_t out_len, size_t *written, const uint8_t *ct,

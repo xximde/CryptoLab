@@ -72,6 +72,19 @@ static int all_zero(const uint8_t *p, size_t n)
     return 1;
 }
 
+/* Guard-pattern check: 1 when every byte of the span still holds v, i.e. a call
+ * that was supposed to refuse left the buffer alone. */
+static int is_full(const uint8_t *p, size_t n, uint8_t v)
+{
+    size_t i;
+    for (i = 0; i < n; i++) {
+        if (p[i] != v) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* ---- registry descriptor mirrors (must match the crypto.c blocks) ----- */
 
 static const crypto_algorithm desc_mirror[] = {
@@ -145,18 +158,59 @@ static const crypto_algorithm desc_mirror[] = {
 
 static void test_descriptor_shape(void)
 {
+    const crypto_algorithm *m, *a;
     size_t i;
     int ok = 1;
-    for (i = 0; i < 3; i++) {
-        if (desc_mirror[i].cipher.block_encrypt == NULL ||
-            desc_mirror[i].cipher.block_decrypt == NULL ||
-            desc_mirror[i].cipher.xor != NULL ||
-            desc_mirror[i].cipher.ctx_init != NULL ||
-            desc_mirror[i].cipher.ctx_xor != NULL ||
-            desc_mirror[i].cipher.ctx_clear != NULL ||
-            desc_mirror[i].cipher.block_size != 16 ||
-            desc_mirror[i].cipher.context_size != 0 ||
-            desc_mirror[i].cipher.context_alignment != 1) {
+    int gold = 1;
+
+    /* The mirror is only a golden copy of what the registry must hold, so it
+     * is compared with the live descriptor first; the shape rules are then
+     * evaluated on the shipped object. Asserting them against the mirror
+     * alone compares this file with itself and survives any registry edit. */
+    for (i = 0u; i < 6u; i++) {
+        m = &desc_mirror[i];
+        a = crypto_get_alg(m->name);
+        if (a == NULL || a->type != m->type || strcmp(a->name, m->name) != 0) {
+            gold = 0;
+            continue;
+        }
+        if (i < 3u) {
+            if (a->cipher.key_size != m->cipher.key_size ||
+                a->cipher.nonce_size != m->cipher.nonce_size ||
+                a->cipher.block_size != m->cipher.block_size ||
+                a->cipher.max_data_size != m->cipher.max_data_size ||
+                a->cipher.context_size != m->cipher.context_size ||
+                a->cipher.context_alignment != m->cipher.context_alignment ||
+                a->cipher.capabilities != m->cipher.capabilities ||
+                a->cipher.block_encrypt != m->cipher.block_encrypt ||
+                a->cipher.block_decrypt != m->cipher.block_decrypt) {
+                gold = 0;
+            }
+        } else if (a->aead.key_size != m->aead.key_size ||
+                   a->aead.nonce_size != m->aead.nonce_size ||
+                   a->aead.tag_size != m->aead.tag_size ||
+                   a->aead.min_tag_size != m->aead.min_tag_size ||
+                   a->aead.max_tag_size != m->aead.max_tag_size ||
+                   a->aead.max_plaintext_size != m->aead.max_plaintext_size ||
+                   a->aead.max_ad_size != m->aead.max_ad_size ||
+                   a->aead.nonce_policy != m->aead.nonce_policy ||
+                   a->aead.capabilities != m->aead.capabilities) {
+            gold = 0;
+        }
+    }
+    CHECK(gold, "registry descriptors match the aes mirror field by field");
+    for (i = 0u; i < 3u; i++) {
+        a = crypto_get_alg(desc_mirror[i].name);
+        if (a == NULL ||
+            a->cipher.block_encrypt == NULL ||
+            a->cipher.block_decrypt == NULL ||
+            a->cipher.xor != NULL ||
+            a->cipher.ctx_init != NULL ||
+            a->cipher.ctx_xor != NULL ||
+            a->cipher.ctx_clear != NULL ||
+            a->cipher.block_size != 16 ||
+            a->cipher.context_size != 0 ||
+            a->cipher.context_alignment != 1) {
             ok = 0;
         }
     }
@@ -164,16 +218,18 @@ static void test_descriptor_shape(void)
      * the streaming-equivalence requirement is N/A and asserted here. */
     CHECK(ok, "cipher descriptors: block ops set, xor/ctx path NULL by design");
     ok = 1;
-    for (i = 3; i < 6; i++) {
-        if (desc_mirror[i].aead.encrypt_detached == NULL ||
-            desc_mirror[i].aead.decrypt_detached == NULL ||
-            desc_mirror[i].aead.encrypt_combined == NULL ||
-            desc_mirror[i].aead.decrypt_combined == NULL ||
-            desc_mirror[i].aead.nonce_size != 12 ||
-            desc_mirror[i].aead.tag_size != 16 ||
-            desc_mirror[i].aead.min_tag_size != 16 ||
-            desc_mirror[i].aead.max_tag_size != 16 ||
-            desc_mirror[i].aead.nonce_policy != CRYPTO_NONCE_UNIQUE_REQUIRED) {
+    for (i = 3u; i < 6u; i++) {
+        a = crypto_get_alg(desc_mirror[i].name);
+        if (a == NULL ||
+            a->aead.encrypt_detached == NULL ||
+            a->aead.decrypt_detached == NULL ||
+            a->aead.encrypt_combined == NULL ||
+            a->aead.decrypt_combined == NULL ||
+            a->aead.nonce_size != 12 ||
+            a->aead.tag_size != 16 ||
+            a->aead.min_tag_size != 16 ||
+            a->aead.max_tag_size != 16 ||
+            a->aead.nonce_policy != CRYPTO_NONCE_UNIQUE_REQUIRED) {
             ok = 0;
         }
     }
@@ -256,6 +312,39 @@ static void test_aes_block(void)
           "cipher partial overlap rejected");
     CHECK(cf_bearssl_aes128_encrypt(outb, inb, NULL) == CRYPTO_ERR_INVALID_ARG,
           "cipher NULL key rejected");
+
+    /* The output must not share a byte with the key: aes_block() copies the
+     * input over the output before BearSSL expands the key, so an alias here
+     * encrypts under bytes this call just wrote -- a wrong ciphertext reported
+     * as success, with the caller's key destroyed. The padded buffer turns a
+     * regression into a failed comparison instead of an overrun, and every
+     * refusal is checked against the key bytes themselves. */
+    {
+        static uint8_t kp[64];
+        uint8_t saved[32];
+
+        memset(kp, 0x5c, sizeof kp);
+        memcpy(kp + 16, k, 16);
+        memcpy(saved, kp + 16, 16);
+        CHECK(cf_bearssl_aes128_encrypt(kp + 16, inb, kp + 16)
+                  == CRYPTO_ERR_INVALID_ARG,
+              "cipher output equal to the key rejected");
+        CHECK(cf_bearssl_aes128_encrypt(kp + 8, inb, kp + 16)
+                  == CRYPTO_ERR_INVALID_ARG,
+              "cipher output partly over the key rejected");
+        CHECK(cf_bearssl_aes192_encrypt(kp + 24, inb, kp + 16)
+                  == CRYPTO_ERR_INVALID_ARG,
+              "AES-192 output over the key tail rejected");
+        CHECK(cf_bearssl_aes256_encrypt(kp + 40, inb, kp + 16)
+                  == CRYPTO_ERR_INVALID_ARG,
+              "AES-256 output over the key tail rejected");
+        CHECK(memcmp(kp + 16, saved, 16) == 0,
+              "a refused output/key alias leaves the key alone");
+        CHECK(is_full(kp, 16u, 0x5cu) && is_full(kp + 32, 32u, 0x5cu),
+              "a refused output/key alias writes nothing anywhere");
+        CHECK(cf_bearssl_aes128_encrypt(kp, inb, kp + 16) == CRYPTO_OK,
+              "cipher output adjacent to the key accepted");
+    }
 }
 
 /* ---- AES-GCM KATs (NIST, via BearSSL test/test_crypto.c KAT_GCM) ------ */
@@ -610,6 +699,78 @@ static void test_gcm_long_roundtrip(void)
     CHECK(ok == 1, "GCM long pt (100000 B, partial block) + aad-only round trips");
 }
 
+/*
+ * The block above exercises the tamper and zeroization matrix through the
+ * aes-128-gcm function names only. The 192- and 256-bit variants come out of
+ * the same macro, which is exactly why they need their own assertions: a
+ * per-ID wiring or macro-argument mistake cannot be seen from one expansion.
+ * Driven through the registry so the calls are the shipped ones.
+ */
+static void test_gcm_tamper_matrix(void)
+{
+    static const char *const ids[] = { "aes-192-gcm", "aes-256-gcm" };
+    uint8_t k[32], iv[12], p[32], c[48], tg[16], comb[64], out[64];
+    const crypto_algorithm *a;
+    char label[96];
+    size_t i, kl, wrote;
+
+    printf("-- gcm tamper and zeroization, all key sizes\n");
+    hex2bin(iv, "cafebabefacedbaddecaf888");
+    for (i = 0u; i < sizeof k; i++) k[i] = (uint8_t)(i * 7u + 1u);
+    memset(p, 0x11, sizeof p);
+    for (i = 0u; i < sizeof ids / sizeof ids[0]; i++) {
+        a = crypto_get_alg(ids[i]);
+        if (a == NULL || a->aead.encrypt_detached == NULL ||
+            a->aead.decrypt_detached == NULL ||
+            a->aead.decrypt_combined == NULL) {
+            CHECK(0, ids[i]);
+            continue;
+        }
+        kl = a->aead.key_size;
+        memset(c, 0, sizeof c);
+        memset(tg, 0, sizeof tg);
+        (void)snprintf(label, sizeof label, "%s baseline encrypt", ids[i]);
+        CHECK(a->aead.encrypt_detached(c, tg, p, 32u, iv, 12u, NULL, 0u, k, kl)
+                  == CRYPTO_OK, label);
+
+        memset(out, 0x5a, sizeof out);
+        tg[0] ^= 1u;
+        (void)snprintf(label, sizeof label, "%s tag flip: VERIFY and scrubbed",
+                       ids[i]);
+        CHECK(a->aead.decrypt_detached(out, c, 32u, tg, 16u, iv, 12u, NULL, 0u,
+                                       k, kl) == CRYPTO_ERR_VERIFY &&
+              all_zero(out, 32u), label);
+        tg[0] ^= 1u;
+
+        memset(out, 0x5a, sizeof out);
+        c[7] ^= 0x80u;
+        (void)snprintf(label, sizeof label, "%s ct flip: VERIFY and scrubbed",
+                       ids[i]);
+        CHECK(a->aead.decrypt_detached(out, c, 32u, tg, 16u, iv, 12u, NULL, 0u,
+                                       k, kl) == CRYPTO_ERR_VERIFY &&
+              all_zero(out, 32u), label);
+        c[7] ^= 0x80u;
+
+        memcpy(comb, c, 32u);
+        memcpy(comb + 32u, tg, 16u);
+        memset(out, 0x5a, sizeof out);
+        wrote = 9u;
+        (void)snprintf(label, sizeof label, "%s combined round trip", ids[i]);
+        CHECK(a->aead.decrypt_combined(out, 32u, &wrote, comb, 48u, iv, 12u,
+                                       NULL, 0u, k, kl) == CRYPTO_OK &&
+              wrote == 32u && memcmp(out, p, 32u) == 0, label);
+        comb[40] ^= 1u;
+        memset(out, 0x5a, sizeof out);
+        wrote = 9u;
+        (void)snprintf(label, sizeof label,
+                       "%s combined flip: VERIFY, written 0, scrubbed", ids[i]);
+        CHECK(a->aead.decrypt_combined(out, 32u, &wrote, comb, 48u, iv, 12u,
+                                       NULL, 0u, k, kl) == CRYPTO_ERR_VERIFY &&
+              wrote == 0u && all_zero(out, 32u), label);
+        comb[40] ^= 1u;
+    }
+}
+
 int main(void)
 {
     printf("== BearSSL AES / AES-GCM (group E) ==\n");
@@ -617,6 +778,7 @@ int main(void)
     test_aes_block();
     test_gcm_kats();
     test_gcm_negative();
+    test_gcm_tamper_matrix();
     test_gcm_long_roundtrip();
     printf("NOT RUN: constant-time audit (out of scope, D-4: local tests are "
            "not an independent audit)\n");

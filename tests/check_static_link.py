@@ -21,7 +21,7 @@ every library object (own, kernel and imported upstream alike) and checks:
    vanished. An entry may scope itself to a component that is only present in
    some configurations with "when_built": "<source path fragment>"; the staleness
    check then applies only when that directory is in the object set, which is
-   what keeps this one baseline usable with CRYPTO_FOUNDATION both on and off.
+   what keeps this one baseline usable in every registry composition.
 3. Nothing unaccounted for: an empty object set or an unparseable object is a
    hard FAIL, exactly as in the other property checkers.
 4. Test-only oracles stay in the test tree (owner decision D-3, RD-1). Every

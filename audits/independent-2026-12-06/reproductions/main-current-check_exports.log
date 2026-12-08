@@ -1,0 +1,2 @@
+exports (2): crypto_get_alg, crypto_get_algorithms
+CHECK_EXPORTS_OK

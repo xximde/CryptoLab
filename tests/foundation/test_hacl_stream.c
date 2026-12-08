@@ -62,10 +62,12 @@ static int checks;
 /* Status comparison with the two values printed; the bulk of the suite. */
 #define CHECKRC(got, want, tag)                              \
     do {                                                     \
+        int rc_ = (got);                                     \
+                                                             \
         checks++;                                            \
-        if ((got) != (want)) {                               \
+        if (rc_ != (want)) {                                 \
             fails++;                                         \
-            printf("FAIL %s: rc %d != %d\n", (tag), (got), (want)); \
+            printf("FAIL %s: rc %d != %d\n", (tag), rc_, (want)); \
         }                                                    \
     } while (0)
 
@@ -1180,10 +1182,10 @@ static void test_cc20_bounds(void)
     CHECKRC(cf_hacl_chacha20_xor(o, p, 16u, V_SUN_KEY, V_SUN_NONCE,
                                  (uint64_t)UINT64_MAX), CRYPTO_ERR_INVALID_ARG,
             "cc20 ctr huge");
-    /* the counter bound is reported through the scrubbing failure path, so the
-     * 16 bytes the call would have written are zero; the rest of the buffer is
-     * untouched. */
-    CHECK(all_zero(o, 16u), "cc20 bad ctr scrubbed");
+    /* the counter bound is checked before the kernel runs, so the 16 bytes this
+     * call would have written stay exactly as the caller had them; a refusal
+     * that zeroized them would itself be the write the contract forbids. */
+    CHECK(all_val(o, 16u, 0xa5u), "cc20 bad ctr left the buffer alone");
     CHECK(all_val(o + 16u, 48u, 0xa5u), "cc20 bad ctr past output");
 
     /* the last block of the space is usable, the 65th byte past it is not */
@@ -1195,17 +1197,19 @@ static void test_cc20_bounds(void)
     mark(o + 64u, 16u, 0xa5u);
     CHECKRC(cf_hacl_chacha20_xor(o, p, 65u, V_SUN_KEY, V_SUN_NONCE, top - 1u),
             CRYPTO_ERR_INVALID_ARG, "cc20 one past last block");
-    /* the bound path is the one that zeroizes: nothing usable is left behind */
-    CHECK(all_zero(o, 64u), "cc20 past last zeroized");
-    /* in_len was 65, so the scrub covers byte 64 as well; the canary at 65 is
-     * the first byte the wrapper had no reason to touch. */
-    CHECK(all_zero(o + 64u, 1u), "cc20 past last scrub width");
+    /* the bound is checked before anything is produced, so the ciphertext from
+     * the accepted call above is still there byte for byte */
+    CHECKMEM(o, r, 64u, "cc20 past last left the ciphertext");
+    /* in_len was 65, so byte 64 is inside the span this call was asked to
+     * write; the canary there proves the refusal stopped before the kernel. */
+    CHECK(all_val(o + 64u, 1u, 0xa5u), "cc20 past last byte untouched");
     CHECK(all_val(o + 65u, 15u, 0xa5u), "cc20 past last tail untouched");
     CHECKRC(cf_hacl_chacha20_xor(o, p, 128u, V_SUN_KEY, V_SUN_NONCE, top - 2u),
             CRYPTO_OK, "cc20 last two blocks");
+    memcpy(q, o, 128u);
     CHECKRC(cf_hacl_chacha20_xor(o, p, 129u, V_SUN_KEY, V_SUN_NONCE, top - 2u),
             CRYPTO_ERR_INVALID_ARG, "cc20 past last two blocks");
-    CHECK(all_zero(o, 128u), "cc20 past two zeroized");
+    CHECKMEM(o, q, 128u, "cc20 past two left the ciphertext");
     /* the two-block call must be the same keystream as the single last block
      * taken from the block before it: the counter arithmetic is additive */
     CHECKRC(cf_hacl_chacha20_xor(o, p, 64u, V_SUN_KEY, V_SUN_NONCE, top - 1u),
@@ -1223,7 +1227,7 @@ static void test_cc20_bounds(void)
     mark(o + 64u, 1u, 0xa5u);
     CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o + 64u, p + 64u, 1u),
             CRYPTO_ERR_INVALID_ARG, "cc20 tail exhausted");
-    CHECK(all_zero(o + 64u, 1u), "cc20 tail rejected zeroized");
+    CHECK(all_val(o + 64u, 1u, 0xa5u), "cc20 tail rejection left the byte");
     CHECK(ctx_live.blocks == top, "cc20 tail blocks at 2^32");
     CHECK(ctx_live.pad_[0] == 0u, "cc20 tail pad at zero");
     CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o, p, 0u), CRYPTO_OK,
@@ -1248,9 +1252,10 @@ static void test_cc20_bounds(void)
      * the one that reaches the limit. */
     CHECK(ctx_live.blocks == top - 1u, "cc20 tail2 blocks at 2^32-1");
     CHECK(ctx_live.pad_[0] == 63u, "cc20 tail2 pad 63");
+    mark(o + 127u, 2u, 0xa5u);
     CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o + 127u, p + 127u, 2u),
             CRYPTO_ERR_INVALID_ARG, "cc20 tail2 past end");
-    CHECK(all_zero(o + 127u, 2u), "cc20 tail2 rejected zeroized");
+    CHECK(all_val(o + 127u, 2u, 0xa5u), "cc20 tail2 rejection left the bytes");
     CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o, p, 1u), CRYPTO_OK,
             "cc20 tail2 last byte");
     CHECK(ctx_live.blocks == top, "cc20 tail2 blocks exhausted");
@@ -1399,15 +1404,18 @@ static void test_poly1305(void)
     CHECKRC(cf_hacl_poly1305_generate(NULL, 16u, P1305_252_KEY, 32u, NULL, 0u,
                                       P1305_252_MSG, sizeof P1305_252_MSG),
             CRYPTO_ERR_INVALID_ARG, "poly null tag");
+    mark(o, 16u, 0xa5u);
     CHECKRC(cf_hacl_poly1305_generate(o, 15u, P1305_252_KEY, 32u, NULL, 0u,
                                       P1305_252_MSG, sizeof P1305_252_MSG),
             CRYPTO_ERR_OUTPUT_TOO_SMALL, "poly tag too small");
-    CHECK(all_zero(o, 15u), "poly too small zeroized");
+    /* A refusal raised before the kernel keeps the caller's bytes: scrubbing
+     * here would be the write include/crypto.h promises does not happen. */
+    CHECK(all_val(o, 15u, 0xa5u), "poly too small left the buffer alone");
     mark(o, 24u, 0xa5u);
     CHECKRC(cf_hacl_poly1305_generate(o, 17u, P1305_252_KEY, 32u, NULL, 0u,
                                       P1305_252_MSG, sizeof P1305_252_MSG),
             CRYPTO_ERR_INVALID_ARG, "poly tag too long");
-    CHECK(all_zero(o, 16u), "poly tag too long zeroized");
+    CHECK(all_val(o, 16u, 0xa5u), "poly tag too long left the buffer alone");
     CHECK(all_val(o + 16u, 8u, 0xa5u), "poly tag too long tail");
     CHECKRC(cf_hacl_poly1305_generate(o, 16u, NULL, 32u, NULL, 0u,
                                       P1305_252_MSG, sizeof P1305_252_MSG),
@@ -1450,10 +1458,11 @@ static void test_poly1305(void)
             "poly verify empty msg");
 
 #if HAVE_HUGE_LEN
+    mark(o, 16u, 0xa5u);
     CHECKRC(cf_hacl_poly1305_generate(o, 16u, P1305_252_KEY, 32u, NULL, 0u,
                                       p, HUGE_LEN), CRYPTO_ERR_INVALID_ARG,
             "poly len over uint32");
-    CHECK(all_zero(o, 16u), "poly over limit scrubbed");
+    CHECK(all_val(o, 16u, 0xa5u), "poly over limit left the buffer alone");
     /* msg_len == CF_HACL_MAX_LEN is the accepted side of that bound, so probing
      * it would need a 4 GiB message; the arithmetic that has to hold there is
      * the uint32_t block count inside the kernel, covered by the long-run tests
@@ -1908,7 +1917,7 @@ static void test_aead_negatives(void)
                                                       sizeof AEAD_AD, AEAD_KEY,
                                                       sizeof AEAD_KEY),
             CRYPTO_ERR_OUTPUT_TOO_SMALL, "aead combined too small");
-    CHECK(all_zero(o, 31u), "aead combined too small zeroized");
+    CHECK(all_val(o, 31u, 0xa5u), "aead combined too small left the buffer alone");
     CHECK(all_val(o + 31u, 33u, 0xa5u), "aead combined too small tail");
     CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(NULL, sizeof AEAD_PT, &n,
                                                       AEAD_CT,
@@ -1918,6 +1927,7 @@ static void test_aead_negatives(void)
                                                       sizeof AEAD_AD, AEAD_KEY,
                                                       sizeof AEAD_KEY),
             CRYPTO_ERR_INVALID_ARG, "aead combined null out");
+    mark(o, 16u, 0xa5u);
     CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(o, 10u, &n, AEAD_CT,
                                                       sizeof AEAD_CT + 16u,
                                                       AEAD_NONCE,
@@ -1925,7 +1935,7 @@ static void test_aead_negatives(void)
                                                       sizeof AEAD_AD, AEAD_KEY,
                                                       sizeof AEAD_KEY),
             CRYPTO_ERR_OUTPUT_TOO_SMALL, "aead combined out small");
-    CHECK(all_zero(o, 10u), "aead combined out small zeroized");
+    CHECK(all_val(o, 10u, 0xa5u), "aead combined out small left the buffer alone");
     /* a NULL written pointer is allowed */
     CHECKRC(cf_hacl_chacha20poly1305_encrypt_combined(o,
                                                       sizeof AEAD_CT + 16u, NULL,
@@ -2073,6 +2083,210 @@ static void test_overlap(void)
                                                       0u, AEAD_KEY,
                                                       sizeof AEAD_KEY),
             CRYPTO_ERR_INVALID_ARG, "aead combined out overlap");
+
+    /* ------------------------------------------------------------------ */
+    /* Output versus key, nonce and AD                                     */
+    /* ------------------------------------------------------------------ */
+    /* The kernels write the data span first and read the key, the nonce and the
+     * AD afterwards: ChaCha20Poly1305.c rebuilds the Poly1305 one-time key from
+     * key and nonce and only then authenticates the AD, and chacha20_encrypt
+     * regenerates the keystream from them block by block. An output that shares
+     * a byte with one of them therefore encrypts under bytes the call itself
+     * produced: a ciphertext matching the original inputs and a tag matching
+     * the overwritten ones, which no decrypt with intact inputs accepts. Every
+     * refusal is checked against the buffers too -- a rejection that happens
+     * after the kernel ran would have destroyed the caller's key.
+     *
+     * The scratch buffers are wider than the material they hold so a regression
+     * cannot turn these cases into a buffer overrun: an accepted bad call shows
+     * up as a failed comparison, not as a crash. */
+    {
+        static uint8_t kb[256], nb[256], ab[256], adj[96];
+        const size_t kl = 32u, nl = 12u, al = 12u, tl = AEAD_TAG_LEN;
+        const size_t ptl = sizeof AEAD_PT;
+
+        mark(kb, sizeof kb, 0x5cu);
+        mark(nb, sizeof nb, 0x5cu);
+        mark(ab, sizeof ab, 0x5cu);
+        memcpy(kb, AEAD_KEY, kl);
+        memcpy(nb, AEAD_NONCE, nl);
+        memcpy(ab, AEAD_AD, al);
+        fill_pattern(p, 256u);
+        mark(o, 256u, 0xa5u);
+        mark(q, 256u, 0xa5u);
+
+        /* detached encrypt */
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(kb, q, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc ct over key");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead enc key intact after ct/key refusal");
+        CHECK(all_val(kb + kl, tl, 0x5cu),
+              "aead enc refused call writes past the key span");
+        CHECK(all_val(q, tl, 0xa5u), "aead enc tag intact after refusal");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(kb + 16u, q, p, 16u,
+                                                          nb, nl, ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc ct over key tail");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead enc key intact after partial refusal");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(nb, q, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc ct over nonce");
+        CHECKMEM(nb, AEAD_NONCE, nl, "aead enc nonce intact after refusal");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(ab, q, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc ct over ad");
+        CHECKMEM(ab, AEAD_AD, al, "aead enc ad intact after refusal");
+
+        /* the tag is an output in this direction, so it too stays clear of all
+         * three inputs */
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(o, kb, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc tag over key");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(o, nb, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc tag over nonce");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(o, ab, p, ptl, nb, nl,
+                                                          ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc tag over ad");
+        CHECK(all_val(o, ptl, 0xa5u),
+              "aead enc tag alias refusals write no ciphertext");
+
+        /* what stays allowed: two read-only inputs may share bytes, and a
+         * writable span that merely ends where the key begins is not an
+         * overlap. */
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(o, q, p, ptl, nb, nl,
+                                                          p, al, kb, kl),
+                CRYPTO_OK, "aead enc ad inside the plaintext accepted");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead enc read-only alias leaves the key alone");
+        mark(o, 256u, 0xa5u);
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_detached(adj + 32u, q, p, 32u,
+                                                          nb, nl, ab, al, adj, kl),
+                CRYPTO_OK, "aead enc ct adjacent to the key accepted");
+
+        /* detached decrypt: pt is the writable span */
+        memcpy(o, AEAD_CT, ptl);
+        memcpy(q, AEAD_TAG, tl);
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_detached(kb, o, ptl, q, tl, nb,
+                                                          nl, ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec pt over key");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead dec key intact after refusal");
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_detached(nb, o, ptl, q, tl, nb,
+                                                          nl, ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec pt over nonce");
+        CHECKMEM(nb, AEAD_NONCE, nl, "aead dec nonce intact after refusal");
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_detached(ab, o, ptl, q, tl, nb,
+                                                          nl, ab, al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec pt over ad");
+        CHECKMEM(ab, AEAD_AD, al, "aead dec ad intact after refusal");
+        CHECKMEM(o, AEAD_CT, ptl, "aead dec ciphertext intact after refusals");
+        memcpy(p, AEAD_CT, ptl);
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_detached(p, p, ptl, q, tl, nb,
+                                                          nl, ab, al, kb, kl),
+                CRYPTO_OK, "aead dec in place still accepted");
+        CHECKMEM(p, AEAD_PT, ptl, "aead dec in place plaintext");
+
+        /* combined encrypt: the whole output span, tag included */
+        fill_pattern(p, 256u);
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_combined(kb, ptl + tl, &n, p,
+                                                          ptl, nb, nl, ab, al,
+                                                          kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc combined out over key");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead enc combined key intact");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_combined(nb, ptl + tl, &n, p,
+                                                          ptl, nb, nl, ab, al,
+                                                          kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc combined out over nonce");
+        CHECKRC(cf_hacl_chacha20poly1305_encrypt_combined(ab, ptl + tl, &n, p,
+                                                          ptl, nb, nl, ab, al,
+                                                          kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead enc combined out over ad");
+        CHECKMEM(ab, AEAD_AD, al, "aead enc combined ad intact");
+
+        /* combined decrypt, then the sanctioned in-place form */
+        memcpy(o, AEAD_CT, ptl);
+        memcpy(o + ptl, AEAD_TAG, tl);
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(kb, ptl, &n, o,
+                                                          ptl + tl, nb, nl, ab,
+                                                          al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec combined out over key");
+        CHECKMEM(kb, AEAD_KEY, kl, "aead dec combined key intact");
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(nb, ptl, &n, o,
+                                                          ptl + tl, nb, nl, ab,
+                                                          al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec combined out over nonce");
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(ab, ptl, &n, o,
+                                                          ptl + tl, nb, nl, ab,
+                                                          al, kb, kl),
+                CRYPTO_ERR_INVALID_ARG, "aead dec combined out over ad");
+        CHECKMEM(o, AEAD_CT, ptl, "aead dec combined ciphertext intact after refusals");
+        CHECKMEM(o + ptl, AEAD_TAG, tl,
+                 "aead dec combined tag intact after refusals");
+        CHECKRC(cf_hacl_chacha20poly1305_decrypt_combined(o, ptl, &n, o,
+                                                          ptl + tl, nb, nl, ab,
+                                                          al, kb, kl),
+                CRYPTO_OK, "aead dec combined in place accepted");
+        CHECKMEM(o, AEAD_PT, ptl, "aead dec combined in place plaintext");
+
+        /* one-shot cipher: same rule, key and nonce regenerate the keystream */
+        mark(o, 256u, 0xa5u);
+        CHECKRC(cf_hacl_chacha20_xor(kb, p, 64u, kb, nb, 0u),
+                CRYPTO_ERR_INVALID_ARG, "cc20 out over key");
+        CHECKMEM(kb, AEAD_KEY, kl, "cc20 key intact after refusal");
+        CHECK(all_val(kb + kl, kl, 0x5cu),
+              "cc20 refused call writes nothing past the key");
+        CHECKRC(cf_hacl_chacha20_xor(nb, p, 64u, kb, nb, 0u),
+                CRYPTO_ERR_INVALID_ARG, "cc20 out over nonce");
+        CHECKMEM(nb, AEAD_NONCE, nl, "cc20 nonce intact after refusal");
+        memcpy(adj, AEAD_KEY, kl);
+        CHECKRC(cf_hacl_chacha20_xor(adj + 32u, p, 64u, adj, nb, 0u), CRYPTO_OK,
+                "cc20 out adjacent to the key accepted");
+
+        /* streaming cipher: the context holds the key copy and the block
+         * index, and both are read again for the next block, so neither the
+         * output nor the input of ctx_xor may live inside it. */
+        CHECKRC(cf_hacl_chacha20_ctx_init(&ctx_live, AEAD_KEY, AEAD_NONCE, 0u),
+                CRYPTO_OK, "cc20 ctx alias init");
+        CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, (uint8_t *)(void *)&ctx_live + 16u,
+                                         p, 10u),
+                CRYPTO_ERR_INVALID_ARG, "cc20 ctx output inside the context");
+        CHECK(ctx_live.blocks == 0u && ctx_live.pad_[0] == 0u,
+              "cc20 ctx state unmoved by the output refusal");
+        /* The two checks above sit on the key copy, so cf_cc20_args() could
+         * refuse them on its own. These spans are only the block counter and
+         * the tail padding: nothing but the whole-context rule can catch
+         * them, and the counter is what the next block is derived from. */
+        {
+            uint8_t before[sizeof ctx_live];
+            memcpy(before, &ctx_live, sizeof before);
+            CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live,
+                                             (uint8_t *)(void *)&ctx_live + 8u,
+                                             p, 4u),
+                    CRYPTO_ERR_INVALID_ARG, "cc20 ctx output over the block counter");
+            CHECK(memcmp(before, &ctx_live, sizeof before) == 0,
+                  "cc20 ctx untouched by the block-counter output refusal");
+            CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live,
+                                             (uint8_t *)(void *)&ctx_live + 60u,
+                                             p, 4u),
+                    CRYPTO_ERR_INVALID_ARG, "cc20 ctx output over the context tail");
+            CHECK(memcmp(before, &ctx_live, sizeof before) == 0,
+                  "cc20 ctx untouched by the context-tail output refusal");
+        }
+        CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o,
+                                         (const uint8_t *)(const void *)&ctx_live + 16u,
+                                         10u),
+                CRYPTO_ERR_INVALID_ARG, "cc20 ctx input inside the context");
+        CHECK(ctx_live.blocks == 0u && ctx_live.pad_[0] == 0u,
+              "cc20 ctx state unmoved by the input refusal");
+        CHECKRC(cf_hacl_chacha20_ctx_xor(&ctx_live, o, p, 10u), CRYPTO_OK,
+                "cc20 ctx separate buffers still accepted");
+        CHECK(ctx_live.pad_[0] == 10u, "cc20 ctx advanced by the accepted call");
+        CHECKRC(cf_hacl_chacha20_ctx_init(&ctx_live,
+                                          (uint8_t *)(void *)&ctx_live + 16u,
+                                          AEAD_NONCE, 0u),
+                CRYPTO_ERR_INVALID_ARG, "cc20 ctx init key inside the context");
+        CHECK(ctx_live.magic == CF_HACL_CC20_MAGIC && ctx_live.pad_[0] == 10u,
+              "cc20 ctx init refusal leaves the context alone");
+        cf_hacl_chacha20_ctx_clear(&ctx_live);
+    }
 }
 
 /* ------------------------------------------------------------------------ */

@@ -1,0 +1,4 @@
+OLD form (cmd | tee log):      shell status seen by automation = 0
+NEW form (cmd >log 2>&1; rc):  shell status seen by automation = 1
+MATRIX_RC echoed by the plan line: MATRIX_RC=1
+stderr captured in redirect.log: 1

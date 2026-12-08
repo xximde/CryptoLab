@@ -140,7 +140,9 @@ int cf_aegis256_decrypt_detached(uint8_t *pt_out, const uint8_t *ct,
 
 /*
  * AEAD encrypt, combined form. Writes pt_len + CF_AEGIS256_TAG_SIZE bytes:
- * ciphertext then tag. *written receives the length; it may be NULL.
+ * ciphertext then tag. *written receives the length; it may be NULL. It is
+ * set to 0 on any failure and must not overlap any other buffer of the call
+ * (then CRYPTO_ERR_INVALID_ARG, pointer untouched).
  */
 int cf_aegis256_encrypt_combined(uint8_t *out, size_t out_len, size_t *written,
                                  const uint8_t *pt, size_t pt_len,
@@ -152,6 +154,9 @@ int cf_aegis256_encrypt_combined(uint8_t *out, size_t out_len, size_t *written,
  * AEAD decrypt, combined form. ct_len must be at least the 32-byte tag; the
  * plaintext (ct_len - 32 bytes) is written to out. A buffer that cannot
  * contain a tag is an argument error, not an authentication result.
+ * *written receives the plaintext length; it may be NULL, is set to 0 on any
+ * failure, and must not overlap any other buffer of the call (then
+ * CRYPTO_ERR_INVALID_ARG, pointer untouched).
  */
 int cf_aegis256_decrypt_combined(uint8_t *out, size_t out_len, size_t *written,
                                  const uint8_t *ct, size_t ct_len,

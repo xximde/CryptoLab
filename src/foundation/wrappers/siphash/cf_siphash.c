@@ -22,7 +22,9 @@ static int cf_siphash24_args(const uint8_t *out_or_tag, size_t tag_len,
     if (cf_check_input(msg, msg_len) != 0) return CRYPTO_ERR_INVALID_ARG;
     if (tag_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (tag_len != (size_t)CF_SIPHASH_24_TAG_SIZE)
-        return CRYPTO_ERR_INVALID_ARG;
+        return tag_len < (size_t)CF_SIPHASH_24_TAG_SIZE
+                   ? CRYPTO_ERR_OUTPUT_TOO_SMALL
+                   : CRYPTO_ERR_INVALID_ARG;
     if (key_len != (size_t)CF_SIPHASH_24_KEY_SIZE)
         return CRYPTO_ERR_INVALID_ARG;
     return CRYPTO_OK;

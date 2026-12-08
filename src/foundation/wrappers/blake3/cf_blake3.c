@@ -51,7 +51,7 @@ int cf_blake3_xof(uint8_t *out, size_t out_len, const uint8_t *in,
     struct cf_blake3_ctx c;
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
-    if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len == 0u) return CRYPTO_OK; /* OQ-3: valid, writes nothing */
     if (cf_check_bounds(out_len, 1u, (size_t)CF_BLAKE3_XOF_MAX_OUTPUT) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(out, out_len, in, in_len))
@@ -81,6 +81,7 @@ int cf_blake3_absorb(void *ctx, const uint8_t *in, size_t in_len) {
     if (c->magic != CF_B3_MAGIC_XOF) return CRYPTO_ERR_CONTEXT;
     if (c->state != CF_B3_ST_ABSORBING) return CRYPTO_ERR_CONTEXT;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0u) return CRYPTO_OK;
     blake3_hasher_update(&c->h, in, in_len);
     return CRYPTO_OK;
@@ -101,9 +102,10 @@ int cf_blake3_squeeze(void *ctx, uint8_t *out, size_t out_len) {
     uint64_t end;
     if (c == NULL || out == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (c->magic != CF_B3_MAGIC_XOF) return CRYPTO_ERR_CONTEXT;
-    if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+    if (out_len == 0u) return CRYPTO_OK; /* OQ-3: no output, no seek advance */
     if (cf_check_bounds(out_len, 1u, (size_t)CF_BLAKE3_XOF_MAX_OUTPUT) != 0)
         return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, out_len, (const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     if (cf_add_overflow_u64(c->seek, (uint64_t)out_len, &end) != 0)
         return CRYPTO_ERR_INVALID_ARG; /* stream past 2^64 bytes */
     if (end > (uint64_t)CF_BLAKE3_XOF_MAX_OUTPUT)
@@ -153,7 +155,9 @@ int cf_blake3_keyed_generate(uint8_t *tag, size_t tag_len,
     if (nonce != NULL || nonce_len != 0u) return CRYPTO_ERR_INVALID_ARG;
     if (cf_check_input(msg, msg_len) != 0) return CRYPTO_ERR_INVALID_ARG;
     if (tag_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    if (tag_len != (size_t)CF_BLAKE3_OUT_LEN) return CRYPTO_ERR_INVALID_ARG;
+    if (tag_len != (size_t)CF_BLAKE3_OUT_LEN)
+        return tag_len < (size_t)CF_BLAKE3_OUT_LEN ? CRYPTO_ERR_OUTPUT_TOO_SMALL
+                                                   : CRYPTO_ERR_INVALID_ARG;
     if (key_len != (size_t)CF_BLAKE3_KEY_LEN) return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(tag, tag_len, msg, msg_len) ||
         cf_spans_overlap(tag, tag_len, key, key_len))
@@ -188,6 +192,7 @@ int cf_blake3_keyed_ctx_init(void *ctx, const uint8_t *key, size_t key_len,
     if (c == NULL || key == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (nonce != NULL || nonce_len != 0u) return CRYPTO_ERR_INVALID_ARG;
     if (key_len != (size_t)CF_BLAKE3_KEY_LEN) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap((const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE, key, key_len)) return CRYPTO_ERR_INVALID_ARG;
     cf_scrub(c, sizeof *c);
     c->magic = CF_B3_MAGIC_KEYED;
     c->state = CF_B3_ST_ABSORBING;
@@ -202,6 +207,7 @@ int cf_blake3_keyed_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
     if (c->magic != CF_B3_MAGIC_KEYED) return CRYPTO_ERR_CONTEXT;
     if (c->state != CF_B3_ST_ABSORBING) return CRYPTO_ERR_CONTEXT;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0u) return CRYPTO_OK;
     blake3_hasher_update(&c->h, in, in_len);
     return CRYPTO_OK;
@@ -212,7 +218,10 @@ int cf_blake3_keyed_ctx_generate(void *ctx, uint8_t *tag, size_t tag_len) {
     if (c == NULL || tag == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (c->magic != CF_B3_MAGIC_KEYED) return CRYPTO_ERR_CONTEXT;
     if (tag_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    if (tag_len != (size_t)CF_BLAKE3_OUT_LEN) return CRYPTO_ERR_INVALID_ARG;
+    if (tag_len != (size_t)CF_BLAKE3_OUT_LEN)
+        return tag_len < (size_t)CF_BLAKE3_OUT_LEN ? CRYPTO_ERR_OUTPUT_TOO_SMALL
+                                                   : CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(tag, tag_len, (const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     /* finalize does not modify the hasher, so the context stays usable for
      * repeated generates (and further updates remain possible). */
     blake3_hasher_finalize(&c->h, tag, CF_BLAKE3_OUT_LEN);

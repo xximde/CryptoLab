@@ -3,12 +3,16 @@
  *
  * The kernel (slhdsa-c @ dbfe42e6b0268ba31d568166550ee5bffa3be67d) is imported
  * byte-identically and is never edited; everything that is CryptoLab's own
- * decision lives here. The API exposes no context string, so the pure form of
- * FIPS 205 is used throughout: slh_sign_internal / slh_verify_internal pass
- * SLH_CTX_SZ_NO_CONTEXT and never touch a context pointer, and signing is
- * deterministic (addrnd == NULL, R derived from SK.prf as in the audited
- * campaign). The kernel needs the system RNG by pointer, so no renamed
- * "randombytes" symbol is formed for this algorithm.
+ * decision lives here. The public sign/verify operations are the standard Pure
+ * form of FIPS 205 (owner decision OQ-1): the kernel's slh_sign / slh_verify
+ * with an empty context string, which applies the 0x00 domain separator of
+ * Algorithm 2 before the message. There is no context parameter in the API, so
+ * the context is always empty, and no internal-mode fallback exists: a
+ * signature produced by the former slh_sign_internal path does not verify.
+ * Signing is deterministic (addrnd == NULL, R derived from SK.prf as in the
+ * audited campaign), so the sign operation still consumes no randomness. The
+ * kernel needs the system RNG by pointer, so no renamed "randombytes" symbol
+ * is formed for this algorithm.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -69,11 +73,13 @@ int crypto_slh256f_sign(uint8_t *sig, const uint8_t *msg,
         return CRYPTO_ERR_INVALID_ARG;
     if (spans_overlap(sig, CRYPTO_SLH256F_SIG, sk, CRYPTO_SLH256F_SK))
         return CRYPTO_ERR_INVALID_ARG;
-    /* The kernel returns the signature length and has no failure path on this
-     * entry point, so a mismatch is an internal invariant break, not an input
+    /* Pure FIPS 205 signing with an empty context (OQ-1): the kernel applies
+     * the 0x00 domain separator and derives R from SK.prf (deterministic), so
+     * the kernel returns the signature length and has no failure path on this
+     * entry point; a mismatch is an internal invariant break, not an input
      * error. Unlike ML-DSA the kernel does not scrub on error, so the adapter
      * owns the zeroization of any partially written output. */
-    written = slh_sign_internal(sig, msg, msglen, sk, NULL, crypto_slh256f_prm);
+    written = slh_sign(sig, msg, msglen, NULL, 0, sk, NULL, crypto_slh256f_prm);
     if (written != CRYPTO_SLH256F_SIG) {
         zero_all(sig, CRYPTO_SLH256F_SIG);
         return CRYPTO_ERR_INTERNAL;
@@ -87,9 +93,12 @@ int crypto_slh256f_verify(const uint8_t *sig, const uint8_t *msg,
     if (msg == NULL && msglen != 0) return CRYPTO_ERR_INVALID_ARG;
     /* 1 means the signature is valid; 0 covers both a bad signature and a
      * length mismatch, which the public contract reports as CRYPTO_ERR_VERIFY
-     * because the caller cannot supply a wrong length through the API. */
-    return slh_verify_internal(msg, msglen, sig, CRYPTO_SLH256F_SIG, pk,
-                               crypto_slh256f_prm) == 1
+     * because the caller cannot supply a wrong length through the API.
+     * Verification is pure with an empty context, matching the sign side; a
+     * former internal-mode signature is simply rejected, and there is no
+     * automatic mode fallback (OQ-1). */
+    return slh_verify(msg, msglen, sig, CRYPTO_SLH256F_SIG, NULL, 0, pk,
+                      crypto_slh256f_prm) == 1
                ? CRYPTO_OK
                : CRYPTO_ERR_VERIFY;
 }

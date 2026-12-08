@@ -1,0 +1,112 @@
+{
+  "runs": [
+    {
+      "name": "check_noalloc",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_noalloc.py",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc\\CMakeFiles"
+      ],
+      "rc": 0,
+      "seconds": 1.175
+    },
+    {
+      "name": "check_globals",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_globals.py",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc\\CMakeFiles"
+      ],
+      "rc": 0,
+      "seconds": 0.138
+    },
+    {
+      "name": "check_exports",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_exports.py",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc\\shared\\cryptolab.dll"
+      ],
+      "rc": 0,
+      "seconds": 0.078
+    },
+    {
+      "name": "check_static_link",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_static_link.py",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc\\CMakeFiles"
+      ],
+      "rc": 0,
+      "seconds": 0.155
+    },
+    {
+      "name": "check_portability",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_portability.py",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc",
+        "--objdump",
+        "F:/System/mingw64/bin/objdump.exe"
+      ],
+      "rc": 0,
+      "seconds": 11.063
+    },
+    {
+      "name": "verify_sha256",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\verify_sha256.py",
+        "H:\\code\\Projects\\CryptoLab"
+      ],
+      "rc": 0,
+      "seconds": 0.159
+    },
+    {
+      "name": "verify_foundation",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\verify_foundation.py",
+        "H:\\code\\Projects\\CryptoLab"
+      ],
+      "rc": 0,
+      "seconds": 0.255
+    },
+    {
+      "name": "check_kernel_integrity",
+      "command": [
+        "F:\\System\\Python\\python.exe",
+        "-B",
+        "H:\\code\\Projects\\CryptoLab\\tests\\check_kernel_integrity.py",
+        "H:\\code\\Projects\\CryptoLab"
+      ],
+      "rc": 0,
+      "seconds": 0.289
+    },
+    {
+      "name": "install",
+      "command": [
+        "F:/System/mingw64/bin/cmake.exe",
+        "--install",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-build-gcc",
+        "--prefix",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-install"
+      ],
+      "rc": 0,
+      "seconds": 0.367
+    }
+  ],
+  "installed_files": [
+    "bin/cryptolab.dll",
+    "include/crypto.h",
+    "lib/libcryptolab.a",
+    "lib/libcryptolab.dll.a"
+  ]
+}

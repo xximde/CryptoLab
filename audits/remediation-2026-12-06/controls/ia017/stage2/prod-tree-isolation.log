@@ -1,0 +1,12 @@
+PREFLIGHT NOTE freshness basis: 49 source/object pair(s) checked in H:\code\Projects\CryptoLab\build-prod-oq7
+build tree H:\code\Projects\CryptoLab\build-prod-oq7: CRYPTO_TEST_RNG=False CRYPTO_BUILD_TESTS=False
+OK   compile definitions: crypto_core clean (6 record(s)), twin state absent
+OK   twin object set absent
+OK   production archive H:\code\Projects\CryptoLab\build-prod-oq7\static\libcryptolab.a: 49 members, isolation invariants hold
+OK   shared artifact H:\code\Projects\CryptoLab\build-prod-oq7\shared\cryptolab.dll exports exactly the two public symbols
+OK   shared artifact H:\code\Projects\CryptoLab\build-prod-oq7\shared\cryptolab.dll carries no test-RNG symbol (COFF)
+OK   no test archive outside sanctioned builds
+OK   1 install script(s) free of test artifacts and export sets
+check_test_rng_isolation: checks=7 fails=0
+CHECK_TEST_RNG_ISOLATION_OK
+isolation_rc=0

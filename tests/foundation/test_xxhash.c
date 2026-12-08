@@ -356,6 +356,24 @@ static void test_negative(void) {
           && h->ctx_finalize(c32, other, 4u) == CRYPTO_OK,
           "reuse after a fresh init");
 
+    /* The caller-owned context is a writable buffer and xxh32_update folds the
+     * input into it as it runs, so an input that lives inside the context has no
+     * defined result. Both the exact and the partial alias are refused before the
+     * state moves, which the reference digest of the empty stream shows. */
+    CHECK(h->ctx_init_seeded(c32, 7u) == CRYPTO_OK, "context alias probe init");
+    CHECK(h->ctx_update(c32, c32, 8u) == CRYPTO_ERR_INVALID_ARG,
+          "input inside the context rejected");
+    CHECK(h->ctx_update(c32, c32 + 4u, 8u) == CRYPTO_ERR_INVALID_ARG,
+          "input partly inside the context rejected");
+    CHECK(h->ctx_update(c32, c32 + CF_XXH32_CTX_SIZE, 8u) == CRYPTO_OK,
+          "input right after the context is not an alias");
+    CHECK(h->ctx_init_seeded(c32, 7u) == CRYPTO_OK
+          && h->ctx_finalize(c32, got, 4u) == CRYPTO_OK,
+          "context alias probe finalize");
+    CHECK(h->hash_seeded(other, 4u, NULL, 0u, 7u) == CRYPTO_OK
+          && memcmp(got, other, 4u) == 0,
+          "a refused in-context update leaves the state alone");
+
     h = &t128->fast_hash;
     CHECK(h->hash(got, 15u, buf, 8u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
           "xxh3-128 short buffer");
@@ -365,6 +383,19 @@ static void test_negative(void) {
           && h->ctx_update(ch3, buf, 4096u) == CRYPTO_OK
           && h->ctx_finalize(ch3, got, 16u) == CRYPTO_OK,
           "xxh3-128 stream of 4 KiB");
+    {
+        uint8_t ref[16];
+
+        /* Same rule as xxh32: the input may not live in the writable context,
+         * and a refusal must leave the state at the empty stream. */
+        CHECK(h->ctx_init(ch3) == CRYPTO_OK
+              && h->ctx_update(ch3, ch3, 32u) == CRYPTO_ERR_INVALID_ARG
+              && h->ctx_update(ch3, ch3 + 8u, 32u) == CRYPTO_ERR_INVALID_ARG
+              && h->ctx_finalize(ch3, got, 16u) == CRYPTO_OK
+              && h->hash(ref, 16u, NULL, 0u) == CRYPTO_OK
+              && memcmp(got, ref, 16u) == 0,
+              "xxh3-128 refuses an input inside its context");
+    }
     t128->fast_hash.ctx_clear(ch3);
 }
 
@@ -384,6 +415,19 @@ static void test_aliasing(void) {
           "output inside the input rejected (no in-place claim)");
     CHECK(h64->fast_hash.hash(span, 8u, span + 16u, 16u) == CRYPTO_OK,
           "disjoint output and input accepted");
+    {
+        uint8_t a[8], b[8];
+
+        CHECK(h64->fast_hash.ctx_init(c64) == CRYPTO_OK
+              && h64->fast_hash.ctx_update(c64, c64, 16u)
+                     == CRYPTO_ERR_INVALID_ARG
+              && h64->fast_hash.ctx_update(c64, c64 + 4u, 16u)
+                     == CRYPTO_ERR_INVALID_ARG
+              && h64->fast_hash.ctx_finalize(c64, a, 8u) == CRYPTO_OK
+              && h64->fast_hash.hash(b, 8u, NULL, 0u) == CRYPTO_OK
+              && memcmp(a, b, 8u) == 0,
+              "xxh64 refuses an input inside its context");
+    }
 }
 
 int main(void) {

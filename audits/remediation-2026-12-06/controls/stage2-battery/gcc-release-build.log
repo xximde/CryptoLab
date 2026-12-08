@@ -1,0 +1,29 @@
+[1/29] Building C object CMakeFiles/crypto_core.dir/src/adapters/slhdsa256f.c.obj
+[2/29] Building C object CMakeFiles/test_slh_pure.dir/tests/test_slh_pure.c.obj
+[3/29] Building C object CMakeFiles/test_kat_slhdsa.dir/tests/test_kat_slhdsa.c.obj
+[4/29] Linking C executable test_kat_slhdsa.exe
+[5/29] Linking C shared library shared\cryptolab.dll
+[6/29] Linking C static library static\libcryptolab.a
+[7/29] Linking C executable test_crypto.exe
+[8/29] Linking C executable test_threads.exe
+[9/29] Linking C executable test_foundation_rng.exe
+[10/29] Linking C executable test_slh_pure.exe
+[11/29] Linking C executable test_foundation_blake.exe
+[12/29] Linking C executable test_foundation_argon2.exe
+[13/29] Linking C executable test_foundation_ascon.exe
+[14/29] Linking C executable test_foundation_aegis.exe
+[15/29] Linking C executable test_foundation_xkcp.exe
+[16/29] Linking C executable test_foundation_hacl_stream.exe
+[17/29] Linking C executable test_foundation_hacl_keccak.exe
+[18/29] Linking C executable test_foundation_hacl_hash.exe
+[19/29] Linking C executable test_foundation_xxhash.exe
+[20/29] Linking C executable test_foundation_rapidhash.exe
+[21/29] Linking C executable test_foundation_libsodium.exe
+[22/29] Linking C executable test_foundation_aes.exe
+[23/29] Linking C executable test_foundation_crc.exe
+[24/29] Linking C executable test_foundation_capabilities.exe
+[25/29] Linking C executable test_foundation_refusal.exe
+[26/29] Linking C executable test_oracle_xz_crc64.exe
+[27/29] Linking C executable test_oracle_libsodium_xchacha.exe
+[28/29] Linking C executable test_oracle_monocypher.exe
+[29/29] Linking C executable test_oracle_libsodium_aegis.exe

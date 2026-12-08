@@ -1,0 +1,4 @@
+tree=C:\Users\xximde\AppData\Local\Temp\allowctl_2gauztsi
+rc=2
+ALLOWANCE_INCOMPLETE  0 unit(s) replayed, 1 preprocess failure(s), 0 unusable record(s) under C:\Users\xximde\AppData\Local\Temp\allowctl_2gauztsi; a partial replay yields no match verdict and no --write
+

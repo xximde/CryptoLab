@@ -1,0 +1,6 @@
+exit=1
+Traceback (most recent call last):
+  File "H:\code\Projects\CryptoLab\.scratch\c12\repro\main_gate_controls.py", line 44, in <module>
+    assert ordinary and not bypass and bypass_count == 13
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

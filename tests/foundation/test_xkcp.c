@@ -726,6 +726,54 @@ static void test_turboshake(void) {
               "ts128 default D squeeze");
         cf_xkcp_turboshake128_ctx_clear(ctxs);
     }
+    SECTION("TurboSHAKE D range 0x01..0x7F (RFC 9861 2)");
+    {
+        static const uint8_t msg[1] = {0x61};
+        uint8_t o[32];
+        uint8_t db;
+        char tagbuf[64];
+        unsigned d;
+        int rc;
+
+        /* Named boundaries first: 0x01 and 0x7F are the valid ends of the
+         * range, 0x80 is the first byte whose high bit merges with the first
+         * padding bit upstream absorbs separately, 0xFF the last. */
+        CHECK(cf_xkcp_turboshake128_d(o, sizeof o, msg, 1u, 0x01u)
+              == CRYPTO_OK, "ts128 d=0x01 ok");
+        CHECK(cf_xkcp_turboshake128_d(o, sizeof o, msg, 1u, 0x7Fu)
+              == CRYPTO_OK, "ts128 d=0x7F ok");
+        CHECK(cf_xkcp_turboshake256_d(o, sizeof o, msg, 1u, 0x7Fu)
+              == CRYPTO_OK, "ts256 d=0x7F ok");
+        memset(o, 0xA5, sizeof o);
+        CHECK(cf_xkcp_turboshake128_d(o, sizeof o, msg, 1u, 0x80u)
+              == CRYPTO_ERR_INVALID_ARG, "ts128 d=0x80 rejected");
+        CHECK(cf_xkcp_turboshake256_d(o, sizeof o, msg, 1u, 0xFFu)
+              == CRYPTO_ERR_INVALID_ARG, "ts256 d=0xFF rejected");
+        CHECK(o[0] == 0xA5u && o[31] == 0xA5u,
+              "ts rejected D writes nothing");
+
+        /* Sweep: exactly 0x01..0x7F is accepted, on both variants, in the
+         * one-shot and the streaming parameter path. */
+        for (d = 0u; d < 256u; d++) {
+            int expect_ok = (d >= 1u && d <= 127u);
+            int want = expect_ok ? CRYPTO_OK : CRYPTO_ERR_INVALID_ARG;
+            sprintf(tagbuf, "ts D sweep %u one-shot128", d);
+            CHECK(cf_xkcp_turboshake128_d(o, sizeof o, msg, 1u,
+                  (uint8_t)d) == want, tagbuf);
+            sprintf(tagbuf, "ts D sweep %u one-shot256", d);
+            CHECK(cf_xkcp_turboshake256_d(o, sizeof o, msg, 1u,
+                  (uint8_t)d) == want, tagbuf);
+            db = (uint8_t)d;
+            sprintf(tagbuf, "ts D sweep %u ctx128", d);
+            rc = cf_xkcp_turboshake128_ctx_init_params(ctxs, NULL, 0u, &db, 1u);
+            CHECK(rc == want, tagbuf);
+            cf_xkcp_turboshake128_ctx_clear(ctxs);
+            sprintf(tagbuf, "ts D sweep %u ctx256", d);
+            rc = cf_xkcp_turboshake256_ctx_init_params(ctxs, NULL, 0u, &db, 1u);
+            CHECK(rc == want, tagbuf);
+            cf_xkcp_turboshake256_ctx_clear(ctxs);
+        }
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -843,7 +891,7 @@ static void test_kangarootwelve(void) {
               "kt128 ctx name given");
         CHECK(cf_xkcp_kt128_params(o, sizeof o, NULL, 0u, c257, 257u)
               == CRYPTO_OK, "kt128 one-shot C 257 uncapped");
-        CHECK(cf_xkcp_kt128(o, 0u, NULL, 0u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+        CHECK(cf_xkcp_kt128(o, 0u, NULL, 0u) == CRYPTO_OK,
               "kt128 out_len 0");
         CHECK(cf_xkcp_kt128(NULL, 32u, NULL, 0u) == CRYPTO_ERR_INVALID_ARG,
               "kt128 out NULL");
@@ -922,8 +970,8 @@ static void test_lifecycle(void) {
     CHECK(cf_xkcp_kt128_absorb(ctxc, inx, 4u) == CRYPTO_ERR_CONTEXT
           || cf_xkcp_kt128_absorb(ctxc, inx, 4u) == CRYPTO_ERR_INVALID_ARG,
           "cshake ctx used as kt ctx");
-    /* squeeze out_len 0 */
-    CHECK(cf_xkcp_cshake128_squeeze(ctxc, o, 0u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+    /* squeeze out_len 0: valid, and the phase must not change (OQ-3) */
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, o, 0u) == CRYPTO_OK,
           "cshake squeeze len 0");
     /* absorb NULL/0 is a no-op, NULL with length is rejected */
     CHECK(cf_xkcp_cshake128_absorb(ctxc, NULL, 0u) == CRYPTO_OK
@@ -950,7 +998,7 @@ static void test_lifecycle(void) {
               && cf_xkcp_turboshake128_finalize(ctxs) == CRYPTO_OK
               && cf_xkcp_turboshake128_finalize(ctxs) == CRYPTO_ERR_CONTEXT
               && cf_xkcp_turboshake128_squeeze(ctxs, o, 0u)
-                     == CRYPTO_ERR_OUTPUT_TOO_SMALL, "ts phase rules");
+                     == CRYPTO_OK, "ts phase rules");
         cf_xkcp_turboshake128_ctx_clear(ctxs);
     }
     /* KT reset replays C */
@@ -960,7 +1008,7 @@ static void test_lifecycle(void) {
     cf_xkcp_kt128_ctx_clear(ctxq);
     /* one-shot error paths */
     CHECK(cf_xkcp_cshake128(o, 16u, inx, 4u) == CRYPTO_OK, "cshake plain ok");
-    CHECK(cf_xkcp_cshake128(o, 0u, inx, 4u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+    CHECK(cf_xkcp_cshake128(o, 0u, inx, 4u) == CRYPTO_OK,
           "cshake out_len 0");
     CHECK(cf_xkcp_cshake128(NULL, 16u, inx, 4u) == CRYPTO_ERR_INVALID_ARG,
           "cshake out NULL");
@@ -974,6 +1022,133 @@ static void test_lifecycle(void) {
           "ts overlap in/out");
 }
 
+/* OQ-3: a zero-length output request is valid on every XOF (one-shot and
+ * streaming), writes nothing, does not advance the stream and must not skip
+ * the validation of the other parameters. */
+static void test_xof_zerolength(void) {
+    static const uint8_t inx[5] = {1, 2, 3, 4, 5};
+    uint8_t a[40], b[40], o[64];
+    char tagbuf[64];
+    struct {
+        const char *id;
+        int (*init)(void *);
+        int (*absorb)(void *, const uint8_t *, size_t);
+        int (*squeeze)(void *, uint8_t *, size_t);
+        void (*clear)(void *);
+        void *ctx;
+    } fam[3];
+    unsigned f;
+
+    SECTION("XOF zero-length rules (OQ-3)");
+
+    /* one-shot zero length: OK and untouched buffer, for every XKCP XOF and
+     * every parameterised spelling */
+    memset(o, 0xDB, sizeof o);
+    CHECK(cf_xkcp_cshake128(o, 0u, inx, 5u) == CRYPTO_OK, "zc cshake128");
+    CHECK(o[0] == 0xDBu && o[63] == 0xDBu, "zc cshake128 untouched");
+    CHECK(cf_xkcp_cshake256(o, 0u, inx, 5u) == CRYPTO_OK, "zc cshake256");
+    CHECK(cf_xkcp_cshake128_params(o, 0u, inx, 5u, NULL, 0u,
+                                   (const uint8_t *)"S", 1u)
+          == CRYPTO_OK, "zc cshake128 params");
+    CHECK(cf_xkcp_turboshake128(o, 0u, inx, 5u) == CRYPTO_OK, "zc ts128");
+    CHECK(cf_xkcp_turboshake256(o, 0u, inx, 5u) == CRYPTO_OK, "zc ts256");
+    CHECK(cf_xkcp_turboshake128_d(o, 0u, inx, 5u, 0x1Fu) == CRYPTO_OK,
+          "zc ts128 d");
+    CHECK(cf_xkcp_kt128(o, 0u, inx, 5u) == CRYPTO_OK, "zc kt128");
+    CHECK(cf_xkcp_kt256(o, 0u, inx, 5u) == CRYPTO_OK, "zc kt256");
+    CHECK(cf_xkcp_kt128_params(o, 0u, inx, 5u, (const uint8_t *)"C", 1u)
+          == CRYPTO_OK, "zc kt128 params");
+    /* zero length must not skip other validation: bad domain still fails */
+    CHECK(cf_xkcp_turboshake128_d(o, 0u, inx, 5u, 0x80u)
+          == CRYPTO_ERR_INVALID_ARG, "zc ts128 d=0x80 still rejected");
+    CHECK(cf_xkcp_kt128(o, 0u, NULL, 5u) == CRYPTO_ERR_INVALID_ARG,
+          "zc kt128 NULL in len 5 still rejected");
+    /* squeeze(0) on a fresh, never-finalised context: OK, no phase change
+     * (an absorb after it must still succeed), repeated zeros stay OK */
+    CHECK(cf_xkcp_cshake256_ctx_init(ctxc) == CRYPTO_OK, "zc c256 init");
+    CHECK(cf_xkcp_cshake256_absorb(ctxc, inx, 5u) == CRYPTO_OK,
+          "zc c256 absorb");
+    CHECK(cf_xkcp_cshake256_squeeze(ctxc, o, 0u) == CRYPTO_OK,
+          "zc c256 sq 0");
+    CHECK(cf_xkcp_cshake256_absorb(ctxc, inx, 5u) == CRYPTO_OK,
+          "zc c256 sq 0 kept absorbing");
+    CHECK(cf_xkcp_cshake256_squeeze(ctxc, o, 0u) == CRYPTO_OK,
+          "zc c256 sq 0 again");
+    CHECK(cf_xkcp_cshake256_squeeze(ctxc, o, 32u) == CRYPTO_OK,
+          "zc c256 sq 32 after zeros");
+    cf_xkcp_cshake256_ctx_clear(ctxc);
+
+    /* squeeze(0); squeeze(N) must equal a direct squeeze(N) from the same
+     * input, for each family */
+    fam[0].id = "cshake128";
+    fam[0].init = cf_xkcp_cshake128_ctx_init;
+    fam[0].absorb = cf_xkcp_cshake128_absorb;
+    fam[0].squeeze = cf_xkcp_cshake128_squeeze;
+    fam[0].clear = cf_xkcp_cshake128_ctx_clear;
+    fam[0].ctx = ctxc;
+    fam[1].id = "turboshake128";
+    fam[1].init = cf_xkcp_turboshake128_ctx_init;
+    fam[1].absorb = cf_xkcp_turboshake128_absorb;
+    fam[1].squeeze = cf_xkcp_turboshake128_squeeze;
+    fam[1].clear = cf_xkcp_turboshake128_ctx_clear;
+    fam[1].ctx = ctxs;
+    fam[2].id = "kt128";
+    fam[2].init = cf_xkcp_kt128_ctx_init;
+    fam[2].absorb = cf_xkcp_kt128_absorb;
+    fam[2].squeeze = cf_xkcp_kt128_squeeze;
+    fam[2].clear = cf_xkcp_kt128_ctx_clear;
+    fam[2].ctx = ctxq;
+    for (f = 0u; f < 3u; f++) {
+        sprintf(tagbuf, "zc %s eq", fam[f].id);
+        CHECK(fam[f].init(fam[f].ctx) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].absorb(fam[f].ctx, inx, 5u) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].squeeze(fam[f].ctx, a, 0u) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].squeeze(fam[f].ctx, a, 40u) == CRYPTO_OK, tagbuf);
+        /* the streams are forward-only, so the comparison side is a fresh
+         * context driven through the same zero-length interleaving */
+        CHECK(fam[f].init(fam[f].ctx) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].absorb(fam[f].ctx, inx, 5u) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].squeeze(fam[f].ctx, b, 0u) == CRYPTO_OK, tagbuf);
+        CHECK(fam[f].squeeze(fam[f].ctx, b, 40u) == CRYPTO_OK, tagbuf);
+        sprintf(tagbuf, "zc %s eq bytes", fam[f].id);
+        CHECK(memcmp(a, b, 40u) == 0, tagbuf);
+        fam[f].clear(fam[f].ctx);
+    }
+    /* after finalize: squeeze(0) still OK, squeeze(N) continues the stream */
+    CHECK(cf_xkcp_cshake128_ctx_init(ctxc) == CRYPTO_OK, "zc c128 init");
+    CHECK(cf_xkcp_cshake128_absorb(ctxc, inx, 5u) == CRYPTO_OK, "zc c128 abs");
+    CHECK(cf_xkcp_cshake128_finalize(ctxc) == CRYPTO_OK, "zc c128 fin");
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, a, 0u) == CRYPTO_OK, "zc c128 sq0");
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, a, 16u) == CRYPTO_OK, "zc c128 sq16");
+    /* the stream is forward-only: the comparison side replays the identical
+     * sequence on a fresh context */
+    CHECK(cf_xkcp_cshake128_ctx_init(ctxc) == CRYPTO_OK, "zc c128 init2");
+    CHECK(cf_xkcp_cshake128_absorb(ctxc, inx, 5u) == CRYPTO_OK, "zc c128 abs2");
+    CHECK(cf_xkcp_cshake128_finalize(ctxc) == CRYPTO_OK, "zc c128 fin2");
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, b, 0u) == CRYPTO_OK, "zc c128 sq0b");
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, b, 16u) == CRYPTO_OK, "zc c128 sq16b");
+    CHECK(memcmp(a, b, 16u) == 0, "zc c128 after finalize eq");
+    /* reset returns the context to a state where the zero rules still hold */
+    CHECK(cf_xkcp_cshake128_ctx_reset(ctxc) == CRYPTO_OK, "zc c128 reset");
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, o, 0u) == CRYPTO_OK, "zc c128 r sq0");
+    CHECK(cf_xkcp_cshake128_absorb(ctxc, inx, 5u) == CRYPTO_OK,
+          "zc c128 r absorb");
+    cf_xkcp_cshake128_ctx_clear(ctxc);
+    /* invalid context: squeeze(0) must not bypass the magic check */
+    memset(ctxc, 0x5C, sizeof ctxc);
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, o, 0u) == CRYPTO_ERR_CONTEXT,
+          "zc c128 garbage ctx");
+    CHECK(cf_xkcp_turboshake256_squeeze(ctxc, o, 0u) == CRYPTO_ERR_CONTEXT,
+          "zc ts256 garbage ctx");
+    CHECK(cf_xkcp_kt128_squeeze(ctxc, o, 0u) == CRYPTO_ERR_CONTEXT,
+          "zc kt128 garbage ctx");
+    /* NULL out stays invalid even at zero length */
+    CHECK(cf_xkcp_cshake128_squeeze(ctxc, NULL, 0u) == CRYPTO_ERR_INVALID_ARG,
+          "zc c128 NULL out 0");
+    CHECK(cf_xkcp_cshake128(NULL, 0u, inx, 5u) == CRYPTO_ERR_INVALID_ARG,
+          "zc c128 NULL one-shot");
+}
+
 int main(void) {
     printf("xkcp foundation tests\n");
     test_permutations();
@@ -985,6 +1160,7 @@ int main(void) {
     test_turboshake();
     test_kangarootwelve();
     test_lifecycle();
+    test_xof_zerolength();
     printf("checks=%d fails=%d\n", checks, fails);
     if (fails == 0) {
         printf("TEST_XKCP_OK\n");

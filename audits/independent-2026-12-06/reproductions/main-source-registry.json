@@ -1,0 +1,328 @@
+{
+  "counts": {
+    "CRYPTO_ALG_KEM": 2,
+    "CRYPTO_ALG_SIGN": 2,
+    "CRYPTO_ALG_RNG": 1,
+    "CRYPTO_ALG_HASH": 10,
+    "CRYPTO_ALG_XOF": 9,
+    "CRYPTO_ALG_MAC": 13,
+    "CRYPTO_ALG_KDF": 4,
+    "CRYPTO_ALG_AEAD": 7,
+    "CRYPTO_ALG_PBKDF": 1,
+    "CRYPTO_ALG_CIPHER": 5,
+    "CRYPTO_ALG_FAST_HASH": 5,
+    "CRYPTO_ALG_CHECKSUM": 3
+  },
+  "entries": [
+    {
+      "name": "kem_ml1024",
+      "type": "CRYPTO_ALG_KEM",
+      "line": 57
+    },
+    {
+      "name": "sign_ml87",
+      "type": "CRYPTO_ALG_SIGN",
+      "line": 70
+    },
+    {
+      "name": "kem_sntrup1277",
+      "type": "CRYPTO_ALG_KEM",
+      "line": 82
+    },
+    {
+      "name": "slh-dsa-sha2-256f",
+      "type": "CRYPTO_ALG_SIGN",
+      "line": 98
+    },
+    {
+      "name": "system-rng",
+      "type": "CRYPTO_ALG_RNG",
+      "line": 115
+    },
+    {
+      "name": "blake2b",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 124
+    },
+    {
+      "name": "blake2s",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 144
+    },
+    {
+      "name": "blake3",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 164
+    },
+    {
+      "name": "blake2b-keyed",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 181
+    },
+    {
+      "name": "blake2s-keyed",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 205
+    },
+    {
+      "name": "blake3-keyed",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 229
+    },
+    {
+      "name": "siphash-2-4",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 253
+    },
+    {
+      "name": "blake3-derive-key",
+      "type": "CRYPTO_ALG_KDF",
+      "line": 269
+    },
+    {
+      "name": "ascon-aead128",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 280
+    },
+    {
+      "name": "aegis-256",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 297
+    },
+    {
+      "name": "argon2id",
+      "type": "CRYPTO_ALG_PBKDF",
+      "line": 316
+    },
+    {
+      "name": "aes-128",
+      "type": "CRYPTO_ALG_CIPHER",
+      "line": 340
+    },
+    {
+      "name": "aes-192",
+      "type": "CRYPTO_ALG_CIPHER",
+      "line": 355
+    },
+    {
+      "name": "aes-256",
+      "type": "CRYPTO_ALG_CIPHER",
+      "line": 370
+    },
+    {
+      "name": "aes-128-gcm",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 385
+    },
+    {
+      "name": "aes-192-gcm",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 405
+    },
+    {
+      "name": "aes-256-gcm",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 425
+    },
+    {
+      "name": "cshake128",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 452
+    },
+    {
+      "name": "cshake256",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 471
+    },
+    {
+      "name": "turboshake128",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 490
+    },
+    {
+      "name": "turboshake256",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 509
+    },
+    {
+      "name": "kt128",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 528
+    },
+    {
+      "name": "kt256",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 547
+    },
+    {
+      "name": "kmac128",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 566
+    },
+    {
+      "name": "kmac256",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 592
+    },
+    {
+      "name": "sha224",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 625
+    },
+    {
+      "name": "sha256",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 645
+    },
+    {
+      "name": "sha384",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 665
+    },
+    {
+      "name": "sha512",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 685
+    },
+    {
+      "name": "sha3-224",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 705
+    },
+    {
+      "name": "sha3-256",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 725
+    },
+    {
+      "name": "sha3-384",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 745
+    },
+    {
+      "name": "sha3-512",
+      "type": "CRYPTO_ALG_HASH",
+      "line": 765
+    },
+    {
+      "name": "shake128",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 789
+    },
+    {
+      "name": "shake256",
+      "type": "CRYPTO_ALG_XOF",
+      "line": 806
+    },
+    {
+      "name": "hmac-sha256",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 829
+    },
+    {
+      "name": "hmac-sha384",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 845
+    },
+    {
+      "name": "hmac-sha512",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 861
+    },
+    {
+      "name": "hmac-sha3-256",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 877
+    },
+    {
+      "name": "hmac-sha3-384",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 893
+    },
+    {
+      "name": "hmac-sha3-512",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 909
+    },
+    {
+      "name": "poly1305",
+      "type": "CRYPTO_ALG_MAC",
+      "line": 925
+    },
+    {
+      "name": "hkdf-sha256",
+      "type": "CRYPTO_ALG_KDF",
+      "line": 941
+    },
+    {
+      "name": "hkdf-sha384",
+      "type": "CRYPTO_ALG_KDF",
+      "line": 954
+    },
+    {
+      "name": "hkdf-sha512",
+      "type": "CRYPTO_ALG_KDF",
+      "line": 967
+    },
+    {
+      "name": "chacha20",
+      "type": "CRYPTO_ALG_CIPHER",
+      "line": 980
+    },
+    {
+      "name": "chacha20-poly1305",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 1004
+    },
+    {
+      "name": "xchacha20",
+      "type": "CRYPTO_ALG_CIPHER",
+      "line": 1034
+    },
+    {
+      "name": "xchacha20-poly1305",
+      "type": "CRYPTO_ALG_AEAD",
+      "line": 1054
+    },
+    {
+      "name": "xxh32",
+      "type": "CRYPTO_ALG_FAST_HASH",
+      "line": 1079
+    },
+    {
+      "name": "xxh64",
+      "type": "CRYPTO_ALG_FAST_HASH",
+      "line": 1097
+    },
+    {
+      "name": "xxh3-64",
+      "type": "CRYPTO_ALG_FAST_HASH",
+      "line": 1115
+    },
+    {
+      "name": "xxh3-128",
+      "type": "CRYPTO_ALG_FAST_HASH",
+      "line": 1133
+    },
+    {
+      "name": "rapidhash",
+      "type": "CRYPTO_ALG_FAST_HASH",
+      "line": 1154
+    },
+    {
+      "name": "crc32",
+      "type": "CRYPTO_ALG_CHECKSUM",
+      "line": 1173
+    },
+    {
+      "name": "crc32c",
+      "type": "CRYPTO_ALG_CHECKSUM",
+      "line": 1189
+    },
+    {
+      "name": "crc64-xz",
+      "type": "CRYPTO_ALG_CHECKSUM",
+      "line": 1205
+    }
+  ]
+}

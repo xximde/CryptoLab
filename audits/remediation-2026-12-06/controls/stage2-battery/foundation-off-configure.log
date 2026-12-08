@@ -1,0 +1,16 @@
+-- The C compiler identification is GNU 16.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: F:/System/mingw64/bin/gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect without CRYPTO_FOUNDATION=ON (its suites drive Foundation registry entries); the oracle is not built in this configuration.
+-- CRYPTO_TEST_ORACLE_XZ_CRC64=ON has no effect without CRYPTO_FOUNDATION=ON (crc64-xz is a Foundation registry entry); the oracle is not built in this configuration.
+-- CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON has no effect without CRYPTO_FOUNDATION=ON (aegis-256 is a Foundation registry entry); the oracle is not built in this configuration.
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Found Python3: F:/System/Python/python.exe (found version "3.14.4") found components: Interpreter
+-- Configuring done (2.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: H:/code/Projects/CryptoLab/build-matrix-win/foundation-off

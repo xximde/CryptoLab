@@ -1,0 +1,11 @@
+{
+  "command": [
+    "F:\\System\\Python\\python.exe",
+    "-B",
+    "H:\\code\\Projects\\CryptoLab\\tests\\gen_kernel_allowance.py",
+    "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-preflight-empty"
+  ],
+  "rc": 0,
+  "stdout": "units replayed 0, kernel files with active assembler 0, region sites 0 in 0 distinct region text(s)\nDERIVED_DIFFERS_FROM_PIN  the tree no longer reproduces the permitted set; widening it needs an owner decision\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int16.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int32.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int64.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int8.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint16.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint32.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint64.h\n  file appears/disappears: src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint8.h\ndry run: H:\\code\\Projects\\CryptoLab\\tests\\PQ_KERNEL_ASM_ALLOWANCE.json untouched (pass --write to regenerate)\n",
+  "stderr": ""
+}

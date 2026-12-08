@@ -1,0 +1,1184 @@
+{
+  "pq_count": 184,
+  "declared_count": 184,
+  "pq_rows": [
+    {
+      "production": "src/kernels/mlkem1024/LICENSE",
+      "pq": "FINAL/ml-kem-1024/LICENSE",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/FIPS202.md",
+      "pq": "FINAL/ml-kem-1024/FIPS202.md",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/mlkem_native.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/mlkem_native.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/mlkem_native.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/mlkem_native.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/mlkem_native_config.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/mlkem_native_config.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/cbmc.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/cbmc.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/common.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/common.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/compress.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/compress.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/compress.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/compress.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/context.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/context.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/debug.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/debug.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/debug.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/debug.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/indcpa.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/indcpa.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/indcpa.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/indcpa.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/kem.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/kem.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/kem.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/kem.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/params.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/poly.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/poly.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/poly.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/poly.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/poly_k.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/poly_k.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/poly_k.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/poly_k.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/randombytes.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/randombytes.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/sampling.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/sampling.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/sampling.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/sampling.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/symmetric.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/symmetric.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/sys.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/sys.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/verify.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/verify.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/verify.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/verify.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/zetas.inc",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/zetas.inc",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/fips202.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/fips202.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/fips202.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/fips202.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/fips202x4.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/fips202x4.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/fips202x4.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/fips202x4.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/keccakf1600.c",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/keccakf1600.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mlkem1024/mlkem_native/src/fips202/keccakf1600.h",
+      "pq": "FINAL/ml-kem-1024/mlkem_native/src/fips202/keccakf1600.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/LICENSE",
+      "pq": "FINAL/ml-dsa-87/LICENSE",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/mldsa_native.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/mldsa_native.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/mldsa_native_config.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/mldsa_native_config.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/cbmc.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/cbmc.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/common.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/common.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/context.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/context.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/ct.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/ct.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/ct.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/ct.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/debug.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/debug.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/debug.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/debug.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/packing.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/packing.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/packing.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/packing.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/params.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/poly.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/poly.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/poly.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/poly.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/poly_kl.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/poly_kl.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/poly_kl.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/poly_kl.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/polyvec.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/polyvec.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/polyvec.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/polyvec.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/polyvec_lazy.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/polyvec_lazy.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/polyvec_lazy.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/polyvec_lazy.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/randombytes.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/randombytes.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/reduce.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/reduce.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/rounding.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/rounding.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/sign.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/sign.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/sign.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/sign.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/symmetric.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/symmetric.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/sys.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/sys.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/zetas.inc",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/zetas.inc",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/fips202.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/fips202.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/fips202.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/fips202.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/fips202x4.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/fips202x4.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/fips202x4.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/fips202x4.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/keccakf1600.c",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/keccakf1600.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/mldsa87/mldsa/src/fips202/keccakf1600.h",
+      "pq": "FINAL/ml-dsa-87/mldsa/src/fips202/keccakf1600.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/LICENSE",
+      "pq": "FINAL/sntrup1277/LICENSE",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/adapter-nip.c",
+      "pq": "FINAL/sntrup1277/adapter-nip.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src/crypto_kem_sntrup1277.h",
+      "pq": "FINAL/sntrup1277/src/crypto_kem_sntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/inv3sntrup1277/bits64/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/inv3sntrup1277/bits64/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/invsntrup1277/portable/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/invsntrup1277/portable/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/mult3sntrup1277/compact/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/mult3sntrup1277/compact/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/multsntrup1277/compact/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/multsntrup1277/compact/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/scale3sntrup1277/ref/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/scale3sntrup1277/ref/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/weightsntrup1277/ref/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/weightsntrup1277/ref/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/core/wforcesntrup1277/simpler/crypto_core.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/core/wforcesntrup1277/simpler/crypto_core.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/1277x2627/int16/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/1277x2627/int16/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/1277x3/ref/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/1277x3/ref/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/1277x7879/int16/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/1277x7879/int16/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/1277xint16/ref/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/1277xint16/ref/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/1277xint32/ref/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/1277xint32/ref/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/decode/int16/ref/crypto_decode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/decode/int16/ref/crypto_decode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277x2627/portable/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277x2627/portable/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277x2627round/ref/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277x2627round/ref/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277x3/ref/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277x3/ref/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277x7879/portable/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277x7879/portable/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277xfreeze3/ref/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277xfreeze3/ref/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/1277xint16/ref/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/1277xint16/ref/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/encode/int16/ref/crypto_encode.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/encode/int16/ref/crypto_encode.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/hash/sha512/ref/crypto_hash.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/hash/sha512/ref/crypto_hash.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/hashblocks/sha512/compact/crypto_hashblocks.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/hashblocks/sha512/compact/crypto_hashblocks.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/kem/sntrup1277/factored/crypto_kem.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/kem/sntrup1277/factored/crypto_kem.h",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/sort/int32/portable4/crypto_sort.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/sort/int32/portable4/crypto_sort.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/sort/uint32/useint32/crypto_sort.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/sort/uint32/useint32/crypto_sort.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/c0/verify/1847/ref/crypto_verify.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/c0/verify/1847/ref/crypto_verify.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x2627/int16/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/1277x2627/int16/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x3/ref/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/1277x3/ref/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x7879/int16/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/1277x7879/int16/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277xint16/ref/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/1277xint16/ref/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277xint32/ref/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/1277xint32/ref/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_decode/int16/ref/decode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_decode/int16/ref/decode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x2627/portable/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277x2627/portable/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x2627round/ref/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277x2627round/ref/encode.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x3/ref/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277x3/ref/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x7879/portable/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277x7879/portable/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277xfreeze3/ref/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277xfreeze3/ref/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277xint16/ref/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/1277xint16/ref/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_encode/int16/ref/encode.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_encode/int16/ref/encode.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/hash.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/hash.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/blocks.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/blocks.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/kem.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/kem.c",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/params.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/params.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_sort/int32/portable4/sort.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_sort/int32/portable4/sort.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_sort/uint32/useint32/sort.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_sort/uint32/useint32/sort.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_verify/1847/ref/verify.c",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_verify/1847/ref/verify.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_declassify.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_declassify.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_int16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int32.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_int32.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int64.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_int64.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_int8.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_int8.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_uint16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint32.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_uint32.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint64.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_uint64.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_uint8.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/cryptoint/crypto_uint8.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_inv3sntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_inv3sntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_invsntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_invsntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_mult3sntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_mult3sntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_multsntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_multsntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_scale3sntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_scale3sntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_weightsntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_weightsntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_core_wforcesntrup1277.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_core_wforcesntrup1277.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_1277x2627.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_1277x2627.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_1277x3.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_1277x3.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_1277x7879.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_1277x7879.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_1277xint16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_1277xint16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_1277xint32.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_1277xint32.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_decode_int16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_decode_int16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277x2627.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277x2627.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277x2627round.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277x2627round.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277x3.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277x3.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277x7879.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277x7879.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277xfreeze3.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277xfreeze3.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_1277xint16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_1277xint16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_encode_int16.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_encode_int16.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_hash_sha512.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_hash_sha512.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_hashblocks_sha512.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_hashblocks_sha512.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_sort_int32.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_sort_int32.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_sort_uint32.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_sort_uint32.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/crypto_verify_1847.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/crypto_verify_1847.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/nip_kem.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/nip_kem.h",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/glue/randombytes.h",
+      "pq": "FINAL/sntrup1277/src-libntruprime/glue/randombytes.h",
+      "equal": false
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/implementors",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/implementors",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/implementors",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/implementors",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/implementors",
+      "pq": "FINAL/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/implementors",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/LICENSE",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/LICENSE",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_param.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_param.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_var.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_var.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_adrs.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_adrs.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sys.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/slh_sys.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_api.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/sha2_api.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/plat_local.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/plat_local.h",
+      "equal": true
+    },
+    {
+      "production": "src/kernels/slh-dsa-sha2-256f/slhdsa-c/cbmc.h",
+      "pq": "FINAL/slh-dsa-sha2-256f/slhdsa-c/cbmc.h",
+      "equal": true
+    }
+  ],
+  "kernel_files_outside_extraction": [
+    "src/kernels/EXTRACTION_MANIFEST.json",
+    "src/kernels/mldsa87/SECURITY_CLASSIFICATION.md",
+    "src/kernels/sntrup1277/EXTENDED_SCRUB_PATCH.json",
+    "src/kernels/sntrup1277/RNG_ERROR_PATCH.json",
+    "src/kernels/sntrup1277/SECRET_SCRUB_PATCH.json"
+  ],
+  "oracles": [
+    {
+      "component": "libsodium-aegis256-oracle",
+      "files": [
+        {
+          "path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.c",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/crypto_aead/aegis256/aegis256_common.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/crypto_aead/aegis256/aegis256_soft.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/crypto_aead/aegis256/implementations.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/crypto_core/softaes/softaes.c",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/crypto_verify/verify.c",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/core.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/crypto_aead_aegis256.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/crypto_verify_16.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/crypto_verify_32.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/crypto_verify_64.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/export.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/utils.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/private/common.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "src/libsodium/include/sodium/private/softaes.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "LICENSE",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        }
+      ],
+      "source": "H:\\code\\Projects\\CryptoLab\\.scratch\\g4\\research\\libsodium.tar.gz"
+    },
+    {
+      "component": "monocypher-oracle",
+      "files": [
+        {
+          "path": "monocypher.c",
+          "local_hash_and_size": true,
+          "external_byte_match": false,
+          "local_shim": false
+        },
+        {
+          "path": "monocypher.h",
+          "local_hash_and_size": true,
+          "external_byte_match": false,
+          "local_shim": false
+        },
+        {
+          "path": "monocypher-ed25519.c",
+          "local_hash_and_size": true,
+          "external_byte_match": false,
+          "local_shim": false
+        },
+        {
+          "path": "monocypher-ed25519.h",
+          "local_hash_and_size": true,
+          "external_byte_match": false,
+          "local_shim": false
+        },
+        {
+          "path": "LICENCE.md",
+          "local_hash_and_size": true,
+          "external_byte_match": false,
+          "local_shim": false
+        }
+      ],
+      "source": "H:\\code\\Projects\\_research\\upstreams\\monocypher@ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f"
+    },
+    {
+      "component": "xz-crc64-oracle",
+      "files": [
+        {
+          "path": "crc64_small.c",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "crc64_table_le.h",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "COPYING.0BSD",
+          "local_hash_and_size": true,
+          "external_byte_match": true,
+          "local_shim": false
+        },
+        {
+          "path": "check.h",
+          "local_hash_and_size": true,
+          "external_byte_match": null,
+          "local_shim": true
+        }
+      ],
+      "source": "H:\\code\\Projects\\CryptoLab\\.scratch\\g3\\crc\\xz.tar.gz"
+    }
+  ],
+  "oracle_symbol_set": 67,
+  "oracle_symbols_found_in_production_archive": [],
+  "errors": [
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/adapter-nip.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/c0/kem/sntrup1277/factored/crypto_kem.h"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x2627round/ref/encode.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/hash.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/blocks.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/kem.c"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/glue/nip_kem.h"
+    ],
+    [
+      "PQ mismatch",
+      "src/kernels/sntrup1277/src-libntruprime/glue/randombytes.h"
+    ],
+    [
+      "oracle mismatch",
+      "monocypher-oracle",
+      "monocypher.c"
+    ],
+    [
+      "oracle mismatch",
+      "monocypher-oracle",
+      "monocypher.h"
+    ],
+    [
+      "oracle mismatch",
+      "monocypher-oracle",
+      "monocypher-ed25519.c"
+    ],
+    [
+      "oracle mismatch",
+      "monocypher-oracle",
+      "monocypher-ed25519.h"
+    ],
+    [
+      "oracle mismatch",
+      "monocypher-oracle",
+      "LICENCE.md"
+    ]
+  ]
+}

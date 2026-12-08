@@ -72,22 +72,9 @@ _Static_assert(sizeof(cf_hacl_chacha20_ctx) == 64u, "shared context layout with 
 /* Shared helpers                                                            */
 /* ------------------------------------------------------------------------ */
 
-static void cf_zeroize(void *p, size_t n)
-{
-    if (p != NULL && n != 0)
-        cf_scrub(p, n);
-}
-
-/* Zeroize what this operation would have written, then report the status. */
-static int cf_fail(uint8_t *out, size_t out_len, size_t would_write, int status)
-{
-    cf_zeroize(out, out_len < would_write ? out_len : would_write);
-    return status;
-}
-
 /* An output buffer whose length is not the descriptor's: shorter is a capacity
- * problem, longer is a caller mistake. Nothing is written either way, so the
- * buffer is zeroized only up to the shorter span. */
+ * problem, longer is a caller mistake. Both are refusals raised before the
+ * kernel runs, so neither writes anything to the caller's buffer. */
 static int cf_check_output(const uint8_t *out, size_t out_len, size_t want)
 {
     if (out == NULL)
@@ -127,14 +114,14 @@ static int cf_poly1305_generate(uint8_t *tag, size_t tag_len,
     if (key == NULL || key_len != CF_POLY_KEY_LEN)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_check_input(msg, msg_len) != 0 || msg_len > CF_HACL_MAX_LEN)
-        return cf_fail(tag, tag_len, CF_POLY_TAG_LEN, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     /* The r clamp, the padded final block and the little-endian 16-byte
      * encoding are all inside the kernel; there is exactly one tag size. */
     rc = cf_check_output(tag, tag_len, CF_POLY_TAG_LEN);
     if (rc != CRYPTO_OK)
-        return cf_fail(tag, tag_len, CF_POLY_TAG_LEN, rc);
+        return rc;
     if (cf_size_to_u32(msg_len, &m32) != 0)
-        return cf_fail(tag, tag_len, CF_POLY_TAG_LEN, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     Hacl_MAC_Poly1305_mac(tag, cf_span(msg, msg_len, dummy), m32, CF_IN(key));
     return CRYPTO_OK;
 }
@@ -206,21 +193,54 @@ static int cf_aead_validate(const uint8_t *key, size_t key_len,
     return CRYPTO_OK;
 }
 
+/* A span this operation writes must not share a byte with a span it only reads,
+ * because the kernel consumes the inputs around the write, not only before it:
+ * Hacl_AEAD_Chacha20Poly1305.c:573-577 encrypts with ChaCha20 into the output,
+ * then rebuilds the Poly1305 one-time key from key and nonce and authenticates
+ * the AD, so an output that overlaps them is altered before its last read. The
+ * ciphertext would then match the original inputs while the tag matches the
+ * overwritten ones, and decrypting with the intact inputs returns VERIFY -- a
+ * silently mis-signed message rather than an error. */
+static int cf_aead_disjoint_from_inputs(const uint8_t *out, size_t out_len,
+                                        const uint8_t *ad, size_t ad_len,
+                                        const uint8_t *key, size_t key_len,
+                                        const uint8_t *nonce, size_t nonce_len)
+{
+    if (cf_spans_overlap(out, out_len, ad, ad_len) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, out_len, key, key_len) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, out_len, nonce, nonce_len) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    return CRYPTO_OK;
+}
+
 /* The spans a kernel writes must not partially overlap the spans it reads.
  * out == in is the documented in-place case (CRYPTO_CAP_INPLACE): the encrypt
  * path writes ciphertext over plaintext at the same offsets after reading each
  * block, and the decrypt path authenticates the whole ciphertext before it
  * touches the output, so both are safe. The tag span is separate in the
- * detached form, in both directions. */
+ * detached form, in both directions, and is therefore held out of every other
+ * span too -- including the key, nonce and AD, for which there is no access
+ * order that would make sharing bytes defined. */
 static int cf_aead_overlap_ok(const uint8_t *out, size_t out_len,
                               const uint8_t *in, size_t in_len,
-                              const uint8_t *tag, size_t tag_len)
+                              const uint8_t *tag, size_t tag_len,
+                              const uint8_t *ad, size_t ad_len,
+                              const uint8_t *key, size_t key_len,
+                              const uint8_t *nonce, size_t nonce_len)
 {
     if (out != in && cf_spans_overlap(out, out_len, in, in_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(tag, tag_len, out, out_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(tag, tag_len, in, in_len) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_aead_disjoint_from_inputs(out, out_len, ad, ad_len, key, key_len,
+                                     nonce, nonce_len) != CRYPTO_OK)
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_aead_disjoint_from_inputs(tag, tag_len, ad, ad_len, key, key_len,
+                                     nonce, nonce_len) != CRYPTO_OK)
         return CRYPTO_ERR_INVALID_ARG;
     return CRYPTO_OK;
 }
@@ -238,19 +258,21 @@ int cf_hacl_chacha20poly1305_encrypt_detached(
         return CRYPTO_ERR_INVALID_ARG;
     if (pt_len != 0 && ct == NULL)
         return CRYPTO_ERR_INVALID_ARG;
-    /* The length is checked before anything is written to ct, and it is
-     * checked here rather than only inside cf_aead_validate(): until it is
-     * known to be a plausible size it cannot be used as the extent of the
-     * buffer to zeroize on a failure path. */
+    /* The length bound is the uint32_t argument the kernel takes, checked
+     * here rather than only inside cf_aead_validate() so that every caller of
+     * the u32 conversion in this function sees the same limit. */
     if (pt_len > CF_HACL_MAX_LEN)
         return CRYPTO_ERR_INVALID_ARG;
     rc = cf_aead_validate(key, key_len, nonce, nonce_len, pt, pt_len, ad,
                           ad_len, &p32, &a32);
     if (rc != CRYPTO_OK)
-        return cf_fail(ct, pt_len, pt_len, rc);
-    if (cf_aead_overlap_ok(ct, pt_len, pt, pt_len, tag, CF_AEAD_TAG_LEN) !=
-        CRYPTO_OK)
-        return cf_fail(ct, pt_len, pt_len, CRYPTO_ERR_INVALID_ARG);
+        return rc;
+    if (cf_aead_overlap_ok(ct, pt_len, pt, pt_len, tag, CF_AEAD_TAG_LEN, ad,
+                           ad_len, key, key_len, nonce, nonce_len) != CRYPTO_OK)
+        /* An alias rejection must not write: the colliding span is one the
+         * caller passed as an input, so zeroizing the output here would
+         * destroy the very bytes the check exists to protect. */
+        return CRYPTO_ERR_INVALID_ARG;
     Hacl_AEAD_Chacha20Poly1305_encrypt(ct, tag, cf_span(pt, pt_len, dummy), p32,
                                        cf_span(ad, ad_len, dummy), a32,
                                        CF_IN(key), CF_IN(nonce));
@@ -270,17 +292,16 @@ int cf_hacl_chacha20poly1305_decrypt_detached(
         return CRYPTO_ERR_INVALID_ARG;
     if (ct_len != 0 && pt == NULL)
         return CRYPTO_ERR_INVALID_ARG;
-    /* As in the encrypt direction: the length is bounded before it is used as
-     * the extent of a zeroization. */
+    /* As in the encrypt direction: this is the kernel's uint32_t length bound. */
     if (ct_len > CF_HACL_MAX_LEN)
         return CRYPTO_ERR_INVALID_ARG;
     rc = cf_aead_validate(key, key_len, nonce, nonce_len, ct, ct_len, ad,
                           ad_len, &c32, &a32);
     if (rc != CRYPTO_OK)
-        return cf_fail(pt, ct_len, ct_len, rc);
-    if (cf_aead_overlap_ok(pt, ct_len, ct, ct_len, tag, CF_AEAD_TAG_LEN) !=
-        CRYPTO_OK)
-        return cf_fail(pt, ct_len, ct_len, CRYPTO_ERR_INVALID_ARG);
+        return rc;
+    if (cf_aead_overlap_ok(pt, ct_len, ct, ct_len, tag, CF_AEAD_TAG_LEN, ad,
+                           ad_len, key, key_len, nonce, nonce_len) != CRYPTO_OK)
+        return CRYPTO_ERR_INVALID_ARG;
     /* An empty ciphertext still has to be authenticated, so the kernel runs
      * for ct_len == 0 as well: it writes nothing and only checks the tag.
      * The kernel authenticates before it decrypts, so on failure the output
@@ -307,25 +328,41 @@ int cf_hacl_chacha20poly1305_encrypt_combined(
     size_t need;
     int rc;
 
+    /* OQ-2: the counter is optional; an aliased counter is refused before
+     * anything is written through it, so the zero a failed call stores can
+     * never land inside a buffer this operation reads or writes. */
+    if (written != NULL) {
+        if (cf_spans_overlap(written, sizeof *written, out, out_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, pt, pt_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, nonce, nonce_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ad, ad_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, key, key_len) != 0)
+            return CRYPTO_ERR_INVALID_ARG;
+        *written = 0;
+    }
+
     if (out == NULL)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_add_overflow_u64((uint64_t)pt_len, (uint64_t)CF_AEAD_TAG_LEN,
                             &need64) != 0 || need64 > (uint64_t)SIZE_MAX)
-        return cf_fail(out, out_len, out_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     need = (size_t)need64;
     rc = cf_aead_validate(key, key_len, nonce, nonce_len, pt, pt_len, ad,
                           ad_len, &p32, &a32);
     if (rc != CRYPTO_OK)
-        return cf_fail(out, out_len, out_len, rc);
+        return rc;
     if (out_len < need)
-        return cf_fail(out, out_len, need, CRYPTO_ERR_OUTPUT_TOO_SMALL);
+        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     /* out == pt is the in-place expansion case: the ciphertext lands at the
      * same offsets as the plaintext and the tag goes just past the input
      * span, which the kernel has already consumed when it writes it. */
     if (out != pt && cf_spans_overlap(out, need, pt, pt_len) != 0)
-        return cf_fail(out, need, need, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(out + pt_len, CF_AEAD_TAG_LEN, pt, pt_len) != 0)
-        return cf_fail(out, need, need, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_aead_disjoint_from_inputs(out, need, ad, ad_len, key, key_len,
+                                     nonce, nonce_len) != CRYPTO_OK)
+        return CRYPTO_ERR_INVALID_ARG;
     Hacl_AEAD_Chacha20Poly1305_encrypt(out, out + pt_len,
                                        cf_span(pt, pt_len, dummy), p32,
                                        cf_span(ad, ad_len, dummy), a32,
@@ -345,22 +382,37 @@ int cf_hacl_chacha20poly1305_decrypt_combined(
     size_t pt_len;
     int rc;
 
+    /* OQ-2: see the encrypt_combined note; the counter is optional and is
+     * never written through before its aliasing has been checked. */
+    if (written != NULL) {
+        if (cf_spans_overlap(written, sizeof *written, out, out_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ct, ct_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, nonce, nonce_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ad, ad_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, key, key_len) != 0)
+            return CRYPTO_ERR_INVALID_ARG;
+        *written = 0;
+    }
+
     if (out == NULL || ct == NULL)
         return CRYPTO_ERR_INVALID_ARG;
     /* Anything shorter than the tag cannot be a combined ciphertext: this is
      * an argument error, not a verification failure, and it is reported before
      * any key material is touched. */
     if (ct_len < CF_AEAD_TAG_LEN)
-        return cf_fail(out, out_len, out_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     pt_len = ct_len - CF_AEAD_TAG_LEN;
     rc = cf_aead_validate(key, key_len, nonce, nonce_len, ct, pt_len, ad,
                           ad_len, &c32, &a32);
     if (rc != CRYPTO_OK)
-        return cf_fail(out, out_len, pt_len, rc);
+        return rc;
     if (out_len < pt_len)
-        return cf_fail(out, out_len, pt_len, CRYPTO_ERR_OUTPUT_TOO_SMALL);
+        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (out != ct && cf_spans_overlap(out, pt_len, ct, ct_len) != 0)
-        return cf_fail(out, out_len, pt_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_aead_disjoint_from_inputs(out, pt_len, ad, ad_len, key, key_len,
+                                     nonce, nonce_len) != CRYPTO_OK)
+        return CRYPTO_ERR_INVALID_ARG;
     /* The tag is the last CF_AEAD_TAG_LEN bytes of the input span; the kernel
      * reads it before it writes any plaintext, so the in-place form is safe.
      * On a failed check the output is scrubbed so no unauthenticated bytes

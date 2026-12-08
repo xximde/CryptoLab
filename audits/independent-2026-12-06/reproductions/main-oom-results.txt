@@ -1,0 +1,2 @@
+argon2id injected_oom rc=-7 malloc_attempts=1 changed=32 zero=32 tail_changed=0
+argon2id recovery rc=0

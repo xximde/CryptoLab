@@ -120,6 +120,25 @@ def tree_oid(cwd, commit, path):
     return res.stdout.strip() if res.returncode == 0 else None
 
 
+def working_files(cwd, path):
+    """Every path present in the working tree under `path`, repo-relative."""
+    out = set()
+    for dirpath, dirs, files in os.walk(os.path.join(cwd, path.replace("/", os.sep))):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for name in files:
+            full = os.path.join(dirpath, name)
+            out.add(os.path.relpath(full, cwd).replace(os.sep, "/"))
+    return out
+
+
+def under(rel, prefix):
+    return rel == prefix or rel.startswith(prefix + "/")
+
+
+def is_excluded(rel, excludes):
+    return any(under(rel, x) for x in excludes)
+
+
 def check(cwd=REPO, commit=None, path=None, want_tree=None, excludes=(),
           baseline=None):
     """[(kind, detail)] problems for one baseline.
@@ -153,10 +172,8 @@ def check(cwd=REPO, commit=None, path=None, want_tree=None, excludes=(),
     if entries is None:
         return problems + [("git", f"git ls-tree failed for {commit}:{path}")]
 
-    def excluded(rel):
-        return any(rel == x or rel.startswith(x + "/") for x in excludes)
-
-    expected = {rel: oid for _mode, oid, rel in entries if not excluded(rel)}
+    expected = {rel: oid for _mode, oid, rel in entries
+                if not is_excluded(rel, excludes)}
     for rel, oid in sorted(expected.items()):
         full = os.path.join(cwd, rel.replace("/", os.sep))
         if not os.path.isfile(full):
@@ -172,51 +189,99 @@ def check(cwd=REPO, commit=None, path=None, want_tree=None, excludes=(),
             problems.append(("violation", f"{rel}: content differs from "
                                           f"{commit[:12]} (local {h.hexdigest()}, "
                                           f"baseline {oid})"))
-    present = set()
-    for root, dirs, files in os.walk(os.path.join(cwd, path.replace("/", os.sep))):
-        dirs[:] = [d for d in dirs if d != ".git"]
-        for name in files:
-            full = os.path.join(root, name)
-            present.add(os.path.relpath(full, cwd).replace(os.sep, "/"))
+    present = working_files(cwd, path)
     for rel in sorted(present - set(expected)):
-        if excluded(rel):
+        if is_excluded(rel, excludes):
             continue
         problems.append(("violation", f"{rel}: not part of the baseline tree "
                                       f"(added file)"))
     return problems
 
 
-def config_problems(baselines=BASELINES):
-    """An exclusion may only move a path to another baseline, never drop it."""
+def baseline_view(cwd, baseline):
+    """(pinned paths, present paths, watched paths) for one baseline.
+
+    ``watched`` is what the byte comparison of this baseline actually proves:
+    the pinned tree minus the exclusions. Returns Nones when the pinned tree
+    cannot be read, which is not a coverage verdict but a missing witness; the
+    per-baseline check reports that as a git problem and the run fails.
+    """
+    entries = blob_list(cwd, baseline["commit"], baseline["path"])
+    if entries is None:
+        return None, None, None
+    raw = {rel for _mode, _oid, rel in entries}
+    present = working_files(cwd, baseline["path"])
+    excludes = baseline.get("excludes", ())
+    return raw, present, {rel for rel in raw if not is_excluded(rel, excludes)}
+
+
+def config_problems(cwd=REPO, baselines=BASELINES):
+    """An exclusion may only move a file to another baseline, never drop it.
+
+    The rule is evaluated file by file, not prefix by prefix. A prefix test
+    would accept one watched descendant as the excuse for an excluded ancestor
+    directory, which is how a whole kernel set can leave coverage while the
+    configuration still looks deliberate.
+    """
     problems = []
+    views = []
     for b in baselines:
-        for x in b.get("excludes", ()):
-            covered = any(c is not b and (x == c["path"] or x.startswith(
-                c["path"] + "/") or c["path"].startswith(x + "/"))
-                for c in baselines)
-            if not covered and x not in NON_KERNEL_RECORDS:
-                problems.append(("violation",
-                                 f"[{b['label']}] excludes {x}, which no other "
-                                 f"baseline covers and which is not a "
-                                 f"NON_KERNEL_RECORDS entry: an exclusion "
-                                 f"cannot make a kernel unwatched"))
+        raw, present, watched = baseline_view(cwd, b)
+        if raw is None:
+            return problems
+        views.append((b, raw, present, watched))
     paths = [b["path"] for b in baselines]
     if len(set(paths)) != len(paths):
         problems.append(("violation", "two baselines pin the same path"))
+
+    known = set()
+    watched_any = set()
+    for _b, raw, present, watched in views:
+        known |= raw | present
+        watched_any |= watched
+    for b, raw, present, watched in views:
+        if not raw and not present:
+            problems.append(("violation",
+                             f"[{b['label']}] watches no file: its pinned tree "
+                             f"and its working directory are both empty, so the "
+                             f"baseline proves nothing"))
+        elif not watched:
+            problems.append(("violation",
+                             f"[{b['label']}] excludes every file it pins, so it "
+                             f"is a vacuum: a baseline must watch at least one "
+                             f"file itself"))
+    for b, _raw, _present, _watched in views:
+        for x in b.get("excludes", ()):
+            hidden = {rel for rel in known if under(rel, x)}
+            if not hidden:
+                problems.append(("violation",
+                                 f"[{b['label']}] excludes {x}, which matches no "
+                                 f"file in any pinned tree or working directory: "
+                                 f"a dead exclusion silently drops whatever "
+                                 f"later appears under it"))
+                continue
+            lost = {rel for rel in hidden - watched_any
+                    if rel not in NON_KERNEL_RECORDS}
+            if lost:
+                problems.append(("violation",
+                                 f"[{b['label']}] excludes {x}: {len(lost)} of "
+                                 f"{len(hidden)} file(s) under it are watched by "
+                                 f"no baseline (first: {sorted(lost)[0]}); an "
+                                 f"exclusion cannot make a kernel unwatched"))
     return problems
 
 
 def check_all(cwd=REPO, baselines=BASELINES):
     """[(kind, detail)] over every baseline, labelled, plus the file counts."""
-    problems, total = config_problems(baselines), 0
+    problems, total = [], 0
     for b in baselines:
         found = blob_list(cwd, b["commit"], b["path"])
         kept = [e for e in (found or [])
-                if not any(e[2] == x or e[2].startswith(x + "/")
-                           for x in b.get("excludes", ()))]
+                if not is_excluded(e[2], b.get("excludes", ()))]
         total += len(kept)
         for kind, detail in check(cwd=cwd, baseline=b):
             problems.append((kind, f"[{b['label']}] {detail}"))
+    problems += config_problems(cwd=cwd, baselines=baselines)
     return problems, total
 
 
@@ -340,6 +405,42 @@ def selftest():
                      "excludes": ("src/kernels/sub/b.h",)}, base_b)
         verdict("control: exclusion that drops a kernel", True,
                 baselines=loophole)
+        # IA-005. An exclusion of a whole directory is only legitimate for the
+        # files another baseline really watches; one covered descendant must not
+        # excuse the rest of the subtree.
+        vacuum = ({"label": "kernels", "commit": commit_a, "tree": tree_a,
+                   "path": "src/kernels",
+                   "excludes": ("src/kernels/a.c", "src/kernels/sub",
+                                "src/kernels/EXTRACTION_MANIFEST.json",
+                                "src/kernels/slhk")}, base_b)
+        verdict("control: exclusion of every watched file leaves a vacuum", True,
+                baselines=vacuum)
+        ancestor_loose = ({"label": "kernels", "commit": commit_a,
+                           "tree": tree_a, "path": "src/kernels",
+                           "excludes": ("src/kernels",)}, base_b)
+        verdict("control: an ancestor exclusion that drops the whole tree",
+                True, baselines=ancestor_loose)
+        w("src/kernels/orphan.c", "int orphan(void) { return 4; }" + NL)
+        mutual = ({"label": "kernels", "commit": commit_a, "tree": tree_a,
+                   "path": "src/kernels",
+                   "excludes": ("src/kernels/orphan.c", "src/kernels/slhk")},
+                  {"label": "slhk", "commit": commit_b, "tree": tree_b,
+                   "path": "src/kernels/slhk",
+                   "excludes": ("src/kernels/orphan.c",)})
+        verdict("control: mutual exclusion of one file by two baselines", True,
+                baselines=mutual)
+        os.remove(os.path.join(kd, "orphan.c"))
+        dead = ({"label": "kernels", "commit": commit_a, "tree": tree_a,
+                 "path": "src/kernels",
+                 "excludes": ("src/kernels/never-was.c",
+                              "src/kernels/EXTRACTION_MANIFEST.json",
+                              "src/kernels/slhk")}, base_b)
+        verdict("control: an exclusion that matches no file at all", True,
+                baselines=dead)
+        empty = ({"label": "kernels", "commit": commit_a, "tree": tree_a,
+                  "path": "src/kernels/empty",}, base_b)
+        verdict("control: a baseline that watches nothing", True,
+                baselines=empty)
         duplicate = (base_a, dict(base_a))
         verdict("control: two baselines on one path", True, baselines=duplicate)
     finally:

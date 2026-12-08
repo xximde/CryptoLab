@@ -1,0 +1,116 @@
+-- The C compiler identification is GNU 16.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: F:/System/mingw64/bin/gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect without CRYPTO_FOUNDATION=ON (its suites drive Foundation registry entries); the oracle is not built in this configuration.
+-- CRYPTO_TEST_ORACLE_XZ_CRC64=ON has no effect without CRYPTO_FOUNDATION=ON (crc64-xz is a Foundation registry entry); the oracle is not built in this configuration.
+-- CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON has no effect without CRYPTO_FOUNDATION=ON (aegis-256 is a Foundation registry entry); the oracle is not built in this configuration.
+-- Configuring done (2.0s)
+-- Generating done (0.3s)
+-- Build files have been written to: H:/code/Projects/CryptoLab/build-prod-oq7
+configure_rc=0
+[1/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/debug.c.obj
+[2/51] Building C object CMakeFiles/crypto_kernel_sntrup_verify1847.dir/src/kernels/sntrup1277/src-libntruprime/crypto_verify/1847/ref/verify.c.obj
+[3/51] Building C object CMakeFiles/crypto_kernel_sntrup_enc7879.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x7879/portable/encode.c.obj
+[4/51] Building C object CMakeFiles/crypto_kernel_sntrup_kem.dir/src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/kem.c.obj
+In file included from H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_kem/sntrup1277/factored/kem.c:6:
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_declassify.h: In function 'crypto_declassify':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_declassify.h:6:37: warning: unused parameter 'crypto_declassify_v' [-Wunused-parameter]
+    6 | static void crypto_declassify(void *crypto_declassify_v,long long crypto_declassify_vlen) { ; }
+      |                               ~~~~~~^~~~~~~~~~~~~~~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/cryptoint/crypto_declassify.h:6:67: warning: unused parameter 'crypto_declassify_vlen' [-Wunused-parameter]
+    6 | static void crypto_declassify(void *crypto_declassify_v,long long crypto_declassify_vlen) { ; }
+      |                                                         ~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~
+[5/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/fips202/keccakf1600.c.obj
+[6/51] Building C object CMakeFiles/crypto_kernel_sntrup_enc2627r.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x2627round/ref/encode.c.obj
+[7/51] Building C object CMakeFiles/crypto_kernel_sntrup_dec7879.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x7879/int16/decode.c.obj
+[8/51] Building C object CMakeFiles/crypto_kernel_sntrup_dec2627.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x2627/int16/decode.c.obj
+[9/51] Building C object CMakeFiles/crypto_kernel_sntrup_enc2627.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x2627/portable/encode.c.obj
+[10/51] Building C object CMakeFiles/crypto_kernel_sntrup_encx3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277x3/ref/encode.c.obj
+[11/51] Building C object CMakeFiles/crypto_kernel_sntrup_decx3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277x3/ref/decode.c.obj
+[12/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/fips202/fips202x4.c.obj
+[13/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/packing.c.obj
+[14/51] Building C object CMakeFiles/crypto_kernel_sntrup_encxf3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277xfreeze3/ref/encode.c.obj
+[15/51] Building C object CMakeFiles/crypto_kernel_sntrup_decxint32.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277xint32/ref/decode.c.obj
+[16/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/ct.c.obj
+[17/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/fips202/fips202.c.obj
+[18/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/polyvec_lazy.c.obj
+[19/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/poly.c.obj
+[20/51] Building C object CMakeFiles/crypto_kernel_sntrup_decxint16.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/1277xint16/ref/decode.c.obj
+[21/51] Building C object CMakeFiles/crypto_kernel_sntrup_encxint16.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/1277xint16/ref/encode.c.obj
+[22/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/polyvec.c.obj
+[23/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/sign.c.obj
+[24/51] Building C object CMakeFiles/crypto_kernel_mldsa.dir/src/kernels/mldsa87/mldsa/src/poly_kl.c.obj
+[25/51] Building C object CMakeFiles/crypto_kernel_mlkem.dir/src/kernels/mlkem1024/mlkem_native/mlkem_native.c.obj
+[26/51] Building C object CMakeFiles/crypto_kernel_sntrup_decint16.dir/src/kernels/sntrup1277/src-libntruprime/crypto_decode/int16/ref/decode.c.obj
+[27/51] Building C object CMakeFiles/crypto_kernel_sntrup_encint16.dir/src/kernels/sntrup1277/src-libntruprime/crypto_encode/int16/ref/encode.c.obj
+[28/51] Building C object CMakeFiles/crypto_kernel_sntrup_sortu32.dir/src/kernels/sntrup1277/src-libntruprime/crypto_sort/uint32/useint32/sort.c.obj
+[29/51] Building C object CMakeFiles/crypto_kernel_sntrup_weight.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c: In function 'crypto_core_weightsntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c:14:92: warning: unused parameter 'kbytes' [-Wunused-parameter]
+   14 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                       ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/weightsntrup1277/ref/weight.c:14:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+   14 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[30/51] Building C object CMakeFiles/crypto_kernel_sntrup_adapter.dir/src/kernels/sntrup1277/adapter-nip.c.obj
+[31/51] Building C object CMakeFiles/crypto_kernel_sntrup_wforce.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c: In function 'crypto_core_wforcesntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c:11:82: warning: unused parameter 'kbytes' [-Wunused-parameter]
+   11 | void crypto_core(unsigned char *out,const unsigned char *in,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                             ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/wforcesntrup1277/simpler/wforce.c:11:110: warning: unused parameter 'cbytes' [-Wunused-parameter]
+   11 | void crypto_core(unsigned char *out,const unsigned char *in,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                         ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[32/51] Building C object CMakeFiles/crypto_kernel_sntrup_scale3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c: In function 'crypto_core_scale3sntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c:27:92: warning: unused parameter 'kbytes' [-Wunused-parameter]
+   27 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                       ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/scale3sntrup1277/ref/core.c:27:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+   27 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[33/51] Building C object CMakeFiles/crypto_kernel_sntrup_sorti32.dir/src/kernels/sntrup1277/src-libntruprime/crypto_sort/int32/portable4/sort.c.obj
+[34/51] Building C object CMakeFiles/crypto_kernel_sntrup_mult3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c: In function 'crypto_core_mult3sntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/mult3sntrup1277/compact/mult.c:31:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+   31 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[35/51] Building C object CMakeFiles/crypto_kernel_sntrup_hashsha.dir/src/kernels/sntrup1277/src-libntruprime/crypto_hash/sha512/ref/hash.c.obj
+[36/51] Building C object CMakeFiles/crypto_kernel_slh.dir/src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_256.c.obj
+[37/51] Building C object CMakeFiles/crypto_kernel_sntrup_mults.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c: In function 'crypto_core_multsntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/multsntrup1277/compact/mult.c:38:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+   38 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[38/51] Building C object CMakeFiles/crypto_kernel_sntrup_invsn.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c: In function 'crypto_core_invsntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c:119:92: warning: unused parameter 'kbytes' [-Wunused-parameter]
+  119 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                       ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/invsntrup1277/portable/recip.c:119:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+  119 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[39/51] Building C object CMakeFiles/crypto_kernel_sntrup_inv3.dir/src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c.obj
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c: In function 'crypto_core_inv3sntrup1277':
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c:104:92: warning: unused parameter 'kbytes' [-Wunused-parameter]
+  104 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                       ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+H:/code/Projects/CryptoLab/src/kernels/sntrup1277/src-libntruprime/crypto_core/inv3sntrup1277/bits64/recip.c:104:120: warning: unused parameter 'cbytes' [-Wunused-parameter]
+  104 | void crypto_core(unsigned char *outbytes,const unsigned char *inbytes,const unsigned char *kbytes,const unsigned char *cbytes)
+      |                                                                                                   ~~~~~~~~~~~~~~~~~~~~~^~~~~~
+[40/51] Building C object CMakeFiles/crypto_kernel_slh.dir/src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c.obj
+[41/51] Building C object CMakeFiles/crypto_kernel_sntrup_hblocks.dir/src/kernels/sntrup1277/src-libntruprime/crypto_hashblocks/sha512/compact/blocks.c.obj
+[42/51] Building C object CMakeFiles/crypto_kernel_slh.dir/src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c.obj
+[43/51] Building C object CMakeFiles/crypto_core.dir/src/crypto.c.obj
+[44/51] Building C object CMakeFiles/crypto_core.dir/src/adapters/mldsa87.c.obj
+[45/51] Building C object CMakeFiles/crypto_core.dir/src/adapters/mlkem1024.c.obj
+[46/51] Building C object CMakeFiles/crypto_core.dir/src/adapters/slhdsa256f.c.obj
+[47/51] Building C object CMakeFiles/crypto_core.dir/src/adapters/sntrup1277.c.obj
+[48/51] Building C object CMakeFiles/crypto_core.dir/src/random.c.obj
+[49/51] Building C object CMakeFiles/crypto_kernel_slh.dir/src/kernels/slh-dsa-sha2-256f/slhdsa-c/sha2_512.c.obj
+[50/51] Linking C shared library shared\cryptolab.dll
+[51/51] Linking C static library static\libcryptolab.a
+build_rc=0

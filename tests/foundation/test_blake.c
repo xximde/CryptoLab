@@ -216,6 +216,136 @@ static void test_blake2_streaming(void) {
     CHECK(ok, "blake2s ctx_init_len 1..32 streaming == one-shot same length");
 }
 
+/*
+ * cf_blake2*_ctx_init_ex is the parameterised spelling of the same
+ * initialisation, not a second code path: ctx_init(ctx) is exactly
+ * ctx_init_ex(ctx, NULL, 0) and ctx_init_len(ctx, n) is that call with
+ * OUTPUT_SIZE = n. Every expectation below therefore comes from a path that
+ * already has an independent source (the official KAT tables and the
+ * vector-checked one-shot), never from init_ex itself.
+ */
+static void test_blake2_ctx_init_ex(void) {
+    uint8_t one[64], two[64];
+    static _Alignas(8) uint8_t garbage[CF_BLAKE2B_CTX_SIZE];
+    crypto_param_value v;
+    crypto_param_value dup[2];
+    size_t i;
+    int ok;
+
+    SECTION("blake2 ctx_init_ex: equivalence with ctx_init, negatives");
+    memset(garbage, 0xA5, sizeof garbage);
+
+    /* the unparameterised default is the same context as ctx_init */
+    ok = 1;
+    for (i = 0; i < B2_KAT_LEN; i++) {
+        if (cf_blake2b_ctx_init_ex(ctxb, NULL, 0u) != CRYPTO_OK ||
+            cf_blake2b_ctx_update(ctxb, in256, i) != CRYPTO_OK ||
+            cf_blake2b_ctx_finalize(ctxb, one, 64) != CRYPTO_OK ||
+            memcmp(one, blake2b_kat[i], 64) != 0) { ok = 0; break; }
+        if (cf_blake2s_ctx_init_ex(ctxs, NULL, 0u) != CRYPTO_OK ||
+            cf_blake2s_ctx_update(ctxs, in256, i) != CRYPTO_OK ||
+            cf_blake2s_ctx_finalize(ctxs, two, 32) != CRYPTO_OK ||
+            memcmp(two, blake2s_kat[i], 32) != 0) { ok = 0; break; }
+    }
+    CHECK(ok, "ctx_init_ex(NULL, 0) == ctx_init over the whole KAT sweep");
+
+    /* a committed length is the length the digest has, for every length */
+    ok = 1;
+    for (i = 1; i <= 64; i++) {
+        v.id = CRYPTO_PARAM_OUTPUT_SIZE;
+        v.value = i;
+        memset(ctxb, 0xA5, sizeof ctxb);
+        if (cf_blake2b_ctx_init_ex(ctxb, &v, 1u) != CRYPTO_OK ||
+            cf_blake2b_ctx_update(ctxb, in256, 200) != CRYPTO_OK ||
+            cf_blake2b_ctx_finalize(ctxb, one, i) != CRYPTO_OK) { ok = 0; break; }
+        if (cf_blake2b_hash(two, i, in256, 200) != CRYPTO_OK ||
+            memcmp(one, two, i) != 0) { ok = 0; break; }
+        /* and it is exactly what ctx_init_len produces */
+        memset(ctxb, 0xA5, sizeof ctxb);
+        if (cf_blake2b_ctx_init_len(ctxb, i) != CRYPTO_OK ||
+            cf_blake2b_ctx_update(ctxb, in256, 200) != CRYPTO_OK ||
+            cf_blake2b_ctx_finalize(ctxb, two, i) != CRYPTO_OK ||
+            memcmp(one, two, i) != 0) { ok = 0; break; }
+        /* the committed length survives a reset */
+        if (cf_blake2b_ctx_reset(ctxb) != CRYPTO_OK ||
+            cf_blake2b_ctx_update(ctxb, in256, 200) != CRYPTO_OK ||
+            cf_blake2b_ctx_finalize(ctxb, two, i) != CRYPTO_OK ||
+            memcmp(one, two, i) != 0) { ok = 0; break; }
+        if (cf_blake2b_ctx_reset(ctxb) != CRYPTO_OK ||
+            cf_blake2b_ctx_update(ctxb, in256, 200) != CRYPTO_OK ||
+            cf_blake2b_ctx_finalize(ctxb, two,
+                                    i == 64u ? 63u : 64u) !=
+                CRYPTO_ERR_INVALID_ARG) {
+            ok = 0; break;
+        }
+    }
+    CHECK(ok, "blake2b ctx_init_ex 1..64 == ctx_init_len == one-shot, reset keeps it");
+    ok = 1;
+    for (i = 1; i <= 32; i++) {
+        v.id = CRYPTO_PARAM_OUTPUT_SIZE;
+        v.value = i;
+        memset(ctxs, 0xA5, sizeof ctxs);
+        if (cf_blake2s_ctx_init_ex(ctxs, &v, 1u) != CRYPTO_OK ||
+            cf_blake2s_ctx_update(ctxs, in256, 200) != CRYPTO_OK ||
+            cf_blake2s_ctx_finalize(ctxs, one, i) != CRYPTO_OK ||
+            cf_blake2s_hash(two, i, in256, 200) != CRYPTO_OK ||
+            memcmp(one, two, i) != 0) { ok = 0; break; }
+    }
+    CHECK(ok, "blake2s ctx_init_ex 1..32 == ctx_init_len == one-shot");
+
+    /* negatives: a rejected call must not touch the context at all */
+    v.id = CRYPTO_PARAM_OUTPUT_SIZE;
+    dup[0] = v;
+    dup[1] = v;
+    v.value = 32u;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, NULL, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex values NULL with a count");
+    CHECK(cf_blake2b_ctx_init_ex(garbage, dup, 2u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex repeated id");
+    dup[1].id = CRYPTO_PARAM_KEY_SIZE;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, dup, 2u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex id outside the entry's table");
+    dup[1].id = CRYPTO_PARAM_OUTPUT_SIZE;
+    v.id = CRYPTO_PARAM_KEY_SIZE;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, &v, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex key length is not initialisable here");
+    v.id = CRYPTO_PARAM_OUTPUT_SIZE;
+    v.value = 0u;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, &v, 1u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+          "ctx_init_ex length 0");
+    v.value = 65u;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, &v, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex length 65 past the blake2b window");
+    v.value = 33u;
+    CHECK(cf_blake2s_ctx_init_ex(garbage, &v, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex length 33 past the blake2s window");
+    v.value = SIZE_MAX;
+    CHECK(cf_blake2b_ctx_init_ex(garbage, &v, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex absurd length");
+    CHECK(cf_blake2b_ctx_init_ex(NULL, &v, 1u) == CRYPTO_ERR_INVALID_ARG,
+          "ctx_init_ex NULL context");
+    CHECK(cf_blake2b_ctx_update(garbage, in256, 4) == CRYPTO_ERR_CONTEXT &&
+          cf_blake2b_ctx_finalize(garbage, one, 64) == CRYPTO_ERR_CONTEXT,
+          "failed ctx_init_ex leaves an uninitialised context");
+
+    /* a valid call after invalid ones still works, from the same buffer */
+    v.value = 20u;
+    CHECK(cf_blake2b_ctx_init_ex(ctxb, &v, 1u) == CRYPTO_OK &&
+          cf_blake2b_ctx_update(ctxb, in256, 10) == CRYPTO_OK &&
+          cf_blake2b_ctx_finalize(ctxb, one, 20) == CRYPTO_OK &&
+          cf_blake2b_hash(two, 20, in256, 10) == CRYPTO_OK &&
+          memcmp(one, two, 20) == 0, "ctx_init_ex usable after refusals");
+
+    /* the keyed MAC path is unchanged: it has no parameterised init */
+    CHECK(cf_blake2b_keyed_ctx_init(ctxb, key64, 64, NULL, 0) == CRYPTO_OK &&
+          cf_blake2b_keyed_ctx_update(ctxb, in256, 10) == CRYPTO_OK &&
+          cf_blake2b_keyed_ctx_generate(ctxb, one, 64) == CRYPTO_OK &&
+          memcmp(one, blake2b_keyed_kat[10], 64) == 0,
+          "keyed streaming untouched by ctx_init_ex");
+    cf_blake2b_ctx_clear(ctxb);
+    cf_blake2s_ctx_clear(ctxs);
+}
+
 static void test_blake2_keyed_streaming(void) {
     uint8_t one[64], two[64];
     size_t i;
@@ -363,6 +493,60 @@ static void test_blake2_negative(void) {
     CHECK(cf_blake2s_keyed_verify(blake2s_keyed_kat[7], 0, key64, 32, NULL, 0,
                                   in256, 7) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
           "blake2s verify tag_len 0 -> OUTPUT_TOO_SMALL");
+    /* Context aliasing (IA-001/IA-004): the context is a span this call
+     * writes, so it may not be read as input or used as output storage.
+     * Each refusal is followed by the legitimate call, which proves the
+     * rejected call touched nothing: had the refused update or init
+     * consumed bytes or scrubbed the state, the digest would differ. */
+    {
+        uint8_t ref[64];
+        size_t i;
+        int intact = 1;
+        CHECK(cf_blake2b_ctx_init(ctxb) == CRYPTO_OK, "b2 alias: ctx_init");
+        CHECK(cf_blake2b_ctx_update(ctxb, ctxb, 20) == CRYPTO_ERR_INVALID_ARG,
+              "b2 alias: update reading the context is refused");
+        CHECK(cf_blake2b_ctx_update(ctxb, ctxb + 8, 20) == CRYPTO_ERR_INVALID_ARG,
+              "b2 alias: update partially reading the context is refused");
+        CHECK(cf_blake2b_ctx_update(ctxb, in256, 20) == CRYPTO_OK &&
+              cf_blake2b_ctx_finalize(ctxb, out, 64) == CRYPTO_OK &&
+              cf_blake2b_hash(ref, 64, in256, 20) == CRYPTO_OK &&
+              memcmp(out, ref, 64) == 0,
+              "b2 alias: refused updates left the context byte-exact");
+        CHECK(cf_blake2b_ctx_init(ctxb) == CRYPTO_OK &&
+              cf_blake2b_ctx_update(ctxb, in256, 20) == CRYPTO_OK &&
+              cf_blake2b_ctx_finalize(ctxb, ctxb, 64) == CRYPTO_ERR_INVALID_ARG,
+              "b2 alias: finalize writing into the context is refused");
+        intact = 1;
+        memset(ctxb, 0x5c, CF_BLAKE2B_CTX_SIZE);
+        CHECK(cf_blake2b_keyed_ctx_init(ctxb, ctxb + 16, 32, NULL, 0) ==
+                  CRYPTO_ERR_INVALID_ARG,
+              "b2 alias: keyed init with the key inside the context is refused");
+        for (i = 0; i < CF_BLAKE2B_CTX_SIZE; i++) {
+            if (ctxb[i] != 0x5cu) intact = 0;
+        }
+        CHECK(intact, "b2 alias: a refused keyed init writes nothing");
+        CHECK(cf_blake2b_keyed_ctx_init(ctxb, key64, 64, NULL, 0) == CRYPTO_OK &&
+              cf_blake2b_keyed_ctx_update(ctxb, ctxb, 16) ==
+                  CRYPTO_ERR_INVALID_ARG &&
+              cf_blake2b_keyed_ctx_update(ctxb, in256, 16) == CRYPTO_OK &&
+              cf_blake2b_keyed_ctx_generate(ctxb, tag, 64) == CRYPTO_OK &&
+              cf_blake2b_keyed_generate(ref, 64, key64, 64, NULL, 0, in256, 16) ==
+                  CRYPTO_OK &&
+              memcmp(tag, ref, 64) == 0,
+              "b2 alias: keyed context survives a refused update");
+        CHECK(cf_blake2b_keyed_ctx_init(ctxb, key64, 64, NULL, 0) == CRYPTO_OK &&
+              cf_blake2b_keyed_ctx_update(ctxb, in256, 16) == CRYPTO_OK &&
+              cf_blake2b_keyed_ctx_generate(ctxb, ctxb, 64) ==
+                  CRYPTO_ERR_INVALID_ARG,
+              "b2 alias: keyed generate writing into the context is refused");
+        CHECK(cf_blake2s_ctx_init(ctxs) == CRYPTO_OK &&
+              cf_blake2s_ctx_update(ctxs, ctxs, 12) == CRYPTO_ERR_INVALID_ARG &&
+              cf_blake2s_ctx_update(ctxs, in256, 12) == CRYPTO_OK &&
+              cf_blake2s_ctx_finalize(ctxs, out, 32) == CRYPTO_OK &&
+              cf_blake2s_hash(ref, 32, in256, 12) == CRYPTO_OK &&
+              memcmp(out, ref, 32) == 0,
+              "b2s alias: refused update leaves a usable context");
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -475,9 +659,9 @@ static void test_blake3_negative(void) {
           "xof out NULL");
     CHECK(cf_blake3_xof(out, 32, NULL, 10) == CRYPTO_ERR_INVALID_ARG,
           "xof in NULL len>0");
-    CHECK(cf_blake3_xof(out, 0, bin, 10) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+    CHECK(cf_blake3_xof(out, 0, bin, 10) == CRYPTO_OK,
           "xof out_len 0");
-    CHECK(cf_blake3_xof(out, 0, NULL, 0) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+    CHECK(cf_blake3_xof(out, 0, NULL, 0) == CRYPTO_OK,
           "xof out_len 0 with NULL in");
     CHECK(cf_blake3_xof(out, 32, out, 32) == CRYPTO_ERR_INVALID_ARG,
           "xof in-place rejected");
@@ -486,8 +670,39 @@ static void test_blake3_negative(void) {
           "absorb on raw garbage ctx -> CONTEXT");
     CHECK(cf_blake3_squeeze(garbage, out, 32) == CRYPTO_ERR_CONTEXT,
           "squeeze on raw garbage ctx -> CONTEXT");
+    CHECK(cf_blake3_squeeze(garbage, out, 0) == CRYPTO_ERR_CONTEXT,
+          "squeeze zero on raw garbage ctx -> CONTEXT");
     CHECK(cf_blake3_finalize(garbage) == CRYPTO_ERR_CONTEXT,
           "finalize on raw garbage ctx -> CONTEXT");
+
+    /* OQ-3 streaming zero rules: squeeze(0) is OK before any finalize, does
+     * not move the seek, and repeats. The seek-based stream is repeatable, so
+     * the equivalence is two fresh contexts: one squeezed straight to 32
+     * bytes, one pre-empted by zero-length squeezes. */
+    CHECK(cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
+          cf_blake3_absorb(ctx3, bin, 10) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, one, 32) == CRYPTO_OK &&
+          cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
+          cf_blake3_absorb(ctx3, bin, 10) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, out, 0) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, out, 0) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, out, 32) == CRYPTO_OK &&
+          memcmp(out, one, 32) == 0,
+          "b3 squeeze zero then squeeze == direct squeeze");
+    CHECK(cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
+          cf_blake3_absorb(ctx3, bin, 10) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, out, 0) == CRYPTO_OK &&
+          cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
+          cf_blake3_absorb(ctx3, bin, 10) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, out, 32) == CRYPTO_OK &&
+          cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
+          cf_blake3_absorb(ctx3, bin, 10) == CRYPTO_OK &&
+          cf_blake3_squeeze(ctx3, one, 32) == CRYPTO_OK &&
+          memcmp(out, one, 32) == 0,
+          "b3 zero squeezes do not move the seek");
+    CHECK(cf_blake3_squeeze(ctx3, NULL, 0) == CRYPTO_ERR_INVALID_ARG,
+          "b3 squeeze NULL out stays invalid at zero length");
+    cf_blake3_ctx_clear(ctx3);
 
     CHECK(cf_blake3_ctx_init(ctx3) == CRYPTO_OK &&
           cf_blake3_absorb(ctx3, bin, 100) == CRYPTO_OK &&
@@ -538,8 +753,11 @@ static void test_blake3_negative(void) {
     CHECK(cf_blake3_keyed_generate(tag, 32, (const uint8_t *)B3_TEST_KEY, 31,
                                    NULL, 0, bin, 10) == CRYPTO_ERR_INVALID_ARG,
           "keyed key_len 31");
+    /* Shorter than the required tag is the capacity status, same as tag_len 0
+     * below; only a longer one is an argument error. */
     CHECK(cf_blake3_keyed_generate(tag, 31, (const uint8_t *)B3_TEST_KEY, 32,
-                                   NULL, 0, bin, 10) == CRYPTO_ERR_INVALID_ARG,
+                                   NULL, 0, bin, 10) ==
+              CRYPTO_ERR_OUTPUT_TOO_SMALL,
           "keyed tag_len 31");
     CHECK(cf_blake3_keyed_generate(tag, 0, (const uint8_t *)B3_TEST_KEY, 32,
                                    NULL, 0, bin, 10) ==
@@ -618,6 +836,48 @@ static void test_blake3_negative(void) {
                                   43) == CRYPTO_ERR_INVALID_ARG,
               "derive overlapping out/info rejected");
     }
+    /* Context aliasing (IA-001/IA-004): same rule as BLAKE2 -- a span the
+     * call writes must not be read as input or used as output storage, and
+     * a refusal must leave the context byte-exact. */
+    {
+        uint8_t ref[32];
+        size_t i;
+        int intact = 1;
+        CHECK(cf_blake3_ctx_init(ctx3) == CRYPTO_OK, "b3 alias: ctx_init");
+        CHECK(cf_blake3_absorb(ctx3, ctx3, 16) == CRYPTO_ERR_INVALID_ARG,
+              "b3 alias: absorb reading the context is refused");
+        CHECK(cf_blake3_absorb(ctx3, ctx3 + 8, 16) == CRYPTO_ERR_INVALID_ARG,
+              "b3 alias: absorb partially reading the context is refused");
+        CHECK(cf_blake3_absorb(ctx3, bin, 16) == CRYPTO_OK &&
+              cf_blake3_squeeze(ctx3, ctx3, 16) == CRYPTO_ERR_INVALID_ARG,
+              "b3 alias: squeeze writing into the context is refused");
+        CHECK(cf_blake3_squeeze(ctx3, out, 32) == CRYPTO_OK &&
+              cf_blake3_xof(ref, 32, bin, 16) == CRYPTO_OK &&
+              memcmp(out, ref, 32) == 0,
+              "b3 alias: refused squeeze left the stream byte-exact");
+        intact = 1;
+        memset(ctx3, 0x5c, CF_BLAKE3_CTX_SIZE);
+        CHECK(cf_blake3_keyed_ctx_init(ctx3, ctx3 + 16, 32, NULL, 0) ==
+                  CRYPTO_ERR_INVALID_ARG,
+              "b3 alias: keyed init with the key inside the context is refused");
+        for (i = 0; i < CF_BLAKE3_CTX_SIZE; i++) {
+            if (ctx3[i] != 0x5cu) intact = 0;
+        }
+        CHECK(intact, "b3 alias: a refused keyed init writes nothing");
+        CHECK(cf_blake3_keyed_ctx_init(ctx3, (const uint8_t *)B3_TEST_KEY, 32,
+                                       NULL, 0) == CRYPTO_OK &&
+              cf_blake3_keyed_ctx_update(ctx3, ctx3, 16) ==
+                  CRYPTO_ERR_INVALID_ARG &&
+              cf_blake3_keyed_ctx_update(ctx3, bin, 16) == CRYPTO_OK &&
+              cf_blake3_keyed_ctx_generate(ctx3, ctx3, 32) ==
+                  CRYPTO_ERR_INVALID_ARG,
+              "b3 alias: keyed update/generate on the context are refused");
+        CHECK(cf_blake3_keyed_ctx_generate(ctx3, tag, 32) == CRYPTO_OK &&
+              cf_blake3_keyed_generate(ref, 32, (const uint8_t *)B3_TEST_KEY, 32,
+                                       NULL, 0, bin, 16) == CRYPTO_OK &&
+              memcmp(tag, ref, 32) == 0,
+              "b3 alias: keyed context survives the refused generate");
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -660,7 +920,7 @@ static void test_siphash_negative(void) {
                                 in256, 8) == CRYPTO_ERR_INVALID_ARG,
           "sip nonce rejected");
     CHECK(cf_siphash24_generate(out, 7, key, 16, NULL, 0, in256, 8) ==
-              CRYPTO_ERR_INVALID_ARG, "sip tag_len 7");
+              CRYPTO_ERR_OUTPUT_TOO_SMALL, "sip tag_len 7");
     CHECK(cf_siphash24_generate(out, 0, key, 16, NULL, 0, in256, 8) ==
               CRYPTO_ERR_OUTPUT_TOO_SMALL, "sip tag_len 0");
     CHECK(cf_siphash24_generate(out, 8, key, 16, NULL, 0, NULL, 8) ==
@@ -684,6 +944,7 @@ int main(void) {
     fill_data();
     test_blake2_kat();
     test_blake2_streaming();
+    test_blake2_ctx_init_ex();
     test_blake2_keyed_streaming();
     test_blake2_negative();
     test_blake3_kat();

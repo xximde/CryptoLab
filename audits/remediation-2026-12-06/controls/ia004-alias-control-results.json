@@ -1,0 +1,257 @@
+{
+  "build_dir": "H:\\code\\Projects\\CryptoLab\\build-matrix-win\\gcc-release",
+  "control": "IA-001/IA-004 alias sweep",
+  "results": [
+    {
+      "baseline": {
+        "test_foundation_aes": {
+          "fails": 0,
+          "line": "",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_aes": {
+          "fails": 6,
+          "line": "",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/bearssl/cf_bearssl.c",
+      "id": "bearssl-aes-out-key",
+      "marker": "cf_spans_overlap(out, 16u, key, (kl))",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "2eae1031bd34eaea90d153fca10b9cc6bf2466704db134680f863f6ed117f65a",
+      "without_check_fails": 6
+    },
+    {
+      "baseline": {
+        "test_foundation_crc": {
+          "fails": 0,
+          "line": "CRC_ALL_PASS checks=4299",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_crc": {
+          "fails": 6,
+          "line": "",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/crc/cf_crc.c",
+      "id": "crc-ctx",
+      "marker": "(const uint8_t *)ctx,",
+      "patched_predicates": 6,
+      "restored": true,
+      "sha256": "366348c7bb6c7d8df5e12d99598841d8093164a32a14eab2baa631bb479e1563",
+      "without_check_fails": 6
+    },
+    {
+      "baseline": {
+        "test_foundation_xxhash": {
+          "fails": 0,
+          "line": "XXHASH_ALL_PASS checks=594",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_xxhash": {
+          "fails": 4,
+          "line": "",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/xxhash/cf_xxhash.c",
+      "id": "xxhash-ctx",
+      "marker": "(const uint8_t *)ctx,",
+      "patched_predicates": 8,
+      "restored": true,
+      "sha256": "5ff714f6744ba511e04e937a0b0dbea62438744d62ba3442bad4dd958b0a816e",
+      "without_check_fails": 4
+    },
+    {
+      "baseline": {
+        "test_foundation_blake": {
+          "fails": 0,
+          "line": "checks=131 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_blake": {
+          "fails": 9,
+          "line": "checks=131 fails=9",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/blake2/cf_blake2.c",
+      "id": "blake2-ctx",
+      "marker": "ctx",
+      "patched_predicates": 5,
+      "restored": true,
+      "sha256": "bca3fbaef15a152596498950048f08b0dcc80fa1a86c37abb27f88bedc67244e",
+      "without_check_fails": 9
+    },
+    {
+      "baseline": {
+        "test_foundation_blake": {
+          "fails": 0,
+          "line": "checks=131 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_blake": {
+          "fails": 8,
+          "line": "checks=131 fails=8",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/blake3/cf_blake3.c",
+      "id": "blake3-ctx",
+      "marker": "(const uint8_t *)ctx, CF_BLAKE3_CTX_SIZE",
+      "patched_predicates": 5,
+      "restored": true,
+      "sha256": "aaa910809e432057afdc056810f8d968ec1c6839ff17ecd6528d46c7dcc2660d",
+      "without_check_fails": 8
+    },
+    {
+      "baseline": {
+        "test_foundation_hacl_stream": {
+          "fails": 0,
+          "line": "checks=1068 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_hacl_stream": {
+          "fails": 3,
+          "line": "checks=1068 fails=3",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/hacl/cf_hacl_stream.c",
+      "id": "hacl-stream-out-key",
+      "marker": "out, in_len, key, CF_CC20_KEY_LEN",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "f9bcc3df50b3b7e368da6d70e0fad04c2c3931cbb02f3083b3e1b08257444e00",
+      "without_check_fails": 3
+    },
+    {
+      "baseline": {
+        "test_foundation_hacl_stream": {
+          "fails": 0,
+          "line": "checks=1068 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_hacl_stream": {
+          "fails": 2,
+          "line": "checks=1068 fails=2",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/hacl/cf_hacl_stream.c",
+      "id": "hacl-stream-out-nonce",
+      "marker": "out, in_len, nonce, CF_CC20_NONCE_LEN",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "f9bcc3df50b3b7e368da6d70e0fad04c2c3931cbb02f3083b3e1b08257444e00",
+      "without_check_fails": 2
+    },
+    {
+      "baseline": {
+        "test_foundation_hacl_stream": {
+          "fails": 0,
+          "line": "checks=1068 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_hacl_stream": {
+          "fails": 2,
+          "line": "checks=1068 fails=2",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/hacl/cf_hacl_stream.c",
+      "id": "hacl-stream-init-key",
+      "marker": "c, sizeof *c, key",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "f9bcc3df50b3b7e368da6d70e0fad04c2c3931cbb02f3083b3e1b08257444e00",
+      "without_check_fails": 2
+    },
+    {
+      "baseline": {
+        "test_foundation_hacl_stream": {
+          "fails": 0,
+          "line": "checks=1068 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_hacl_stream": {
+          "fails": 9,
+          "line": "checks=1068 fails=9",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/hacl/cf_hacl_stream.c",
+      "id": "hacl-stream-xor-out-ctx",
+      "marker": "out, in_len, c, sizeof *c",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "f9bcc3df50b3b7e368da6d70e0fad04c2c3931cbb02f3083b3e1b08257444e00",
+      "without_check_fails": 9
+    },
+    {
+      "baseline": {
+        "test_foundation_hacl_stream": {
+          "fails": 0,
+          "line": "checks=1068 fails=0",
+          "rc": 0
+        }
+      },
+      "control_fails": 0,
+      "detail_without_check": {
+        "test_foundation_hacl_stream": {
+          "fails": 4,
+          "line": "checks=1068 fails=4",
+          "rc": 1
+        }
+      },
+      "error": null,
+      "file": "src/foundation/wrappers/hacl/cf_hacl_stream.c",
+      "id": "hacl-stream-xor-in-ctx",
+      "marker": "in, in_len, c, sizeof *c",
+      "patched_predicates": 1,
+      "restored": true,
+      "sha256": "f9bcc3df50b3b7e368da6d70e0fad04c2c3931cbb02f3083b3e1b08257444e00",
+      "without_check_fails": 4
+    }
+  ],
+  "verdict": "PASS"
+}

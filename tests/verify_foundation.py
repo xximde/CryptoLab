@@ -91,6 +91,12 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PATCH_ID = re.compile(r"^(CL-[A-Z0-9]+-\d{2}|[A-Za-z0-9_][A-Za-z0-9_.-]*\.diff)$")
 
 ASM_EXT = (".s", ".S", ".asm", ".sx", ".Sx")
+
+# IA-018. An SPDX exception suffix is a claim about a grant, not about a
+# licence: "Apache-2.0 WITH LLVM-exception" says the exception text was
+# presented. It is checked against the imported bytes, so a manifest cannot
+# promise a permission the tree does not carry.
+EXCEPTION_CLAIM = re.compile(r"\bWITH\s+([A-Za-z0-9][A-Za-z0-9.+-]*)", re.I)
 C_EXT = (".c", ".h")
 
 # D-8 context: families of hardware or dynamic-loading text that may appear in
@@ -300,6 +306,47 @@ def schema_problems(m, label):
     return p
 
 
+def license_grant_problems(comp_dir, manifest, label):
+    """IA-018: every "WITH <exception>" in the license field must be evidenced.
+
+    The words of the exception identifier have to appear in one license text of
+    the import (the bundled LICENSE/COPYING/NOTICE files or the header block of a
+    recorded file). A missing grant is a metadata defect, so it is a problem, not
+    a note: downstream reads this field to decide which notices to ship.
+    """
+    claims = sorted({m.group(1) for m in
+                     EXCEPTION_CLAIM.finditer(str(manifest.get("license") or ""))})
+    if not claims:
+        return []
+    texts = []
+    for dirpath, _dirs, filenames in os.walk(comp_dir):
+        for fn in filenames:
+            if fn == MANIFEST_NAME:
+                continue
+            p = os.path.join(dirpath, fn)
+            try:
+                with open(p, "r", encoding="utf-8", errors="replace") as f:
+                    body = f.read()
+            except OSError:
+                continue
+            if fn.upper().startswith(("LICENSE", "COPYING", "NOTICE")):
+                texts.append(body)
+            else:
+                texts.append(body[:3000])
+    joined = "\n".join(texts).lower()
+    out = []
+    for claim in claims:
+        words = [w for w in re.split(r"[^a-z0-9]+", claim.lower()) if len(w) > 2]
+        missing = [w for w in words if w not in joined]
+        if missing:
+            out.append(
+                f"{label}: LICENSE CLAIM UNSUPPORTED: the license field asserts "
+                f"'WITH {claim}' but the imported bytes never state "
+                f"{', '.join(missing)}; the grant is described, not evidenced")
+    return out
+
+
+
 def check_manifest(comp_dir, problems, notes=None):
     """Verify one component; return (files_checked, patched, notes)."""
     mpath = os.path.join(comp_dir, MANIFEST_NAME)
@@ -335,6 +382,10 @@ def check_manifest(comp_dir, problems, notes=None):
                 problems.append(f"{label}: PATCHED HASH MISMATCH {rel}")
         if rel.endswith(ASM_EXT):
             problems.append(f"{label}: assembly source imported {rel}")
+
+    # IA-018: the licence description is checked against the bytes it
+    # describes, once the file records themselves have been verified.
+    problems.extend(license_grant_problems(comp_dir, m, label))
 
     declared = set(listed)
     for e in m.get("patches", []):
@@ -511,6 +562,29 @@ def selftest():
         def extra(m, f):
             f["silent.c"] = "int sneaky(void){return 1;}\n"
         cases.append(("untracked file caught", bool(build(extra)[3])))
+
+        # IA-018, both directions: an exception claim without the exception text
+        # must fail, and the same claim with the text present must pass. Without
+        # the second half the rule could be satisfied by deleting the claim.
+        def exc_claim(m, f):
+            m["license"] = "Apache-2.0 WITH LLVM-exception"
+        r = build(exc_claim)
+        cases.append(("unsupported license exception caught",
+                      bool(r[3]) and any("LICENSE CLAIM UNSUPPORTED" in x
+                                         for x in r[3])))
+
+        def exc_claim_ok(m, f):
+            m["license"] = "Apache-2.0 WITH LLVM-exception"
+            f["LICENSE_LLVM"] = ("---- LLVM Exceptions to the Apache 2.0 "
+                                 "License ----\n")
+            h = sha(f["LICENSE_LLVM"])
+            m["files"].append({"path": "LICENSE_LLVM",
+                               "upstream_path": "LICENSE_LLVM",
+                               "sha256_upstream": h, "sha256_final": h,
+                               "status": "identical"})
+        r = build(exc_claim_ok)
+        cases.append(("evidenced license exception accepted",
+                      not any("LICENSE CLAIM UNSUPPORTED" in x for x in r[3])))
 
         def asm_file(m, f):
             h = sha("nop\n")
@@ -724,9 +798,11 @@ def main():
         print(f"provenance problems: {len(problems)}")
         return 1 if problems else 0
     comps, files, patched, problems, notes = verify(repo)
-    # Registered only when CRYPTO_FOUNDATION=ON, so an empty Foundation tree is
-    # a gate failure rather than a silent pass (owner decision: no target may
-    # escape the checks by not existing yet).
+    # This gate reads the source tree, not the build configuration: every
+    # imported component is checked even when the current registry composition
+    # does not link it, so an empty Foundation tree is a gate failure rather than
+    # a silent pass (owner decision: no target may escape the checks by not
+    # existing yet).
     if comps == 0:
         problems.append("Foundation enabled but no upstream component imported")
     for p in problems:

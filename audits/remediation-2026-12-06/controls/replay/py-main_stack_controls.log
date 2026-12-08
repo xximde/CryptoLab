@@ -1,0 +1,12 @@
+exit=1
+Traceback (most recent call last):
+  File "H:\code\Projects\CryptoLab\.scratch\c12\repro\main_stack_controls.py", line 34, in <module>
+    total, missing = stack_analysis.max_stack(root, graph, frames)
+                     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "H:\code\Projects\CryptoLab\tests\stack_analysis.py", line 176, in max_stack
+    dfs(root, set(), 0)
+    ~~~^^^^^^^^^^^^^^^^
+  File "H:\code\Projects\CryptoLab\tests\stack_analysis.py", line 172, in dfs
+    for callee in graph.get(node, ()):
+                  ^^^^^^^^^
+AttributeError: 'tuple' object has no attribute 'get'

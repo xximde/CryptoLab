@@ -146,6 +146,7 @@ int cf_crc32_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                               CF_CRC_MAGIC + CF_CRC_V32);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_CRC32_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_crc32_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT; /* finalized: no more input */
     if (in_len == 0u) return CRYPTO_OK;
@@ -209,6 +210,7 @@ int cf_crc32c_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                               CF_CRC_MAGIC + CF_CRC_V32C);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_CRC32C_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_crc32c_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
     if (in_len == 0u) return CRYPTO_OK;
@@ -290,6 +292,7 @@ int cf_crc64_xz_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                               CF_CRC_MAGIC + CF_CRC_V64XZ);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_CRC64_XZ_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_crc64_xz_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
     if (in_len == 0u) return CRYPTO_OK;

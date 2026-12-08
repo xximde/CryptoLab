@@ -1,0 +1,31 @@
+{
+  "original_kernel_check": {
+    "count": 188,
+    "problems": []
+  },
+  "fixture_git_transport": "Git object reads remain anchored to original repository; only working bytes come from isolated fixture. No source or gate files modified.",
+  "modified_kernel_ordinary_baselines": {
+    "count": 188,
+    "problems": [
+      [
+        "violation",
+        "[p1-kernel-import-2026-11-26] src/kernels/mlkem1024/mlkem_native/mlkem_native.c: content differs from 1efa11b8312e (local 7a5ad46467ce7c8d30fd99a1dce0d54bfa875322, baseline 8afc9173e24992577226a6be6bc30dbf15529b7c)"
+      ]
+    ]
+  },
+  "modified_kernel_widened_exclusion": {
+    "count": 13,
+    "problems": [],
+    "excludes": [
+      "src/kernels"
+    ]
+  },
+  "empty_foundation_bundle_directory": {
+    "problems": [],
+    "skip_lines": 13
+  },
+  "empty_explicit_p1_source_directory": {
+    "returncode": 0,
+    "summary": "checked 171 original repo files + 13 patched files, 0 P1 source files cross-checked, 25 test-only oracle files verified, mismatches: 0"
+  }
+}

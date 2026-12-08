@@ -15,10 +15,10 @@ import exist and the distinction is deliberate:
 
 | Component | Upstream | License | Files | In-repo notice |
 |---|---|---|---|---|
-| ML-KEM-1024 kernel | mlkem-native (fork of the public-domain Kyber reference), https://github.com/pq-crystals/mlkem-native | MIT OR ISC OR Apache-2.0 (recipient's choice) | 35 | `src/kernels/mlkem1024/LICENSE` |
-| ML-DSA-87 kernel | mldsa-native (fork of the public-domain Dilithium reference), https://github.com/pq-crystals/mldsa-native | Apache-2.0 | 35 | `src/kernels/mldsa87/LICENSE` |
-| sntrup1277 kernel | libntruprime 20260717 (NIST Round-3 ntruprime-20201007), https://ntruprime.cr.yp.to | Public domain / CC0 | 101 | `src/kernels/sntrup1277/LICENSE` |
-| SLH-DSA-SHA2-256f kernel | slhdsa-c (pq-code-package), https://github.com/pq-code-package/slhdsa-c at `dbfe42e6b0268ba31d568166550ee5bffa3be67d` | Apache-2.0 OR ISC OR MIT (recipient's choice) | 13 | `src/kernels/slh-dsa-sha2-256f/slhdsa-c/LICENSE` |
+| ML-KEM-1024 kernel | mlkem-native (fork of the public-domain Kyber reference), https://github.com/pq-code-package/mlkem-native, tag `v2.0.0` @ `d1b2fe782888bdb761a50336012923180be7f502` | Repository grant: MIT OR ISC OR Apache-2.0 (recipient's choice), all three texts reproduced at the bottom of the in-repo `LICENSE`. Per-file: 32 imported C/H files carry `SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT` — the per-file identifier matches the repo grant (live grep census, 2026-12-08) | 35 | `src/kernels/mlkem1024/LICENSE` |
+| ML-DSA-87 kernel | mldsa-native (fork of the public-domain Dilithium reference), https://github.com/pq-code-package/mldsa-native, tag `v2.0.0` @ `834a90d5e846ffa1e1611bd24e160bb2e9b86d35` (archive `97a7305c…`) | Repository grant: Apache-2.0 OR ISC OR MIT (recipient's choice, all three texts at the bottom of the in-repo `LICENSE`). Per-file: 33 imported C/H files carry `SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT` — the earlier claim of a bare per-file `Apache-2.0` was wrong and is corrected by live census (2026-12-08) | 35 | `src/kernels/mldsa87/LICENSE` |
+| sntrup1277 kernel | libntruprime 20260717 (archive `768350cd…`; NIST Round-3 ntruprime-20201007, archive `280e5dad…`), https://ntruprime.cr.yp.to | Public domain (the in-repo `LICENSE` states the files carry no copyright or license restrictions; no CC0 text exists for this kernel). That `LICENSE` also lists supporting files of the laboratory tree that this repository does not ship — the file is left exactly as upstream wrote it and the discrepancy is recorded in `licenses/upstream/sntrup1277/README.md` (owner decision D12) | 101 | `src/kernels/sntrup1277/LICENSE` |
+| SLH-DSA-SHA2-256f kernel | slhdsa-c (pq-code-package), https://github.com/pq-code-package/slhdsa-c at `dbfe42e6b0268ba31d568166550ee5bffa3be67d` | Apache-2.0 OR ISC OR MIT (recipient's choice; all 12 source/header files carry the tri SPDX). The bundled in-repo `LICENSE` reproduces only the ISC text; CryptoLab exercises the choice under **ISC** — the position and its reasoning are recorded in `licenses/upstream/slhdsa-c/README.md` (kernel tree untouched, owner decision D4) | 13 | `src/kernels/slh-dsa-sha2-256f/slhdsa-c/LICENSE` |
 
 Provenance: `src/kernels/EXTRACTION_MANIFEST.json` pins the SHA-256 of all 184
 imported files and records that they are byte-identical to the extraction
@@ -29,11 +29,18 @@ is deliberate rather than a drift: the three P1 kernels were verified against
 `c27bb9afef9257578dfa5c078ddc9ec3dec3a574318e54ac02abd5437ace5164`), and the
 SLH-DSA files against the same list as it stands now, 640 files (list digest
 `30f4cd681ecd317824a1505dc3296448407268fbd3c22bc48869f7fa3bfe189d`). Upstream
-**git revisions are recorded for SLH-DSA only** — `EXTRACTION_MANIFEST.json`
-`provenance` names the commit above for that kernel, while the three earlier
-kernels keep the known provenance gap: their integrity is pinned by file hashes
-rather than by commit IDs. Closing the gap for them is an owner decision for the
-trust-lock work (Foundation report §19).
+revisions are now recorded for **all four** kernels: `EXTRACTION_MANIFEST.json`
+`provenance` names a commit or a release-archive digest for each, and every shipped
+file was re-checked against the upstream tree itself rather than only against the
+extraction chain. The protocol, the per-file result and the one deviation it found
+(ML-KEM stores CRLF where upstream v2.0.0 stores LF, inherited from the pinned
+extraction tree, content otherwise identical) are recorded in
+`audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md`. The owner closed that deviation on
+2026-12-08 by option B: the shipped ML-KEM bytes stay exactly as they are and the
+claim is qualified — `mlkem1024` is **content-identical** to mlkem-native v2.0.0 with
+a line-ending deviation, while "byte-identical to upstream" stands unqualified for
+`mldsa87`, `sntrup1277` and `slh-dsa-sha2-256f`. No manifest schema, gate or
+integrity-baseline change followed.
 
 Byte identity of what is *shipped* — as opposed to what was extracted — is bound
 to this repository's own history by `tests/check_kernel_integrity.py`, which
@@ -116,11 +123,11 @@ the gates; a **planned** one only has an approved provenance intent. As of
 
 | Component | Upstream | Revision pinned for import | License | Primitives |
 |---|---|---|---|---|
-| HACL* | https://github.com/hacl-star/hacl-star | `f557259007db9933442dde10aa995c1b00bd3446` | Apache-2.0 WITH LLVM-exception | SHA-2, SHA-3, SHAKE, HMAC, HKDF, ChaCha20, Poly1305, ChaCha20-Poly1305 |
+| HACL* | https://github.com/hacl-star/hacl-star | `f557259007db9933442dde10aa995c1b00bd3446` | MIT for the imported KaRaMeL C output (each `Hacl_*.c`/`Hacl_*.h` header carries the full MIT grant) and "Apache 2.0 **and** MIT" for the `krml/internal` runtime headers — the "and" does not resolve to OR-vs-AND in the upstream files (matrix §9); the conservative position (owner decision D4, 2026-12-08) complies with both grants and ships both texts verbatim in `licenses/upstream/krml/` with the reasoning in its `README.md`; the bundled `LICENSE` is the Apache-2.0 text and grants **no LLVM exception**, which the earlier wording of this row wrongly claimed (remediation IA-018) | SHA-2, SHA-3, SHAKE, HMAC, HKDF, ChaCha20, Poly1305, ChaCha20-Poly1305 |
 | XKCP | https://github.com/XKCP/XKCP | `d789b57c26dd7d5f628f7527c2bd006bc33b6a93` | Mostly CC0/public domain, per-file exceptions (XKCP license) | cSHAKE, KMAC, TurboSHAKE, KT128/KT256 |
 | BearSSL | https://www.bearssl.org | release **0.6** (no public git pin): `bearssl-0.6.tar.gz`, 765094 bytes, SHA-256 `6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14`, SHA-512 `f9ed25683cfc6c4abe7f1203a2b82ed101ee4c9e0f9ab60755b6a09c8d1e8e4f64d413624e7bb9c4b0033f909a2e4568a1d916cc6ce4736222900691e1f8359a`. Fetched from the MacPorts distfile mirror because bearssl.org served a truncated file from this host; the SHA-512 equals the value pkgsrc records for the upstream release, which is what makes the copy attributable | MIT-style (Thomas Pornin) | portable AES (bitsliced `aes_ct`/`aes_ct64`), AES-GCM |
-| BLAKE2 | https://github.com/BLAKE2/BLAKE2 | `ed1974ea83433eba7b2d95c5dcd9ac33cb847913` | CC0 1.0 | BLAKE2b, BLAKE2s (keyed variants included) |
-| BLAKE3 | https://github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca48a023da9f20dd458d1dadc3ab895` (C 1.8.9) | CC0 / Apache-2.0 (dual) | BLAKE3, keyed and derive-key modes |
+| BLAKE2 | https://github.com/BLAKE2/BLAKE2 | `ed1974ea83433eba7b2d95c5dcd9ac33cb847913` | CC0 1.0 (the relied-on grant; the repo `COPYING` is the CC0 text, and the imported file headers additionally offer the OpenSSL licence or Apache-2.0 at the recipient's option) | BLAKE2b, BLAKE2s (keyed variants included) |
+| BLAKE3 | https://github.com/BLAKE3-team/BLAKE3 | `3d2992d47ca48a023da9f20dd458d1dadc3ab895` (C 1.8.9) | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception (recipient's choice; all three texts imported as `LICENSE_CC0`, `LICENSE_A2`, `LICENSE_A2LLVM`) | BLAKE3, keyed and derive-key modes |
 | libsodium | https://github.com/jedisct1/libsodium | `77e1ce5d6dee871c49ef211222ba18ef0c486bda` (master snapshot at or after 1.0.22; the ChangeLog head of that tree is "Version 1.0.22", `configure.ac` has library 26.4). Two downloads of that one commit exist locally and they are **not** byte-identical: `ls-pin.tar.gz` 2269372 bytes, SHA-256 `58cb82cc07e45e296cd9c02446452d82dd2a5c5ecba9ff10a23ed8ee183d55b0`, and `libsodium.tar.gz` 2269252 bytes, SHA-256 `035b97fbbe06cc477a5c192f16f056f4a06bb1d17ba0f150cf7ba8eefbffae87` (recomputed 2026-12-06 by `tests/verify_foundation.py --provenance`, which re-derives every `sha256_upstream` from the bundle: "bundle verified, 31 upstream file(s) match"). That difference is why the binding provenance record is the `git hash-object` identity of each path in the pinned commit's tree, not a tarball digest | ISC | **AEGIS-256 differential oracle, test-only** (D-3, RD-5 requirement 5) and the **XChaCha20 / XChaCha20-Poly1305 library component** (RD-6, landed 2026-12-06) |
 | Monocypher | https://github.com/LoupVaillant/Monocypher | `ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f` (tree reports CHANGELOG 4.0.3, 2026-06-15) | 2-clause BSD OR CC0 (dual) | **test oracle only, never linked into the library** (D-3) |
 | SipHash | https://github.com/veorq/SipHash | `32d067603b93b47828700880649198e0bfbbcffa` | MIT OR Apache-2.0 OR CC0 (dual/triple) | siphash-2-4 |

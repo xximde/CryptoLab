@@ -1,9 +1,21 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(cryptolab
-    VERSION 0.1.0
+    VERSION 1.0.0
     DESCRIPTION "Minimalist cryptographic library (PQC kernels)"
     LANGUAGES C)
+
+# Release candidate marker. Independent verification (item 5 of the release
+# acceptance directive, 2026-12-08) is not finished, so the project version is
+# 1.0.0-rc.1: the numeric part is the frozen ABI v1.0.0 contract (version
+# script CRYPTOLAB_1.0, struct layout pinned by tests/test_abi.c) and the
+# suffix says this build is not the stable release. CMake package versions must
+# be numeric, so the suffix is carried here and reported at configure time;
+# clearing it is the owner's release decision, not a build-time option.
+set(CRYPTOLAB_RELEASE_CANDIDATE "rc.1")
+set(CRYPTOLAB_VERSION "${PROJECT_VERSION}-${CRYPTOLAB_RELEASE_CANDIDATE}")
+message(STATUS "CryptoLab ${CRYPTOLAB_VERSION} "
+       "(release candidate: стабильный релиз 1.0.0 не объявлен)")
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -24,7 +36,18 @@ option(CRYPTO_TEST_RNG "Compile the library RNG with test hooks (fault injection
 option(CRYPTO_SANITIZE_ADDRESS "Build library and tests with AddressSanitizer" OFF)
 option(CRYPTO_SANITIZE_UNDEFINED "Build library and tests with UndefinedBehaviorSanitizer" OFF)
 option(CRYPTO_STACK_USAGE "Emit -fstack-usage files and run the per-operation stack analysis test" OFF)
-option(CRYPTO_FOUNDATION "Build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG)" OFF)
+
+# Registry composition. The organization follows liboqs' CONFIGURE.md split --
+# family, then algorithm, then an explicit minimal list -- but the records live
+# here and nowhere else: cmake/CryptoComposition.cmake holds one line per
+# registry ID with its family, its wrapper component and its kernel group, and
+# the build, the tests, the gates and the documentation generator all read what
+# that one list derives. The old monolithic CRYPTO_FOUNDATION switch is gone:
+# it is replaced by CRYPTO_HAS_FOUNDATION, which is true as soon as any
+# enabled algorithm is served by a Foundation component.
+set(CRYPTO_EXPECTED_ALG_COUNT 62)
+include(${CMAKE_CURRENT_LIST_DIR}/cmake/CryptoComposition.cmake)
+crypto_composition_setup()
 option(CRYPTO_TEST_ORACLE_MONOCYPHER "Link Monocypher into the test harness as an external differential oracle (never into the library; owner decisions D-3, RD-13 follow-up 2026-12-06)" ON)
 option(CRYPTO_TEST_ORACLE_XZ_CRC64 "Link XZ's crc64_small.c into the test harness as the CRC-64/XZ differential oracle (never into the library; owner decisions D-3, RD-8)" ON)
 option(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS "Link libsodium's soft AEGIS-256 backend into the test harness as the AEGIS-256 differential oracle (never into the library; owner decisions D-3, RD-5 requirement 5)" ON)
@@ -36,6 +59,20 @@ option(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS "Link libsodium's soft AEGIS-256 backe
 # build and change the behaviour the existing baselines were measured against.
 # Use -DCMAKE_BUILD_TYPE=Debug or =Release for those runs.
 set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release)
+
+# IA-017. The two RNG options have to be read together: the hooks are what the
+# test suite drives, and an archive built with them but without the suite is
+# still an archive with the production file name. Rejecting the combination at
+# configure time is what keeps "test-only" in CRYPTO_TEST_RNG a fact instead of
+# a documentation promise; the sanctioned test builds (tests ON, RNG ON) are
+# unaffected.
+if(CRYPTO_TEST_RNG AND NOT CRYPTO_BUILD_TESTS)
+    message(FATAL_ERROR
+        "CRYPTO_TEST_RNG=ON requires CRYPTO_BUILD_TESTS=ON: the test hooks make "
+        "the RNG stream deterministic, so an archive built without the test "
+        "suite cannot be distinguished from a production library by name. "
+        "Turn CRYPTO_TEST_RNG off, or build the tests that use it.")
+endif()
 
 set(CRYPTO_KERNEL_FLAGS -Wall -Wextra -O3)
 set(CRYPTO_SNTRUP_FLAGS -Wall -Wextra -O2)
@@ -49,15 +86,12 @@ set(CRYPTO_FOUNDATION_FLAGS -Wall -Wextra -pedantic-errors)
 # further exception is declared per component by the helper below, never here.
 set(CRYPTO_FOUNDATION_UPSTREAM_FLAGS -Wall -Wextra -O2)
 
-# src/crypto.c guards its Foundation registry entries with this macro, and the
-# tests assert the registry size through the same switch, so both sides have to
-# see it. It never reaches include/crypto.h: the public header behaves the same
-# in either configuration.
-if(CRYPTO_FOUNDATION)
-    set(CRYPTO_FOUNDATION_DEFINE CRYPTO_FOUNDATION=1)
-else()
-    set(CRYPTO_FOUNDATION_DEFINE "")
-endif()
+# The registry composition reaches the sources through a generated internal
+# header (crypto_composition.h), never through a public macro and never through
+# include/crypto.h: the public API, the descriptor layout and the ABI are the
+# same in every configuration, and what changes is only which entries
+# crypto_get_algorithms() reports.
+set(CRYPTO_COMPOSITION_INCLUDE ${CRYPTO_COMPOSITION_INCLUDE_DIR})
 
 if(CRYPTO_STACK_USAGE)
     add_compile_options(-fstack-usage)
@@ -103,6 +137,9 @@ endif()
 # byte-identical to the extracted tree)
 # ---------------------------------------------------------------------------
 
+# The kernel groups are compiled only for the algorithms this composition
+# selected. The sources themselves are never edited for a configuration.
+if(CRYPTO_KERNEL_mlkem)
 # ML-KEM-1024: mlkem-native reference kernel, single unity TU.
 add_library(crypto_kernel_mlkem OBJECT
     src/kernels/mlkem1024/mlkem_native/mlkem_native.c)
@@ -112,7 +149,9 @@ target_compile_definitions(crypto_kernel_mlkem PRIVATE
     MLK_CONFIG_PARAMETER_SET=1024
     randombytes=crypto_mlkem_randombytes)
 target_compile_options(crypto_kernel_mlkem PRIVATE ${CRYPTO_KERNEL_FLAGS})
+endif()
 
+if(CRYPTO_KERNEL_mldsa)
 # ML-DSA-87: mldsa-native reference kernel.
 add_library(crypto_kernel_mldsa OBJECT
     src/kernels/mldsa87/mldsa/src/ct.c
@@ -134,12 +173,14 @@ target_compile_definitions(crypto_kernel_mldsa PRIVATE
     MLD_CONFIG_NAMESPACE_PREFIX=mld
     randombytes=crypto_mldsa_randombytes)
 target_compile_options(crypto_kernel_mldsa PRIVATE ${CRYPTO_KERNEL_FLAGS})
+endif()
 
 # sntrup1277: Streamlined NTRU Prime 1277 from
 # libntruprime 20260717, factored core, compiled per module with dedicated
 # namespaces exactly as in the audited build. c0/ (lowercase) is the canonical
 # upstream interface directory name. The core carries the P2.1 approved RNG
 # error-propagation patch (see src/kernels/sntrup1277/RNG_ERROR_PATCH.json).
+if(CRYPTO_KERNEL_sntrup)
 set(SNTRUP_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/sntrup1277)
 set(SNTRUP_NIP ${SNTRUP_ROOT}/src-libntruprime)
 set(SNTRUP_MODULES
@@ -202,6 +243,10 @@ target_include_directories(crypto_kernel_sntrup_adapter PRIVATE
     ${SNTRUP_NIP}/glue)
 target_compile_options(crypto_kernel_sntrup_adapter PRIVATE ${CRYPTO_SNTRUP_FLAGS})
 list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
+# The object set is resolved from this list, so the per-module kernel targets
+# are named in one place.
+set(CRYPTO_KERNEL_TARGETS_sntrup ${SNTRUP_OBJECT_TARGETS})
+endif()
 
 # SLH-DSA-SHA2-256f: the slhdsa-c reference kernel (pq-code-package/slhdsa-c @
 # dbfe42e6b0268ba31d568166550ee5bffa3be67d), imported byte-identically. These
@@ -210,6 +255,7 @@ list(APPEND SNTRUP_OBJECT_TARGETS crypto_kernel_sntrup_adapter)
 # The kernel takes its RBG as a function pointer, so no randombytes rename is
 # needed, and it is built without SLH_EXPERIMENTAL: that switch would enable the
 # upstream instrumentation counters, which are mutable globals.
+if(CRYPTO_KERNEL_slh)
 add_library(crypto_kernel_slh OBJECT
     src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_dsa.c
     src/kernels/slh-dsa-sha2-256f/slhdsa-c/slh_sha2.c
@@ -218,6 +264,7 @@ add_library(crypto_kernel_slh OBJECT
 target_include_directories(crypto_kernel_slh PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c)
 target_compile_options(crypto_kernel_slh PRIVATE ${CRYPTO_KERNEL_FLAGS})
+endif()
 
 if(CRYPTO_TEST_ORACLE_MONOCYPHER)
     # D-3: an external differential oracle lives in the test tree only. The
@@ -238,15 +285,13 @@ if(CRYPTO_TEST_ORACLE_MONOCYPHER)
             "pinned by tests/oracle/monocypher/ORACLE_MANIFEST.json. Use "
             "-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF to build without it.")
     endif()
-    if(NOT CRYPTO_FOUNDATION)
-        # Without the Foundation layer the oracle has no subject: it drives the
-        # Foundation descriptors crypto_get_alg only exposes when that layer is
-        # built. Same treatment as the crc64 and AEGIS oracles above -- reported,
-        # not fatal, so a plain -DCRYPTO_FOUNDATION=OFF build still configures.
+    if(NOT CRYPTO_SUITE_test_oracle_monocypher)
+        # The oracle has no subject: its suite drives registry entries this
+        # composition does not contain. Reported, not fatal, so every
+        # composition configures. Same treatment as the crc64 and AEGIS cases.
         message(STATUS
-            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect without "
-            "CRYPTO_FOUNDATION=ON (its suites drive Foundation registry "
-            "entries); the oracle is not built in this configuration.")
+            "CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect in this registry "
+            "composition; the oracle is not built.")
         set(CRYPTO_TEST_ORACLE_MONOCYPHER OFF)
     endif()
 endif()
@@ -264,15 +309,12 @@ if(CRYPTO_TEST_ORACLE_XZ_CRC64)
             "pinned by tests/oracle/xz-crc64/ORACLE_MANIFEST.json. Use "
             "-DCRYPTO_TEST_ORACLE_XZ_CRC64=OFF to build without it.")
     endif()
-    if(NOT CRYPTO_FOUNDATION)
-        # Without the Foundation layer there is no crc64-xz registry entry, so
-        # the oracle has no subject: this is the one case where turning the
-        # knob off by itself is correct rather than a silent skip. Reported, not
-        # fatal, because a plain -DCRYPTO_FOUNDATION=OFF build must configure.
+    if(NOT CRYPTO_SUITE_test_oracle_xz_crc64)
+        # No crc64-xz entry in this composition means no subject for the oracle;
+        # switching the knob off is then correct rather than a silent skip.
         message(STATUS
-            "CRYPTO_TEST_ORACLE_XZ_CRC64=ON has no effect without "
-            "CRYPTO_FOUNDATION=ON (crc64-xz is a Foundation registry entry); "
-            "the oracle is not built in this configuration.")
+            "CRYPTO_TEST_ORACLE_XZ_CRC64=ON has no effect in this registry "
+            "composition; the oracle is not built.")
         set(CRYPTO_TEST_ORACLE_XZ_CRC64 OFF)
     endif()
 endif()
@@ -291,13 +333,11 @@ if(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS)
             "pinned by tests/oracle/libsodium-aegis/ORACLE_MANIFEST.json. Use "
             "-DCRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=OFF to build without it.")
     endif()
-    if(NOT CRYPTO_FOUNDATION)
-        # No Foundation layer means no aegis-256 registry entry, so the oracle
-        # has no subject. Reported, not fatal, as with the crc64 case.
+    if(NOT CRYPTO_SUITE_test_oracle_libsodium_aegis)
+        # No aegis-256 entry in this composition means no subject for the oracle.
         message(STATUS
-            "CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON has no effect without "
-            "CRYPTO_FOUNDATION=ON (aegis-256 is a Foundation registry entry); "
-            "the oracle is not built in this configuration.")
+            "CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS=ON has no effect in this "
+            "registry composition; the oracle is not built.")
         set(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS OFF)
     endif()
 endif()
@@ -312,6 +352,11 @@ endif()
 # that split. Attribution in the property gates stays path-based, so the
 # target names carry no security meaning.
 function(crypto_foundation_component name)
+    if(NOT CRYPTO_COMPONENT_${name})
+        # No enabled algorithm is served by this component, so neither its
+        # imported sources nor its wrapper are compiled or linked.
+        return()
+    endif()
     cmake_parse_arguments(CFC "" ""
         "UPSTREAM_SOURCES;OWN_SOURCES;DEFINES;INCLUDES;UPSTREAM_FLAGS" ${ARGN})
     set(CFC_ALL_INCLUDES
@@ -357,11 +402,12 @@ endfunction()
 # exactly like the wrapper and the adapters; only the trees under
 # src/foundation/upstream/ are treated as imported upstream.
 #
-# Behind CRYPTO_FOUNDATION so that a PQ-only build stays byte-for-byte the
-# library it was before Foundation existed (owner decision D-5: the PQ kernels
-# must not acquire a Foundation dependency).
+# Behind the derived CRYPTO_HAS_FOUNDATION so that a build without any
+# Foundation algorithm stays byte-for-byte the library it was before Foundation
+# existed (owner decision D-5: the PQ kernels must not acquire a Foundation
+# dependency).
 # ---------------------------------------------------------------------------
-if(CRYPTO_FOUNDATION)
+if(CRYPTO_HAS_FOUNDATION)
     add_library(crypto_foundation_common OBJECT src/foundation/common/cf_util.c)
     target_include_directories(crypto_foundation_common PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/common)
@@ -369,15 +415,21 @@ if(CRYPTO_FOUNDATION)
         ${CRYPTO_FOUNDATION_FLAGS})
 
     # Group I: the system CSPRNG exposed as a registry entry. Only the contract
-    # adapter is Foundation code; the implementation stays src/random.c.
-    add_library(crypto_foundation_rng OBJECT
-        src/foundation/wrappers/rng/cf_rng.c)
-    target_include_directories(crypto_foundation_rng PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rng
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_options(crypto_foundation_rng PRIVATE
-        ${CRYPTO_FOUNDATION_FLAGS})
+    # adapter is Foundation code; the implementation stays src/random.c, which is
+    # compiled in every configuration because it is also where the kernels and
+    # adapters get their entropy.
+    if(CRYPTO_COMPONENT_rng)
+        add_library(crypto_foundation_rng OBJECT
+            src/foundation/wrappers/rng/cf_rng.c)
+        target_include_directories(crypto_foundation_rng PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/foundation/wrappers/rng
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(crypto_foundation_rng PRIVATE
+            ${CRYPTO_FOUNDATION_FLAGS})
+        # The object set is resolved from this list, so the wrapper is named once.
+        list(APPEND CRYPTO_FOUNDATION_TARGETS crypto_foundation_rng)
+    endif()
 
     # ---------------------------------------------------------------------
     # Imported Foundation components (owner decisions D-0, D-7, D-8). Each
@@ -623,58 +675,74 @@ endif()
 # ---------------------------------------------------------------------------
 # Library core object library (registry, RNG, adapters)
 # ---------------------------------------------------------------------------
-set(CRYPTO_CORE_SOURCES
-    src/crypto.c
-    src/random.c
-    src/adapters/mlkem1024.c
-    src/adapters/mldsa87.c
-    src/adapters/sntrup1277.c
-    src/adapters/slhdsa256f.c)
+# The core is the registry, the internal entropy bridge and exactly the
+# adapters this composition selected. src/random.c is never conditional: it is
+# the entropy source the kernels and adapters call, and removing the public
+# system-rng entry does not remove it.
+set(CRYPTO_CORE_SOURCES src/crypto.c src/random.c)
+crypto_composition_source_list(ADAPTER _crypto_adapters)
+list(APPEND CRYPTO_CORE_SOURCES ${_crypto_adapters})
+
+# Kernel namespaces and RNG bridges are wired per adapter rather than globally,
+# so an adapter that is not built brings no definitions with it.
+set(CRYPTO_ADAPTER_DEFINES "")
+if(CRYPTO_STATE_kem_ml1024)
+    list(APPEND CRYPTO_ADAPTER_DEFINES MLK_CONFIG_PARAMETER_SET=1024)
+endif()
+if(CRYPTO_STATE_sign_ml87)
+    list(APPEND CRYPTO_ADAPTER_DEFINES MLD_CONFIG_PARAMETER_SET=87
+        MLD_CONFIG_NAMESPACE_PREFIX=mld)
+endif()
 
 add_library(crypto_core OBJECT ${CRYPTO_CORE_SOURCES})
 target_include_directories(crypto_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters
+    ${CRYPTO_COMPOSITION_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mlkem1024/mlkem_native
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
     ${SNTRUP_ROOT}/src
     ${SNTRUP_NIP}/glue)
-target_compile_definitions(crypto_core PRIVATE
-    MLK_CONFIG_PARAMETER_SET=1024
-    MLD_CONFIG_PARAMETER_SET=87
-    MLD_CONFIG_NAMESPACE_PREFIX=mld
-    ${CRYPTO_FOUNDATION_DEFINE})
-if(CRYPTO_TEST_RNG)
-    target_compile_definitions(crypto_core PRIVATE CRYPTO_TEST_RNG)
-endif()
+target_compile_definitions(crypto_core PRIVATE ${CRYPTO_ADAPTER_DEFINES})
+# OQ-7: crypto_core is compiled WITHOUT CRYPTO_TEST_RNG in every
+# configuration -- the production object set never carries the test hooks.
+# The sanctioned test-RNG state lives only in crypto_core_testrng below.
 target_compile_options(crypto_core PRIVATE ${CRYPTO_LIB_FLAGS})
 
 # ---------------------------------------------------------------------------
 # Final library targets: static + shared, exactly two exported symbols
 # ---------------------------------------------------------------------------
-set(CRYPTO_ALL_OBJECTS
-    $<TARGET_OBJECTS:crypto_core>
-    $<TARGET_OBJECTS:crypto_kernel_mlkem>
-    $<TARGET_OBJECTS:crypto_kernel_mldsa>
-    $<TARGET_OBJECTS:crypto_kernel_slh>)
-if(CRYPTO_FOUNDATION)
+# Static and shared are assembled from one object list, so both libraries
+# report the same registry in every configuration. Kernel and wrapper objects
+# come from the composition records, never from a second list kept by hand.
+# GNUInstallDirs is included here, not next to the install rules, because the
+# targets themselves reference the install-relative include path below.
+include(GNUInstallDirs)
+set(CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_core>)
+crypto_composition_source_list(KERNEL _crypto_kernel_targets)
+foreach(tgt IN LISTS _crypto_kernel_targets)
+    list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:${tgt}>)
+endforeach()
+if(CRYPTO_HAS_FOUNDATION)
     list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_common>)
-    list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:crypto_foundation_rng>)
     foreach(tgt IN LISTS CRYPTO_FOUNDATION_TARGETS)
         list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:${tgt}>)
     endforeach()
 endif()
-foreach(t IN LISTS SNTRUP_OBJECT_TARGETS)
-    list(APPEND CRYPTO_ALL_OBJECTS $<TARGET_OBJECTS:${t}>)
-endforeach()
 
 add_library(crypto STATIC ${CRYPTO_ALL_OBJECTS})
 add_library(crypto_shared SHARED ${CRYPTO_ALL_OBJECTS})
 
 foreach(tgt crypto crypto_shared)
-    target_include_directories(${tgt} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    # BUILD_INTERFACE keeps the in-tree absolute path for the harness,
+    # INSTALL_INTERFACE the relative one is what an exported target may carry: a
+    # package file that names the source tree of the machine that built it would
+    # resolve to nothing on the consumer's machine.
+    target_include_directories(${tgt} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     set_target_properties(${tgt} PROPERTIES
         C_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON)
@@ -701,27 +769,163 @@ set_target_properties(crypto PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/static)
 set_target_properties(crypto_shared PROPERTIES
     OUTPUT_NAME cryptolab
-    VERSION 0.1.0
-    SOVERSION 0
+    VERSION ${PROJECT_VERSION}
+    SOVERSION 1
     LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/shared
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/shared)
 if(WIN32)
     # File name must match the PE import name (cryptolab.dll, from the .def
     # LIBRARY statement); MinGW would otherwise emit libcryptolab.dll.
-    # Linux keeps the lib prefix: libcryptolab.so.0.1.0, SONAME
-    # libcryptolab.so.0, linked as -lcryptolab.
+    # Linux keeps the lib prefix: libcryptolab.so.1.0.0, SONAME
+    # libcryptolab.so.1, linked as -lcryptolab. The SONAME major follows the
+    # CRYPTOLAB_1.0 symbol version in src/cryptolab.exports.
     set_target_properties(crypto_shared PROPERTIES PREFIX "")
 endif()
 
 # ---------------------------------------------------------------------------
-# Install: static/shared libraries + the public header
+# OQ-7 (IA-017): the test-RNG twin of the shipped library (test builds only)
+#
+# CRYPTO_TEST_RNG must never change what a production artifact contains. The
+# sanctioned test-RNG state therefore lives in a separate object set
+# (crypto_core_testrng, the same sources as crypto_core plus the
+# CRYPTO_TEST_RNG definition) that reaches exactly one consumer: the
+# test-only static archive libcryptolab_testrng.a. That archive is never
+# named by any install() rule and never enters an export set, so it cannot
+# reach a production SDK; the installed-SDK gate (tests/check_install_sdk.py)
+# additionally rejects any file with "test" in its name. The three suites
+# that drive the hooks (test_rng_fail, test_differential,
+# test_foundation_rng) link this archive; every other test keeps linking the
+# production library, so test-RNG state cannot spread through the harness.
+# The IA-017 configure guard above remains as defense in depth: without the
+# test suite there is no sanctioned consumer, so the combination is rejected.
 # ---------------------------------------------------------------------------
-include(GNUInstallDirs)
-install(TARGETS crypto crypto_shared
+if(CRYPTO_BUILD_TESTS AND CRYPTO_TEST_RNG)
+    set(CRYPTO_TESTRNG_OBJECTS ${CRYPTO_ALL_OBJECTS})
+    list(REMOVE_ITEM CRYPTO_TESTRNG_OBJECTS $<TARGET_OBJECTS:crypto_core>)
+    list(PREPEND CRYPTO_TESTRNG_OBJECTS $<TARGET_OBJECTS:crypto_core_testrng>)
+
+    add_library(crypto_core_testrng OBJECT ${CRYPTO_CORE_SOURCES})
+    target_include_directories(crypto_core_testrng PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/adapters
+        ${CRYPTO_COMPOSITION_INCLUDE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mlkem1024/mlkem_native
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
+        ${SNTRUP_ROOT}/src
+        ${SNTRUP_NIP}/glue)
+    target_compile_definitions(crypto_core_testrng PRIVATE
+        ${CRYPTO_ADAPTER_DEFINES}
+        CRYPTO_TEST_RNG)
+    target_compile_options(crypto_core_testrng PRIVATE ${CRYPTO_LIB_FLAGS})
+
+    add_library(crypto_testrng STATIC ${CRYPTO_TESTRNG_OBJECTS})
+    target_include_directories(crypto_testrng
+        PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    # Same system dependency the production static target propagates to its
+    # consumers: the RNG bridge calls BCryptGenRandom on Windows.
+    if(WIN32)
+        target_link_libraries(crypto_testrng PUBLIC bcrypt)
+    endif()
+    set_target_properties(crypto_testrng PROPERTIES
+        OUTPUT_NAME cryptolab_testrng
+        ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/static)
+endif()
+
+# ---------------------------------------------------------------------------
+# Install: static/shared libraries + the public header + the CMake package
+#
+# The export set carries both flavours under one package name, so a consumer
+# writes find_package(CryptoLab) and then links either CryptoLab::crypto
+# (static) or CryptoLab::crypto_shared, and gets the same registry either way.
+# EXPORT_NAME keeps the flavour distinction visible in the target name: the
+# in-tree names are crypto/crypto_shared, and the bare `crypto` would be a
+# confusing alias next to OpenSSL's. Nothing here changes what either library
+# contains, which symbols it exports, or the ABI — see the two gates at the end
+# of this file: check_install_sdk asserts the exact installed file set,
+# check_package_config builds throwaway consumers against the installed tree and
+# proves the shared one really imports the DLL and the static one really does
+# not.
+# ---------------------------------------------------------------------------
+set_target_properties(crypto PROPERTIES EXPORT_NAME crypto)
+set_target_properties(crypto_shared PROPERTIES EXPORT_NAME crypto_shared)
+
+# No INCLUDES DESTINATION here: the targets already carry the install-relative
+# include directory through INSTALL_INTERFACE, and adding it here too puts the
+# same path in CryptoLab::crypto twice.
+install(TARGETS crypto crypto_shared EXPORT CryptoLabTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES include/crypto.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+include(CMakePackageConfigHelpers)
+set(CRYPTO_CMAKE_INSTALL_DIR ${CMAKE_INSTALL_LIBDIR}/cmake/CryptoLab)
+configure_package_config_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CryptoLabConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/CryptoLabConfig.cmake
+    INSTALL_DESTINATION ${CRYPTO_CMAKE_INSTALL_DIR})
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/CryptoLabConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+install(EXPORT CryptoLabTargets
+    FILE CryptoLabTargets.cmake
+    NAMESPACE CryptoLab::
+    DESTINATION ${CRYPTO_CMAKE_INSTALL_DIR})
+install(FILES
+    ${CMAKE_CURRENT_BINARY_DIR}/CryptoLabConfig.cmake
+    ${CMAKE_CURRENT_BINARY_DIR}/CryptoLabConfigVersion.cmake
+    DESTINATION ${CRYPTO_CMAKE_INSTALL_DIR})
+
+# ---------------------------------------------------------------------------
+# Install: licenses and third-party notices (OQ-6, closes IA-015)
+#
+# An installed SDK must ship its own license, the third-party notices and the
+# original license text of every component actually linked into the installed
+# libraries. The PQ kernels are always part of the library; the Foundation
+# upstream sources are linked only when some enabled registry entry is served by
+# a Foundation component, and the notices follow that same switch -- shipping
+# them in a build with no Foundation code would over-claim. The layout mirrors
+# the source tree
+# (third-party/<root>/<component>/LICENSE), so a notice stays attributable to
+# its component without being rewritten. Test targets are never part of
+# install(), so no test or test-RNG artifact can enter the SDK; the
+# completeness gate (tests/check_install_sdk.py) asserts the exact file set.
+# ---------------------------------------------------------------------------
+install(FILES LICENSE THIRD_PARTY_NOTICES.md
+    DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY src/kernels/
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/kernels
+    FILES_MATCHING
+    PATTERN "LICENSE*" PATTERN "COPYING*")
+if(CRYPTO_HAS_FOUNDATION)
+    install(DIRECTORY src/foundation/upstream/
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/upstream
+        FILES_MATCHING
+        PATTERN "LICENSE*" PATTERN "COPYING*")
+endif()
+
+# License addenda (owner decision D4, 2026-12-08): CryptoLab-owned texts and
+# choice records, shipped WITHOUT touching any kernel or upstream tree. They
+# follow the registry composition like everything else: a record for a kernel that
+# this configuration does not link would describe an SDK that is not being shipped,
+# so each one is installed only when its kernel is (requirement 8 of the
+# composition change; tests/check_install_sdk.py derives the same set from
+# crypto_composition.json rather than from a second list).
+if("slh" IN_LIST CRYPTO_KERNELS_ENABLED)
+    install(FILES licenses/upstream/slhdsa-c/README.md
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/addenda/slhdsa-c)
+endif()
+if("sntrup" IN_LIST CRYPTO_KERNELS_ENABLED)
+    install(FILES licenses/upstream/sntrup1277/README.md
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/addenda/sntrup1277)
+endif()
+if(CRYPTO_COMPONENT_hacl)
+    install(DIRECTORY licenses/upstream/krml
+        DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/addenda)
+endif()
 
 # ---------------------------------------------------------------------------
 # Tests
@@ -735,11 +939,37 @@ if(CRYPTO_BUILD_TESTS)
     # --- Public-API functional tests (work in any configuration) ---
     add_executable(test_crypto tests/test_crypto.c)
     target_link_libraries(test_crypto PRIVATE crypto)
-    target_compile_definitions(test_crypto PRIVATE ${CRYPTO_FOUNDATION_DEFINE})
+    # The expected registry composition reaches the test through the generated
+    # header, so the assertions follow what was configured instead of a number
+    # written down in the test source.
+    target_include_directories(test_crypto PRIVATE ${CRYPTO_COMPOSITION_INCLUDE})
     target_compile_options(test_crypto PRIVATE ${CRYPTO_LIB_FLAGS})
     add_test(NAME test_crypto COMMAND test_crypto)
 
-    if(Threads_FOUND)
+    # The configuration and the shipped registry must be one fact, not two lists
+    # that happen to agree. Registered in every composition, minimal builds
+    # included: it asserts the agreement, not any particular set of algorithms.
+    add_executable(test_composition tests/test_composition.c)
+    target_link_libraries(test_composition PRIVATE crypto)
+    target_include_directories(test_composition PRIVATE ${CRYPTO_COMPOSITION_INCLUDE})
+    target_compile_options(test_composition PRIVATE ${CRYPTO_LIB_FLAGS})
+    add_test(NAME test_composition COMMAND test_composition)
+    set_tests_properties(test_composition PROPERTIES LABELS "api;infra;tier0")
+
+    # ABI v1.0.0 fixation. The layout of the public structures is part of the
+    # contract, so it is pinned in the source of a test rather than in a table a
+    # report can drift away from: the _Static_assert lines are checked by
+    # whichever compiler builds this target, which is how the GCC and Clang legs
+    # of the matrix each prove their structuring agrees, and the runtime half
+    # reads the shipped descriptors through literal byte offsets. Registered in
+    # every composition; it asserts a layout, not a set of algorithms.
+    add_executable(test_abi tests/test_abi.c)
+    target_link_libraries(test_abi PRIVATE crypto)
+    target_compile_options(test_abi PRIVATE ${CRYPTO_LIB_FLAGS})
+    add_test(NAME test_abi COMMAND test_abi)
+    set_tests_properties(test_abi PROPERTIES LABELS "api;infra;tier0")
+
+    if(Threads_FOUND AND CRYPTO_SUITE_test_threads)
         add_executable(test_threads tests/test_threads.c)
         target_link_libraries(test_threads PRIVATE crypto Threads::Threads)
         target_compile_options(test_threads PRIVATE ${CRYPTO_LIB_FLAGS})
@@ -748,52 +978,82 @@ if(CRYPTO_BUILD_TESTS)
 
     # --- Upstream KAT tests: link kernel objects directly, provide the RNG
     # bridge in the test TU (system RNG is never exercised) ---
-    add_executable(test_kat_mlkem tests/test_kat_mlkem.c)
-    target_sources(test_kat_mlkem PRIVATE $<TARGET_OBJECTS:crypto_kernel_mlkem>)
-    target_include_directories(test_kat_mlkem PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mlkem1024/mlkem_native
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/mlkem1024)
-    target_compile_definitions(test_kat_mlkem PRIVATE
-        MLK_CONFIG_PARAMETER_SET=1024)
-    target_compile_options(test_kat_mlkem PRIVATE ${CRYPTO_LIB_FLAGS})
-    add_test(NAME test_kat_mlkem COMMAND test_kat_mlkem)
+    # Each suite is registered only when this composition contains the registry
+    # entry it drives; the requirement per suite is the one line it holds in
+    # cmake/CryptoComposition.cmake.
+    if(CRYPTO_SUITE_test_kat_mlkem)
+        add_executable(test_kat_mlkem tests/test_kat_mlkem.c)
+        target_sources(test_kat_mlkem PRIVATE $<TARGET_OBJECTS:crypto_kernel_mlkem>)
+        target_include_directories(test_kat_mlkem PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mlkem1024/mlkem_native
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/mlkem1024)
+        target_compile_definitions(test_kat_mlkem PRIVATE
+            MLK_CONFIG_PARAMETER_SET=1024)
+        target_compile_options(test_kat_mlkem PRIVATE ${CRYPTO_LIB_FLAGS})
+        add_test(NAME test_kat_mlkem COMMAND test_kat_mlkem)
+    endif()
 
-    add_executable(test_kat_mldsa
-        tests/test_kat_mldsa.c
-        tests/data/mldsa87/notrandombytes.c)
-    target_sources(test_kat_mldsa PRIVATE $<TARGET_OBJECTS:crypto_kernel_mldsa>)
-    target_include_directories(test_kat_mldsa PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa/src
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/mldsa87)
-    target_compile_definitions(test_kat_mldsa PRIVATE
-        MLD_CONFIG_PARAMETER_SET=87
-        MLD_CONFIG_NAMESPACE_PREFIX=mld)
-    target_compile_options(test_kat_mldsa PRIVATE ${CRYPTO_LIB_FLAGS})
-    add_test(NAME test_kat_mldsa COMMAND test_kat_mldsa)
+    if(CRYPTO_SUITE_test_kat_mldsa)
+        add_executable(test_kat_mldsa
+            tests/test_kat_mldsa.c
+            tests/data/mldsa87/notrandombytes.c)
+        target_sources(test_kat_mldsa PRIVATE $<TARGET_OBJECTS:crypto_kernel_mldsa>)
+        target_include_directories(test_kat_mldsa PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/mldsa87/mldsa/src
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/mldsa87)
+        target_compile_definitions(test_kat_mldsa PRIVATE
+            MLD_CONFIG_PARAMETER_SET=87
+            MLD_CONFIG_NAMESPACE_PREFIX=mld)
+        target_compile_options(test_kat_mldsa PRIVATE ${CRYPTO_LIB_FLAGS})
+        add_test(NAME test_kat_mldsa COMMAND test_kat_mldsa)
+    endif()
 
     # SLH-DSA-SHA2-256f: the vectors carry their own seeds and rho, so this KAT
     # needs no RNG bridge at all; slh_keygen() is driven by a staged byte source
     # inside the test TU.
-    add_executable(test_kat_slhdsa tests/test_kat_slhdsa.c)
-    target_sources(test_kat_slhdsa PRIVATE $<TARGET_OBJECTS:crypto_kernel_slh>)
-    target_include_directories(test_kat_slhdsa PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
-        ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/slh-dsa-sha2-256f)
-    target_compile_options(test_kat_slhdsa PRIVATE ${CRYPTO_LIB_FLAGS})
-    add_test(NAME test_kat_slhdsa COMMAND test_kat_slhdsa)
+    if(CRYPTO_SUITE_test_kat_slhdsa)
+        add_executable(test_kat_slhdsa tests/test_kat_slhdsa.c)
+        target_sources(test_kat_slhdsa PRIVATE $<TARGET_OBJECTS:crypto_kernel_slh>)
+        target_include_directories(test_kat_slhdsa PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src/kernels/slh-dsa-sha2-256f/slhdsa-c
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/slh-dsa-sha2-256f)
+        target_compile_options(test_kat_slhdsa PRIVATE ${CRYPTO_LIB_FLAGS})
+        add_test(NAME test_kat_slhdsa COMMAND test_kat_slhdsa)
+    endif()
+
+    # OQ-1: the public sign/verify path is Pure FIPS 205 (empty context).
+    # This suite drives the production library against the NIST external/pure
+    # vectors and proves the negative cross-verification: official
+    # internal-mode signatures of the same key and message are rejected, and
+    # no fallback exists. Links production crypto only, no test-RNG hooks.
+    if(CRYPTO_SUITE_test_slh_pure)
+        add_executable(test_slh_pure tests/test_slh_pure.c)
+        target_link_libraries(test_slh_pure PRIVATE crypto)
+        target_include_directories(test_slh_pure PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/slh-dsa-sha2-256f)
+        target_compile_options(test_slh_pure PRIVATE ${CRYPTO_LIB_FLAGS})
+        add_test(NAME test_slh_pure COMMAND test_slh_pure)
+    endif()
 
     # --- RNG fault injection + differential equivalence (test-RNG builds) ---
-    if(CRYPTO_TEST_RNG)
+    # These three suites link the test-RNG archive (OQ-7), not the production
+    # library: the hooks they drive exist only in crypto_core_testrng objects.
+    # The CRYPTO_TEST_RNG define on the test TU itself only selects the hook
+    # declarations in src/random.h; the harness is not a shipped artifact.
+    if(CRYPTO_TEST_RNG AND CRYPTO_SUITE_test_rng_fail)
         add_executable(test_rng_fail tests/test_rng_fail.c)
-        target_link_libraries(test_rng_fail PRIVATE crypto)
+        target_link_libraries(test_rng_fail PRIVATE crypto_testrng)
         target_include_directories(test_rng_fail PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_definitions(test_rng_fail PRIVATE CRYPTO_TEST_RNG)
         target_compile_options(test_rng_fail PRIVATE ${CRYPTO_LIB_FLAGS})
         add_test(NAME test_rng_fail COMMAND test_rng_fail)
+    endif()
 
+    if(CRYPTO_TEST_RNG AND CRYPTO_SUITE_test_differential)
         add_executable(test_differential tests/test_differential.c)
-        target_link_libraries(test_differential PRIVATE crypto)
+        target_link_libraries(test_differential PRIVATE crypto_testrng)
         target_include_directories(test_differential PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}/src
             ${CMAKE_CURRENT_SOURCE_DIR}/tests/data)
@@ -803,7 +1063,7 @@ if(CRYPTO_BUILD_TESTS)
     endif()
 
     # --- Foundation: own-code unit tests (no upstream involved) ---
-    if(CRYPTO_FOUNDATION)
+    if(CRYPTO_HAS_FOUNDATION)
         add_executable(test_cf_util tests/foundation/test_cf_util.c)
         target_sources(test_cf_util PRIVATE
             $<TARGET_OBJECTS:crypto_foundation_common>)
@@ -816,29 +1076,40 @@ if(CRYPTO_BUILD_TESTS)
 
         # Group I: system-rng as a public registry entry. Links the library,
         # because the descriptor under test is the one crypto_get_alg returns.
-        add_executable(test_foundation_rng tests/foundation/test_foundation_rng.c)
-        target_link_libraries(test_foundation_rng PRIVATE crypto)
-        target_include_directories(test_foundation_rng PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/src)
-        if(CRYPTO_TEST_RNG)
-            target_compile_definitions(test_foundation_rng PRIVATE CRYPTO_TEST_RNG)
+        # With the test RNG enabled it links the test-RNG archive instead
+        # (OQ-7): the hooks it drives exist only there.
+        if(CRYPTO_SUITE_test_foundation_rng)
+            add_executable(test_foundation_rng tests/foundation/test_foundation_rng.c)
+            target_include_directories(test_foundation_rng PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            if(CRYPTO_TEST_RNG)
+                target_link_libraries(test_foundation_rng PRIVATE crypto_testrng)
+                target_compile_definitions(test_foundation_rng PRIVATE CRYPTO_TEST_RNG)
+            else()
+                target_link_libraries(test_foundation_rng PRIVATE crypto)
+            endif()
+            target_compile_options(test_foundation_rng PRIVATE
+                ${CRYPTO_FOUNDATION_FLAGS})
+            add_test(NAME test_foundation_rng COMMAND test_foundation_rng)
+            set_tests_properties(test_foundation_rng PROPERTIES
+                LABELS "foundation;rng;tier0;tier1")
         endif()
-        target_compile_options(test_foundation_rng PRIVATE
-            ${CRYPTO_FOUNDATION_FLAGS})
-        add_test(NAME test_foundation_rng COMMAND test_foundation_rng)
-        set_tests_properties(test_foundation_rng PROPERTIES
-            LABELS "foundation;rng;tier0;tier1")
 
         # Component suites. Each one drives its descriptors through
         # crypto_get_alg, so what is tested is the registry surface, not a
-        # private entry point.
+        # private entry point. A suite is registered only when this composition
+        # still contains the entries it drives.
         foreach(cf_suite blake argon2 ascon aegis aes xkcp hacl_hash hacl_stream hacl_keccak xxhash rapidhash crc libsodium)
+            if(NOT CRYPTO_SUITE_test_foundation_${cf_suite})
+                continue()
+            endif()
             add_executable(test_foundation_${cf_suite}
                 tests/foundation/test_${cf_suite}.c)
             target_link_libraries(test_foundation_${cf_suite} PRIVATE crypto)
             target_include_directories(test_foundation_${cf_suite} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/src
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation
+                ${CRYPTO_COMPOSITION_INCLUDE}
                 ${CRYPTO_FOUNDATION_WRAPPER_INCLUDES}
                 ${CRYPTO_FOUNDATION_DATA_INCLUDES})
             target_compile_options(test_foundation_${cf_suite} PRIVATE
@@ -849,13 +1120,61 @@ if(CRYPTO_BUILD_TESTS)
                 LABELS "foundation;${cf_suite};tier1")
         endforeach()
 
+        # IA-003: one registry-wide refusal-semantics probe. It walks every ID
+        # crypto_get_algorithms reports and drives each descriptor the way a
+        # generic caller would, so the "a refusal writes nothing" half and the
+        # "an authentication failure zeroizes" half of include/crypto.h are both
+        # asserted against the shipped registry instead of against one component
+        # suite at a time.
+        add_executable(test_foundation_refusal
+            tests/foundation/test_refusal_semantics.c)
+        target_link_libraries(test_foundation_refusal PRIVATE crypto)
+        target_include_directories(test_foundation_refusal PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(test_foundation_refusal PRIVATE
+            ${CRYPTO_FOUNDATION_FLAGS})
+        add_test(NAME test_foundation_refusal
+                 COMMAND test_foundation_refusal)
+        set_tests_properties(test_foundation_refusal PROPERTIES
+            LABELS "foundation;semantics;tier1")
+
+        # IA-002: one registry-wide capability probe. The static half of the
+        # same invariant lives in test_crypto.c's capability_consistency(); this
+        # one asks the library instead of the descriptor, because the finding
+        # was a capability bit that disagreed with what the operation accepts.
+        # It walks all IDs, so a metadata edit in one component is caught even
+        # when that component's own suite does not look at the bit. Since the
+        # 208-byte descriptor the owner approved carries parameter tables, it
+        # also sweeps every table row at its own edges through the call the row
+        # names, which is the behaviour half of "the tables match the contracts
+        # of all 62 algorithms".
+        add_executable(test_foundation_capabilities
+            tests/foundation/test_capabilities.c)
+        target_link_libraries(test_foundation_capabilities PRIVATE crypto)
+        target_include_directories(test_foundation_capabilities PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(test_foundation_capabilities PRIVATE
+            ${CRYPTO_FOUNDATION_FLAGS})
+        add_test(NAME test_foundation_capabilities
+                 COMMAND test_foundation_capabilities)
+        # The capability probe also sweeps every row of the parameter tables
+        # against what the library accepts, so --selftest proves that sweep
+        # detects a row that lies rather than merely running it.
+        add_test(NAME test_foundation_capabilities_selftest
+                 COMMAND test_foundation_capabilities --selftest)
+        set_tests_properties(test_foundation_capabilities
+                             test_foundation_capabilities_selftest
+            PROPERTIES LABELS "foundation;semantics;tier1")
+
         # RD-8: test_crc.c includes XZ's byte-identical crc64_table_le.h so all
         # 1024 shipped words are compared with the provenance copy of the
         # upstream table. The file lives in the test tree, so this pulls in no
         # library dependency; the ORACLE-SYMBOL rule in check_static_link.py
         # keeps lzma_crc64_table out of every shipped object.
-        target_include_directories(test_foundation_crc PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/xz-crc64)
+        if(CRYPTO_SUITE_test_foundation_crc)
+            target_include_directories(test_foundation_crc PRIVATE
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/xz-crc64)
+        endif()
 
         # RD-7: the frozen CRC tables have a stated derivation, and this gate
         # re-runs it. gen_crc_tables.py in check mode re-derives every word from
@@ -865,7 +1184,7 @@ if(CRYPTO_BUILD_TESTS)
         # script also self-tests the published check values of all three
         # algorithms and compares the CRC-64/XZ slice words with the pinned
         # upstream header.
-        if(Python3_Interpreter_FOUND)
+        if(Python3_Interpreter_FOUND AND CRYPTO_COMPONENT_crc)
             add_test(NAME check_crc_tables
                 COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/crc/gen_crc_tables.py
@@ -883,7 +1202,7 @@ if(CRYPTO_BUILD_TESTS)
         # verification failed" marker or shorten a field has to make the parser
         # refuse, and a control whose anchor is gone counts as a failure, so a
         # reworded RFC cannot pass by doing nothing.
-        if(Python3_Interpreter_FOUND)
+        if(Python3_Interpreter_FOUND AND CRYPTO_COMPONENT_aegis)
             add_test(NAME check_aegis_vectors
                 COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/aegis/gen_aegis_vectors.py
@@ -907,7 +1226,7 @@ if(CRYPTO_BUILD_TESTS)
         # keystream advanced exactly one 64-byte block. The second case runs the
         # negative controls, where a mutation with a missing anchor counts as a
         # failure, so a reworded draft cannot pass by doing nothing.
-        if(Python3_Interpreter_FOUND)
+        if(Python3_Interpreter_FOUND AND CRYPTO_COMPONENT_libsodium)
             add_test(NAME check_libsodium_vectors
                 COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/foundation/data/libsodium/gen_xchacha_vectors.py
@@ -931,7 +1250,7 @@ if(CRYPTO_BUILD_TESTS)
         # upstream file is compiled with the upstream flag set (D-8 revised: the
         # oracle keeps its own dialect, tabs and // comments included); the
         # shim check.h is CryptoLab-authored and sits in the same include dir.
-        if(CRYPTO_TEST_ORACLE_XZ_CRC64)
+        if(CRYPTO_TEST_ORACLE_XZ_CRC64 AND CRYPTO_SUITE_test_oracle_xz_crc64)
             add_library(crypto_oracle_xz_crc64 OBJECT
                 tests/oracle/xz-crc64/crc64_small.c)
             target_include_directories(crypto_oracle_xz_crc64 PRIVATE
@@ -964,7 +1283,9 @@ if(CRYPTO_BUILD_TESTS)
         # artifact. Upstream flags apply to the imported sources (D-8 revised:
         # the oracle keeps its own dialect), the strict Foundation flags to the
         # CryptoLab-authored test file.
-        if(CRYPTO_TEST_ORACLE_MONOCYPHER)
+        if(CRYPTO_TEST_ORACLE_MONOCYPHER
+           AND (CRYPTO_SUITE_test_oracle_monocypher
+                OR CRYPTO_SUITE_test_oracle_libsodium_xchacha))
             add_library(crypto_oracle_monocypher OBJECT
                 tests/oracle/monocypher/monocypher.c
                 tests/oracle/monocypher/monocypher-ed25519.c)
@@ -973,6 +1294,7 @@ if(CRYPTO_BUILD_TESTS)
             target_compile_options(crypto_oracle_monocypher PRIVATE
                 ${CRYPTO_FOUNDATION_UPSTREAM_FLAGS})
 
+            if(CRYPTO_SUITE_test_oracle_monocypher)
             add_executable(test_oracle_monocypher
                 tests/foundation/test_oracle_monocypher.c)
             target_link_libraries(test_oracle_monocypher PRIVATE crypto)
@@ -987,12 +1309,14 @@ if(CRYPTO_BUILD_TESTS)
             set_tests_properties(test_oracle_monocypher PROPERTIES
                 LABELS "foundation;oracle;monocypher;tier1"
                 TIMEOUT 600)
+            endif()
 
             # RD-6: the same Monocypher objects drive the XChaCha differential for
             # the two libsodium registry entries. Separate executable on purpose --
             # the AEGIS/BLAKE/ChaCha matrix above is pinned by its own manifest
             # rows, and the XChaCha suite needs the generated libsodium vectors on
             # the include path.
+            if(CRYPTO_SUITE_test_oracle_libsodium_xchacha)
             add_executable(test_oracle_libsodium_xchacha
                 tests/foundation/test_oracle_libsodium_xchacha.c)
             target_link_libraries(test_oracle_libsodium_xchacha PRIVATE crypto)
@@ -1010,6 +1334,7 @@ if(CRYPTO_BUILD_TESTS)
             set_tests_properties(test_oracle_libsodium_xchacha PROPERTIES
                 LABELS "foundation;oracle;libsodium;tier1"
                 TIMEOUT 600)
+            endif()
         endif()
 
         # RD-5 owner requirement 5 (D-3): libsodium's own soft AEGIS-256 backend as
@@ -1021,7 +1346,8 @@ if(CRYPTO_BUILD_TESTS)
         # The sources are verbatim, so the include flags reproduce upstream's own
         # layout rather than flattening the tree; CONFIGURED=1 only silences the
         # #warning in sodium/private/common.h:13 and selects no code.
-        if(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS)
+        if(CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS
+           AND CRYPTO_SUITE_test_oracle_libsodium_aegis)
             set(CRYPTO_ORACLE_LIBSODIUM_ROOT
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/oracle/libsodium-aegis/src/libsodium)
             add_library(crypto_oracle_libsodium_aegis OBJECT
@@ -1064,16 +1390,31 @@ if(CRYPTO_BUILD_TESTS)
     #   ctest -L pq                       the post-quantum suite
     #   ctest -L foundation               the Foundation suite
     #   ctest -L foundation -L tier2      Foundation heavy validation
+    # Labels are attached to the suites that were registered in this
+    # configuration; if(TEST) reads the CTest registry itself, so a suite that
+    # the composition left out needs no second condition here.
     set_tests_properties(test_crypto PROPERTIES LABELS "pq;api;tier0;tier1")
-    set_tests_properties(test_kat_mlkem PROPERTIES LABELS "pq;mlkem1024;tier1")
-    set_tests_properties(test_kat_mldsa PROPERTIES LABELS "pq;mldsa87;tier1")
-    set_tests_properties(test_kat_slhdsa PROPERTIES
-        LABELS "pq;slh-dsa-sha2-256f;tier1")
-    if(Threads_FOUND)
+    if(TEST test_kat_mlkem)
+        set_tests_properties(test_kat_mlkem PROPERTIES LABELS "pq;mlkem1024;tier1")
+    endif()
+    if(TEST test_kat_mldsa)
+        set_tests_properties(test_kat_mldsa PROPERTIES LABELS "pq;mldsa87;tier1")
+    endif()
+    if(TEST test_kat_slhdsa)
+        set_tests_properties(test_kat_slhdsa PROPERTIES
+            LABELS "pq;slh-dsa-sha2-256f;tier1")
+    endif()
+    if(TEST test_slh_pure)
+        set_tests_properties(test_slh_pure PROPERTIES
+            LABELS "pq;slh-dsa-sha2-256f;api;tier1")
+    endif()
+    if(TEST test_threads)
         set_tests_properties(test_threads PROPERTIES LABELS "pq;tier1")
     endif()
-    if(CRYPTO_TEST_RNG)
+    if(TEST test_rng_fail)
         set_tests_properties(test_rng_fail PROPERTIES LABELS "pq;rng;tier1")
+    endif()
+    if(TEST test_differential)
         set_tests_properties(test_differential PROPERTIES
             LABELS "pq;diff;tier1;tier2")
     endif()
@@ -1149,6 +1490,38 @@ if(CRYPTO_BUILD_TESTS)
         set_tests_properties(check_portability check_portability_selftest
             PROPERTIES LABELS "infra;tier0")
 
+        # OQ-6 / IA-015: the installed SDK must be complete -- own license,
+        # third-party notices, the original license text of every component
+        # actually linked -- and must contain nothing else. The gate installs
+        # this build tree into a fresh temp prefix twice and asserts the
+        # exact file set; see tests/check_install_sdk.py.
+        add_test(NAME check_install_sdk
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_install_sdk.py
+                    --build-dir ${CMAKE_BINARY_DIR}
+                    --cmake ${CMAKE_COMMAND})
+        set_tests_properties(check_install_sdk PROPERTIES LABELS "infra;tier0")
+
+        # The package files must do their job from the installed tree, not just
+        # exist in it: this gate installs the build, then configures, builds and
+        # runs a throwaway consumer against each flavour and compares the
+        # registry count the consumer prints with the count this build recorded.
+        # The selftest deletes CryptoLabConfig.cmake from a copy of the prefix
+        # and requires the consumer configure to fail, so a broken find_package
+        # path cannot read as a pass. See tests/check_package_config.py.
+        add_test(NAME check_package_config
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_package_config.py
+                    --build-dir ${CMAKE_BINARY_DIR}
+                    --cmake ${CMAKE_COMMAND} ${CRYPTO_PORT_OBJDUMP})
+        add_test(NAME check_package_config_selftest
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_package_config.py
+                    --build-dir ${CMAKE_BINARY_DIR}
+                    --cmake ${CMAKE_COMMAND} ${CRYPTO_PORT_OBJDUMP} --selftest)
+        set_tests_properties(check_package_config check_package_config_selftest
+            PROPERTIES LABELS "infra;tier0")
+
         # Negative controls: the property checkers must FAIL on crafted
         # malformed/synthetic objects (unknown format, forbidden symbol,
         # mutable global) and PASS on clean ones.
@@ -1187,7 +1560,7 @@ if(CRYPTO_BUILD_TESTS)
                     --selftest)
         set_tests_properties(check_static_link check_static_link_selftest
             PROPERTIES LABELS "infra;tier0")
-        if(CRYPTO_FOUNDATION)
+        if(CRYPTO_HAS_FOUNDATION)
             add_test(NAME verify_foundation
                 COMMAND ${Python3_EXECUTABLE}
                         ${CMAKE_CURRENT_SOURCE_DIR}/tests/verify_foundation.py
@@ -1196,18 +1569,51 @@ if(CRYPTO_BUILD_TESTS)
                 LABELS "foundation;infra;tier0")
         endif()
 
-        if(NOT CRYPTO_TEST_RNG)
-            add_test(NAME check_globals
+        # OQ-7: check_globals and check_exports run in EVERY configuration,
+        # including test-RNG builds. The production objects are clean in all of
+        # them (crypto_core never carries CRYPTO_TEST_RNG), so the production
+        # surface is audited unconditionally; the sanctioned test-RNG state in
+        # crypto_core_testrng objects is excused only by the exact-symbol,
+        # exact-target allowlist that tests/test_rng_allowlist.json pins, never
+        # by a prefix or a whole translation unit.
+        add_test(NAME check_globals
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals.py
+                    ${CRYPTO_OBJECT_ROOT}
+                    --allowlist ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rng_allowlist.json)
+        if(WIN32 OR UNIX)
+            add_test(NAME check_exports
                 COMMAND ${Python3_EXECUTABLE}
-                        ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals.py
-                        ${CRYPTO_OBJECT_ROOT})
-            if(WIN32 OR UNIX)
-                add_test(NAME check_exports
-                    COMMAND ${Python3_EXECUTABLE}
-                            ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_exports.py
-                            $<TARGET_FILE:crypto_shared>)
-            endif()
+                        ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_exports.py
+                        $<TARGET_FILE:crypto_shared>)
         endif()
+
+        # OQ-7: mechanical test-RNG isolation. Reads the build's own records
+        # (compile database, CMake cache, install scripts) and the shipped
+        # artifacts themselves (static archive, shared library) and asserts
+        # that no test-RNG hook or state reaches a production-named artifact,
+        # that compile definitions went to the right object set, and that the
+        # sanctioned twin (static/libcryptolab_testrng.a) carries the hooks in
+        # test-RNG builds without being installable. See
+        # tests/check_test_rng_isolation.py.
+        add_test(NAME check_test_rng_isolation
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_test_rng_isolation.py
+                    --build-dir ${CMAKE_BINARY_DIR})
+        set_tests_properties(check_test_rng_isolation
+            PROPERTIES LABELS "infra;tier0")
+
+        # OQ-8 variant C+: the conditional stack-bound proof mechanism must
+        # fail loudly whenever any premise behind a CONTRACT_BOUNDED root is
+        # violated. Controls are isolated staged trees plus real compiled
+        # -fstack-usage kind fixtures; the library sources are never touched.
+        # See tests/test_stack_bound_negative.py and STACK-BOUND-PROOF-MODEL.md.
+        add_test(NAME stack_bound_controls
+            COMMAND ${Python3_EXECUTABLE}
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stack_bound_negative.py
+                    --compiler ${CMAKE_C_COMPILER})
+        set_tests_properties(stack_bound_controls
+            PROPERTIES LABELS "infra;tier0")
 
         if(CRYPTO_STACK_USAGE)
             add_test(NAME stack_analysis
@@ -1222,36 +1628,45 @@ if(CRYPTO_BUILD_TESTS)
         set_tests_properties(verify_sha256 check_noalloc check_infra_negative
                              check_kernel_integrity
                              check_kernel_integrity_selftest
+                             check_globals check_test_rng_isolation
+                             stack_bound_controls
             PROPERTIES LABELS "infra;tier0")
-        if(NOT CRYPTO_TEST_RNG)
-            set_tests_properties(check_globals PROPERTIES LABELS "infra;tier0")
-            if(WIN32 OR UNIX)
-                set_tests_properties(check_exports PROPERTIES
-                    LABELS "infra;tier0")
-            endif()
+        if(WIN32 OR UNIX)
+            set_tests_properties(check_exports PROPERTIES
+                LABELS "infra;tier0")
         endif()
 
         # Per-test timeouts: a hanging test (e.g. a kernel retry-loop
         # regression) must fail the suite instead of blocking forever.
         set(CRYPTO_TIMEOUT_TESTS
             test_crypto test_kat_mlkem test_kat_mldsa test_kat_slhdsa
+            test_slh_pure
             verify_sha256 check_noalloc check_infra_negative
             check_portability check_portability_selftest
-            check_kernel_integrity check_kernel_integrity_selftest)
+            check_kernel_integrity check_kernel_integrity_selftest
+            check_globals check_test_rng_isolation
+            stack_bound_controls)
         if(Threads_FOUND)
             list(APPEND CRYPTO_TIMEOUT_TESTS test_threads)
         endif()
         if(CRYPTO_TEST_RNG)
             list(APPEND CRYPTO_TIMEOUT_TESTS test_rng_fail test_differential)
-        else()
-            list(APPEND CRYPTO_TIMEOUT_TESTS check_globals)
-            if(WIN32 OR UNIX)
-                list(APPEND CRYPTO_TIMEOUT_TESTS check_exports)
-            endif()
+        endif()
+        if(WIN32 OR UNIX)
+            list(APPEND CRYPTO_TIMEOUT_TESTS check_exports)
         endif()
         if(CRYPTO_STACK_USAGE)
             list(APPEND CRYPTO_TIMEOUT_TESTS stack_analysis)
         endif()
-        set_tests_properties(${CRYPTO_TIMEOUT_TESTS} PROPERTIES TIMEOUT 600)
+        # Timeouts are attached to the suites this configuration registered; a
+        # suite the composition left out has nothing to time out, and naming it
+        # here would be a second list to keep in sync.
+        set(_crypto_timeout_present "")
+        foreach(t IN LISTS CRYPTO_TIMEOUT_TESTS)
+            if(TEST ${t})
+                list(APPEND _crypto_timeout_present ${t})
+            endif()
+        endforeach()
+        set_tests_properties(${_crypto_timeout_present} PROPERTIES TIMEOUT 600)
     endif()
 endif()

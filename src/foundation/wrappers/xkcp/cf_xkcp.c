@@ -254,8 +254,10 @@ static int cf_xkcp_cshake_squeeze(void *ctx, uint32_t magic, int variant,
         return CRYPTO_ERR_INVALID_ARG;
     if (c->magic != magic)
         return CRYPTO_ERR_CONTEXT;
+    /* OQ-3: nothing requested — no output, no stream advance, no phase
+     * change; the context and NULL checks above still apply. */
     if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+        return CRYPTO_OK;
     if (out_len > CF_XKCP_MAX_BYTES || cf_xkcp_to_bits(out_len, &bits) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(ctx, CF_XKCP_CSHAKE_CTX_SIZE, out, out_len))
@@ -315,8 +317,6 @@ static int cf_xkcp_cshake_oneshot(uint8_t *out, size_t out_len,
         cf_check_input(name, name_len) != 0 ||
         cf_check_input(suffix, suffix_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
-    if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (in_len > CF_XKCP_MAX_BYTES || out_len > CF_XKCP_MAX_BYTES ||
         name_len > CF_XKCP_MAX_BYTES || suffix_len > CF_XKCP_MAX_BYTES)
         return CRYPTO_ERR_INVALID_ARG;
@@ -329,6 +329,10 @@ static int cf_xkcp_cshake_oneshot(uint8_t *out, size_t out_len,
         cf_spans_overlap(out, out_len, name, name_len) ||
         cf_spans_overlap(out, out_len, suffix, suffix_len))
         return CRYPTO_ERR_INVALID_ARG;
+    /* OQ-3: a zero-length request is valid and writes nothing, but it must
+     * not skip the parameter checks above. */
+    if (out_len == 0u)
+        return CRYPTO_OK;
 
     /* The instance is wrapper-owned stack memory rather than the upstream
      * one-shot's own frame, so the intermediate sponge state is scrubbed here. */
@@ -429,8 +433,12 @@ static int cf_xkcp_ts_init(void *ctx, uint32_t magic, int variant,
     } else {
         return CRYPTO_ERR_INVALID_ARG; /* D is exactly one byte */
     }
-    if (d == 0u)
-        return CRYPTO_ERR_INVALID_ARG; /* no delimiter is not domain separation */
+    /* RFC 9861 2: D is 0x01..0x7F. Upstream absorbs D raw and completes the
+     * pad with a separate 0x80 byte (KeccakSponge.inc SpongeAbsorbLastFewBits),
+     * so a high bit in D merges with the first padding bit and 0 is the
+     * all-zero delimiter; neither is a TurboSHAKE domain. */
+    if (d == 0u || d > 0x7Fu)
+        return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(ctx, CF_XKCP_TURBOSHAKE_CTX_SIZE, suffix, suffix_len))
         return CRYPTO_ERR_INVALID_ARG;
 
@@ -496,8 +504,10 @@ static int cf_xkcp_ts_squeeze(void *ctx, uint32_t magic, int variant,
         return CRYPTO_ERR_INVALID_ARG;
     if (c->magic != magic)
         return CRYPTO_ERR_CONTEXT;
+    /* OQ-3: nothing requested — no output, no stream advance, no phase
+     * change; the context and NULL checks above still apply. */
     if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+        return CRYPTO_OK;
     if (cf_spans_overlap(ctx, CF_XKCP_TURBOSHAKE_CTX_SIZE, out, out_len))
         return CRYPTO_ERR_INVALID_ARG;
     if (c->phase == CF_XKCP_PHASE_ABSORBING) {
@@ -533,20 +543,38 @@ static int cf_xkcp_ts_oneshot(uint8_t *out, size_t out_len, const uint8_t *in,
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_check_input(in, in_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
-    if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    if (d == 0u)
+    /* Same range as the streaming init: RFC 9861 2 restricts D to 0x01..0x7F;
+     * upstream absorbs D raw, so 0x80 and above would merge the domain with
+     * the first padding bit. */
+    if (d == 0u || d > 0x7Fu)
         return CRYPTO_ERR_INVALID_ARG;
     if (cf_spans_overlap(out, out_len, in, in_len))
         return CRYPTO_ERR_INVALID_ARG;
+    /* OQ-3: a zero-length request is valid and writes nothing, but it must
+     * not skip the parameter checks above. */
+    if (out_len == 0u)
+        return CRYPTO_OK;
 
+    /* The instance is wrapper-owned stack memory rather than the upstream
+     * one-shot's own frame: TurboSHAKE() declares its TurboSHAKE_Instance
+     * locally and returns without scrubbing it, so going through it would leave
+     * the sponge state - derived from the input - in a stack frame nobody owns.
+     * The four upstream calls below are the ones that convenience function makes
+     * itself, in its order, so the digest is unchanged; only the lifetime of the
+     * state differs. */
     cf_scrub(&c, sizeof c);
-    rc = TurboSHAKE((unsigned int)(variant == CF_XKCP_V128 ? 256 : 512), in,
-                    in_len, d, out, out_len);
+    rc = cf_xkcp_map(TurboSHAKE_Initialize(
+            &c.inst, (unsigned int)(variant == CF_XKCP_V128 ? 256 : 512)));
+    if (rc == CRYPTO_OK && in_len != 0u)
+        rc = cf_xkcp_map(TurboSHAKE_Absorb(&c.inst, in, in_len));
+    if (rc == CRYPTO_OK)
+        rc = cf_xkcp_map(TurboSHAKE_AbsorbDomainSeparationByte(&c.inst, d));
+    if (rc == CRYPTO_OK)
+        rc = cf_xkcp_map(TurboSHAKE_Squeeze(&c.inst, out, out_len));
     cf_scrub(&c, sizeof c);
-    if (rc != 0) {
+    if (rc != CRYPTO_OK) {
         cf_scrub(out, out_len);
-        return CRYPTO_ERR_INTERNAL;
+        return rc;
     }
     return CRYPTO_OK;
 }
@@ -694,8 +722,10 @@ static int cf_xkcp_kt_squeeze(void *ctx, uint32_t magic, int variant,
         return CRYPTO_ERR_INVALID_ARG;
     if (c->magic != magic)
         return CRYPTO_ERR_CONTEXT;
+    /* OQ-3: nothing requested — no output, no stream advance, no phase
+     * change; the context and NULL checks above still apply. */
     if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
+        return CRYPTO_OK;
     if (cf_spans_overlap(ctx, CF_XKCP_KT_CTX_SIZE, out, out_len))
         return CRYPTO_ERR_INVALID_ARG;
     if (c->phase == CF_XKCP_PHASE_ABSORBING) {
@@ -730,6 +760,7 @@ static int cf_xkcp_kt_reset(void *ctx, uint32_t magic, int variant) {
 static int cf_xkcp_kt_oneshot(uint8_t *out, size_t out_len, const uint8_t *in,
                               size_t in_len, int variant, const uint8_t *suffix,
                               size_t suffix_len) {
+    KangarooTwelve_Instance inst;
     int rc;
 
     if (out == NULL)
@@ -737,17 +768,32 @@ static int cf_xkcp_kt_oneshot(uint8_t *out, size_t out_len, const uint8_t *in,
     if (cf_check_input(in, in_len) != 0 ||
         cf_check_input(suffix, suffix_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
-    if (out_len == 0u)
-        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (cf_spans_overlap(out, out_len, in, in_len) ||
         cf_spans_overlap(out, out_len, suffix, suffix_len))
         return CRYPTO_ERR_INVALID_ARG;
+    /* OQ-3: a zero-length request is valid and writes nothing, but it must
+     * not skip the parameter checks above. */
+    if (out_len == 0u)
+        return CRYPTO_OK;
     /* The one-shot path hands C straight to the tree mode, so it is not
-     * bounded by the streaming buffer above. */
-    rc = variant == CF_XKCP_V128
-             ? KT128(in, in_len, out, out_len, suffix, suffix_len)
-             : KT256(in, in_len, out, out_len, suffix, suffix_len);
-    if (rc != 0) {
+     * bounded by the streaming buffer above.
+     *
+     * The instance is wrapper-owned stack memory rather than the upstream
+     * one-shot's own frame, exactly as in cf_xkcp_cshake_oneshot: KangarooTwelve()
+     * declares its KangarooTwelve_Instance locally and returns without scrubbing
+     * it, which would leave the final node and the chaining values - derived from
+     * the input - in a frame nobody owns. The three calls below are the ones that
+     * convenience function makes, in its order and with its arguments, so the
+     * result is unchanged; only the lifetime of the state differs. */
+    cf_scrub(&inst, sizeof inst);
+    rc = cf_xkcp_map(KangarooTwelve_Initialize(
+        &inst, variant == CF_XKCP_V128 ? 128 : 256, out_len));
+    if (rc == CRYPTO_OK && in_len != 0u)
+        rc = cf_xkcp_map(KangarooTwelve_Update(&inst, in, in_len));
+    if (rc == CRYPTO_OK)
+        rc = cf_xkcp_map(KangarooTwelve_Final(&inst, out, suffix, suffix_len));
+    cf_scrub(&inst, sizeof inst);
+    if (rc != CRYPTO_OK) {
         cf_scrub(out, out_len);
         return CRYPTO_ERR_INTERNAL;
     }

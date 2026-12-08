@@ -1,0 +1,117 @@
+[1/86] Building C object CMakeFiles/crypto_foundation_rng.dir/src/foundation/wrappers/rng/cf_rng.c.obj
+[2/86] Building C object CMakeFiles/crypto_foundation_ascon_own.dir/src/foundation/wrappers/ascon/cf_ascon.c.obj
+[3/86] Building C object CMakeFiles/crypto_foundation_siphash_own.dir/src/foundation/wrappers/siphash/cf_siphash.c.obj
+[4/86] Building C object CMakeFiles/crypto_foundation_blake3_own.dir/src/foundation/wrappers/blake3/cf_blake3.c.obj
+[5/86] Building C object CMakeFiles/crypto_foundation_aegis_own.dir/src/foundation/wrappers/aegis/cf_aegis.c.obj
+[6/86] Building C object CMakeFiles/crypto_foundation_blake2_own.dir/src/foundation/wrappers/blake2/cf_blake2.c.obj
+In function 'cf_b2_core_keyed_ctx_generate',
+    inlined from 'cf_b2_core_keyed_ctx_verify' at H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:373:10,
+    inlined from 'cf_blake2b_keyed_ctx_verify' at H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:457:12:
+H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:354:9: warning: 'expect' may be used uninitialized [-Wmaybe-uninitialized]
+  354 |     if (cf_spans_overlap(tag, tag_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:27:
+H:/code/Projects/CryptoLab/src/foundation/common/cf_util.h: In function 'cf_blake2b_keyed_ctx_verify':
+H:/code/Projects/CryptoLab/src/foundation/common/cf_util.h:72:5: note: by argument 1 of type 'const void *' to 'cf_spans_overlap' declared here
+   72 | int cf_spans_overlap(const void *a, size_t alen, const void *b, size_t blen);
+      |     ^~~~~~~~~~~~~~~~
+H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:369:13: note: 'expect' declared here
+  369 |     uint8_t expect[CF_BLAKE2B_OUT_MAX];
+      |             ^~~~~~
+In function 'cf_b2_core_keyed_ctx_generate',
+    inlined from 'cf_b2_core_keyed_ctx_verify' at H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:373:10,
+    inlined from 'cf_blake2s_keyed_ctx_verify' at H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:489:12:
+H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:354:9: warning: 'expect' may be used uninitialized [-Wmaybe-uninitialized]
+  354 |     if (cf_spans_overlap(tag, tag_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+H:/code/Projects/CryptoLab/src/foundation/common/cf_util.h: In function 'cf_blake2s_keyed_ctx_verify':
+H:/code/Projects/CryptoLab/src/foundation/common/cf_util.h:72:5: note: by argument 1 of type 'const void *' to 'cf_spans_overlap' declared here
+   72 | int cf_spans_overlap(const void *a, size_t alen, const void *b, size_t blen);
+      |     ^~~~~~~~~~~~~~~~
+H:/code/Projects/CryptoLab/src/foundation/wrappers/blake2/cf_blake2.c:369:13: note: 'expect' declared here
+  369 |     uint8_t expect[CF_BLAKE2B_OUT_MAX];
+      |             ^~~~~~
+[7/86] Building C object CMakeFiles/crypto_foundation_libsodium_own.dir/src/foundation/wrappers/libsodium/cf_libsodium.c.obj
+[8/86] Building C object CMakeFiles/crypto_foundation_argon2_own.dir/src/foundation/wrappers/argon2/cf_argon2.c.obj
+[9/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_stream.c.obj
+[10/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_kdf.c.obj
+[11/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_mac.c.obj
+[12/86] Building C object CMakeFiles/crypto_foundation_bearssl_own.dir/src/foundation/wrappers/bearssl/cf_bearssl.c.obj
+[13/86] Building C object CMakeFiles/crypto_core.dir/src/crypto.c.obj
+[14/86] Building C object CMakeFiles/crypto_foundation_crc_own.dir/src/foundation/wrappers/crc/cf_crc.c.obj
+[15/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_keccak.c.obj
+[16/86] Building C object CMakeFiles/crypto_core.dir/src/adapters/mldsa87.c.obj
+[17/86] Building C object CMakeFiles/crypto_foundation_rapidhash_own.dir/src/foundation/wrappers/rapidhash/cf_rapidhash.c.obj
+[18/86] Building C object CMakeFiles/crypto_foundation_xxhash_own.dir/src/foundation/wrappers/xxhash/cf_xxhash.c.obj
+[19/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_hash.c.obj
+[20/86] Building C object CMakeFiles/crypto_core.dir/src/adapters/slhdsa256f.c.obj
+[21/86] Building C object CMakeFiles/crypto_core.dir/src/adapters/mlkem1024.c.obj
+[22/86] Building C object CMakeFiles/crypto_foundation_hacl_own.dir/src/foundation/wrappers/hacl/cf_hacl_aead.c.obj
+[23/86] Building C object CMakeFiles/crypto_core.dir/src/adapters/sntrup1277.c.obj
+[24/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/adapters/mlkem1024.c.obj
+[25/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/adapters/mldsa87.c.obj
+[26/86] Building C object CMakeFiles/crypto_foundation_xkcp_own.dir/src/foundation/wrappers/xkcp/cf_xkcp.c.obj
+[27/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/crypto.c.obj
+[28/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/adapters/slhdsa256f.c.obj
+[29/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/adapters/sntrup1277.c.obj
+[30/86] Building C object CMakeFiles/test_threads.dir/tests/test_threads.c.obj
+[31/86] Building C object CMakeFiles/test_differential.dir/tests/test_differential.c.obj
+[32/86] Building C object CMakeFiles/test_rng_fail.dir/tests/test_rng_fail.c.obj
+[33/86] Building C object CMakeFiles/test_slh_pure.dir/tests/test_slh_pure.c.obj
+[34/86] Building C object CMakeFiles/test_foundation_rng.dir/tests/foundation/test_foundation_rng.c.obj
+H:/code/Projects/CryptoLab/tests/foundation/test_foundation_rng.c: In function 'fault_tests':
+H:/code/Projects/CryptoLab/tests/foundation/test_foundation_rng.c:132:23: warning: comparison of integer expressions of different signedness: 'int' and 'unsigned int' [-Wsign-compare]
+  132 |         for (i = 0; i < BUF; i++) {
+      |                       ^
+[35/86] Building C object CMakeFiles/test_kat_slhdsa.dir/tests/test_kat_slhdsa.c.obj
+[36/86] Building C object CMakeFiles/crypto_core.dir/src/random.c.obj
+[37/86] Building C object CMakeFiles/test_crypto.dir/tests/test_crypto.c.obj
+[38/86] Building C object CMakeFiles/test_foundation_argon2.dir/tests/foundation/test_argon2.c.obj
+[39/86] Building C object CMakeFiles/test_foundation_ascon.dir/tests/foundation/test_ascon.c.obj
+[40/86] Building C object CMakeFiles/crypto_core_testrng.dir/src/random.c.obj
+[41/86] Building C object CMakeFiles/test_foundation_blake.dir/tests/foundation/test_blake.c.obj
+[42/86] Building C object CMakeFiles/test_foundation_aegis.dir/tests/foundation/test_aegis.c.obj
+[43/86] Building C object CMakeFiles/test_foundation_aes.dir/tests/foundation/test_aes.c.obj
+[44/86] Building C object CMakeFiles/test_foundation_xxhash.dir/tests/foundation/test_xxhash.c.obj
+[45/86] Building C object CMakeFiles/test_foundation_rapidhash.dir/tests/foundation/test_rapidhash.c.obj
+[46/86] Building C object CMakeFiles/test_oracle_xz_crc64.dir/tests/foundation/test_oracle_xz_crc64.c.obj
+[47/86] Building C object CMakeFiles/test_foundation_xkcp.dir/tests/foundation/test_xkcp.c.obj
+[48/86] Building C object CMakeFiles/test_foundation_capabilities.dir/tests/foundation/test_capabilities.c.obj
+[49/86] Building C object CMakeFiles/test_foundation_crc.dir/tests/foundation/test_crc.c.obj
+[50/86] Building C object CMakeFiles/test_foundation_hacl_keccak.dir/tests/foundation/test_hacl_keccak.c.obj
+[51/86] Building C object CMakeFiles/test_foundation_hacl_hash.dir/tests/foundation/test_hacl_hash.c.obj
+[52/86] Building C object CMakeFiles/test_oracle_libsodium_xchacha.dir/tests/foundation/test_oracle_libsodium_xchacha.c.obj
+[53/86] Building C object CMakeFiles/test_foundation_libsodium.dir/tests/foundation/test_libsodium.c.obj
+[54/86] Building C object CMakeFiles/test_foundation_hacl_stream.dir/tests/foundation/test_hacl_stream.c.obj
+[55/86] Building C object CMakeFiles/test_oracle_libsodium_aegis.dir/tests/foundation/test_oracle_libsodium_aegis.c.obj
+[56/86] Linking C executable test_kat_slhdsa.exe
+[57/86] Building C object CMakeFiles/test_oracle_monocypher.dir/tests/foundation/test_oracle_monocypher.c.obj
+[58/86] Building C object CMakeFiles/test_foundation_refusal.dir/tests/foundation/test_refusal_semantics.c.obj
+[59/86] Linking C shared library shared\cryptolab.dll
+[60/86] Linking C static library static\libcryptolab.a
+[61/86] Linking C static library static\libcryptolab_testrng.a
+[62/86] Linking C executable test_foundation_blake.exe
+[63/86] Linking C executable test_crypto.exe
+[64/86] Linking C executable test_threads.exe
+[65/86] Linking C executable test_foundation_argon2.exe
+[66/86] Linking C executable test_slh_pure.exe
+[67/86] Linking C executable test_foundation_ascon.exe
+[68/86] Linking C executable test_foundation_aegis.exe
+[69/86] Linking C executable test_foundation_aes.exe
+[70/86] Linking C executable test_foundation_hacl_stream.exe
+[71/86] Linking C executable test_foundation_xkcp.exe
+[72/86] Linking C executable test_foundation_xxhash.exe
+[73/86] Linking C executable test_foundation_hacl_keccak.exe
+[74/86] Linking C executable test_foundation_hacl_hash.exe
+[75/86] Linking C executable test_rng_fail.exe
+[76/86] Linking C executable test_foundation_rng.exe
+[77/86] Linking C executable test_foundation_libsodium.exe
+[78/86] Linking C executable test_foundation_rapidhash.exe
+[79/86] Linking C executable test_differential.exe
+[80/86] Linking C executable test_foundation_crc.exe
+[81/86] Linking C executable test_foundation_refusal.exe
+[82/86] Linking C executable test_foundation_capabilities.exe
+[83/86] Linking C executable test_oracle_xz_crc64.exe
+[84/86] Linking C executable test_oracle_monocypher.exe
+[85/86] Linking C executable test_oracle_libsodium_xchacha.exe
+[86/86] Linking C executable test_oracle_libsodium_aegis.exe

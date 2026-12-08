@@ -34,7 +34,7 @@ sudo apt-get update && sudo apt-get install -y build-essential cmake ninja-build
 Что нужно для чего:
 
 - `build-essential` — `gcc` (ветка `gcc-*`) и `binutils`-`objdump`/`nm`;
-- `cmake` ≥ 3.20 и `ninja-build` — генератор в скрипте жёстко `-G Ninja`;
+- `cmake` ≥ 3.24 (`CMakeLists.txt:1`) и `ninja-build` — генератор в скрипте жёстко `-G Ninja`;
 - `python3` — все гейты (`tests/*.py`) написаны на чистом stdlib, зависимостей
   из pip нет;
 - `git` — **обязательно**: `tests/check_kernel_integrity.py` сверяет
@@ -125,7 +125,7 @@ gcc- и clang-деревом или между статикой и динамк�
 ### 3.1 Полный прогон (рекомендуемый основной результат)
 
 ```sh
-cd ~/cryptolab && CRYPTOLAB_REPO=~/cryptolab JOBS="$(nproc)" CTEST_TIMEOUT=900 sh scripts/verify_matrix.sh 2>&1 | tee matrix-full.log
+cd ~/cryptolab && CRYPTOLAB_REPO=~/cryptolab JOBS="$(nproc)" CTEST_TIMEOUT=900 sh scripts/verify_matrix.sh >matrix-full.log 2>&1; echo "MATRIX_RC=$?"
 ```
 
 Ожидаемый финал: строка `MATRIX_OK` и таблица, где все 8 `ctest rc=0` и две
@@ -136,13 +136,13 @@ cd ~/cryptolab && CRYPTOLAB_REPO=~/cryptolab JOBS="$(nproc)" CTEST_TIMEOUT=900 s
 ### 3.2 Быстрый срез (первая проверка окружения, ~2–3 мин)
 
 ```sh
-cd ~/cryptolab && CONFIGS="gcc-release clang-release gcc-debug clang-debug" JOBS="$(nproc)" sh scripts/verify_matrix.sh 2>&1 | tee matrix-quick.log
+cd ~/cryptolab && CONFIGS="gcc-release clang-release gcc-debug clang-debug" JOBS="$(nproc)" sh scripts/verify_matrix.sh >matrix-quick.log 2>&1; echo "MATRIX_RC=$?"
 ```
 
 ### 3.3 Только санитайзеры (там, где реально работает LSan)
 
 ```sh
-cd ~/cryptolab && CONFIGS="clang-ubsan clang-asan" JOBS="$(nproc)" sh scripts/verify_matrix.sh 2>&1 | tee matrix-san.log
+cd ~/cryptolab && CONFIGS="clang-ubsan clang-asan" JOBS="$(nproc)" sh scripts/verify_matrix.sh >matrix-san.log 2>&1; echo "MATRIX_RC=$?"
 ```
 
 На Linux `ASAN_OPTIONS` по умолчанию включает `detect_leaks=1`; на хостах без
@@ -150,6 +150,34 @@ LSan-бэкенда скрипт убирает это значение сам, 
 утечек фатален для каждого теста (см. §6.4). Если утечка найдётся — это находка
 сюиты, а не настройка: менять `ASAN_OPTIONS` можно только по решению владельца и
 с записью в отчёт.
+
+### 3.0 Как запускать, чтобы код завершения не потерялся
+
+Формат выше — `>log 2>&1; echo "MATRIX_RC=$?"`, а не `... | tee log`: в пайпе POSIX-шелл
+(и в dash на Debian) возвращает статус последней команды, то есть статус `tee`,
+который почти всегда 0. Матрица могла напечатать `MATRIX_FAIL`, а автоматика —
+увидеть успех. Просмотр лога отделён от процесса запуска: `less matrix-full.log`
+или `tail -40 matrix-full.log` отдельной командой. Если нужен и поток на
+терминале, и гарантированный rc — `sh scripts/verify_matrix.sh 2>&1 | tee log;
+echo "${PIPESTATUS[0]}"` работает только в bash и только с `set -o pipefail`;
+в этом плане такой вариант не используется.
+
+### 3.0.1 Отделённый запуск по SSH
+
+Прогон живёт дольше соединения, поэтому ему нужны свои каталоги и файл итога:
+
+```sh
+cd ~/cryptolab && RUN=matrix-$(date -u +%Y%m%dT%H%M%SZ) && D=$HOME/cryptolab-run-$RUN && mkdir -p "$D" && nohup sh -c "cd $HOME/cryptolab && CRYPTOLAB_REPO=$HOME/cryptolab JOBS=$(nproc) CTEST_TIMEOUT=900 BUILD_ROOT=$D/build RESULTS_DIR=$D/results sh scripts/verify_matrix.sh >$D/matrix.log 2>&1; echo \$? >$D/matrix.rc" >/dev/null 2>&1 & echo "RUN=$RUN"
+```
+
+По итогам: `tail -40 ~/cryptolab-run-$RUN/matrix.log` и
+`cat ~/cryptolab-run-$RUN/matrix.rc` — ноль в `.rc` означает зелёную матрицу;
+файла `.rc` нет — прогон ещё идёт или был убит. Механизм проверен на заглушке,
+которая печатает в оба потока и выходит с 1: обе строки оказываются в
+`matrix.log`, `matrix.rc` = 1 (управление — `controls/ia011/`, прогон stub в
+`/tmp`, в дерево ничего не пишет). Один прогон на один build tree;
+`BUILD_ROOT`/`RESULTS_DIR` в скрипте переопределяемы (`scripts/verify_matrix.sh:63,66`),
+так что параллельные прогоны не перетирают друг друга.
 
 ### 3.4 Отдельные гейты на уже собранном дереве
 
@@ -160,7 +188,7 @@ cd ~/cryptolab && python3 tests/check_portability.py --selftest build-debian/gcc
 cd ~/cryptolab && python3 tests/verify_sha256.py .
 cd ~/cryptolab && python3 tests/check_noalloc.py build-debian/gcc-release/CMakeFiles
 cd ~/cryptolab && python3 tests/check_globals.py build-debian/gcc-release/CMakeFiles
-cd ~/cryptolab && python3 tests/check_exports.py build-debian/gcc-release
+cd ~/cryptolab && python3 tests/check_exports.py build-debian/gcc-release/shared/libcryptolab.so.1.0.0
 cd ~/cryptolab && python3 tests/check_static_link.py build-debian/gcc-release
 cd ~/cryptolab && python3 tests/gen_kernel_allowance.py build-debian/gcc-release
 cd ~/cryptolab && ctest --test-dir build-debian/gcc-release -R "test_kat_slhdsa|test_crypto" --output-on-failure
@@ -370,7 +398,8 @@ MinGW (на Debian ни одна не проявляется):
 - lld-link не находит mingw-импортную библиотеку по `-lcryptolab` (ищет
   `cryptolab.lib`), поэтому потребитель линкуется по явному пути к артефакту;
   имена артефактов тоже расходятся (`cryptolab.dll` + `libcryptolab.dll.a`
-  против `libcryptolab.so.0.1.0`), и `abi_check` выбирает их по платформе;
+  против `libcryptolab.so.1.0.0` — число в имени выводится из `VERSION`/`SOVERSION`
+  целей, с rc.1 это 1.0.0/1), и `abi_check` выбирает их по платформе;
 - набор экспортов читается из самого артефакта: `nm -D`/`readelf` для ELF и
   таблица `.edata` через `objdump -p` для PE (`shared_exports()`). Если ни один
   инструмент не дал символов, это пишется как NOTE, а не как пустой PASS.
@@ -533,4 +562,101 @@ tests/PQ_KERNEL_ASM_ALLOWANCE.json exactly`, файл не тронут. То е
 построенный на 139 единицах, воспроизводится и на 145: SLH-ядро не добавило ни
 одного разрешённого участка, и расширение набора единиц трансляции само по себе не
 ослабило контроль.
+
+
+## 9. Дополнение этапа 2 remediation (2026-12-07)
+
+Дополнение к плану выше, не замена: команды §3.1–§3.5 остаются основными.
+Что изменилось в этапе 2 и что Debian-прогон обязан теперь показывать.
+
+### 9.1 Ожидаемый состав реестра тестов
+
+Базовые конфигурации: **47** тестов (этап 1 был 43–44). К этапу 1 добавлены
+`test_slh_pure` (IA-014), `check_install_sdk` (OQ-6), `check_test_rng_isolation`
+(OQ-7). `gcc-testrng`: **49** (плюс `test_rng_fail`, `test_differential`), при
+этом — отличие от этапа 1 — `check_globals` и `check_exports` **присутствуют**
+в testrng-конфигурации (OQ-7 убрал unregister). Foundation OFF: **20**.
+
+Внимание к единственному задокументированному FAIL: `gcc-stack`
+`stack_analysis` падает на шести HKDF-корнях (`cf_hacl_hkdf_*_{derive,expand}`
+через `cf_Hacl_HKDF_expand_sha2_*`, кадры `dynamic`) — честный FAIL
+ужесточённого гейта, границы доказаны аналитически
+(`audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md`), решение
+владельца ожидается (OQ-8). Любой другой FAIL — не ожидаемое поведение.
+
+### 9.2 Новые проверки этапа 2 в Debian-прогоне
+
+- install SDK: `check_install_sdk` входит в полную матрицу; отдельный прогон
+  (после §3.1, дерево gcc-release): `ctest --test-dir build-gcc-release -R check_install_sdk --output-on-failure`
+- test RNG isolation (каждая конфигурация): `ctest --test-dir build-gcc-testrng -R "check_test_rng_isolation|check_globals|check_exports" --output-on-failure`
+- SLH pure KAT и interoperability: `ctest --test-dir build-gcc-release -R "test_slh_pure|test_kat_slhdsa" --output-on-failure` —
+  `test_slh_pure` сверяет KAT-векторы NIST provenance
+  (`tests/data/slh-dsa-sha2-256f/pure_test_vectors.h`), негативную
+  кросс-верификацию Pure↔Internal и отказ префиксного контекста.
+- ASan (если в матрице): окружение как в `scripts/verify_matrix.sh:295-308`
+  (`allocator_may_return_null=1`, каталог рантайма на PATH); LSan-ветки — только
+  Debian.
+
+### 9.3 Фиксация окружения и разделение доказательств
+
+Каждый запуск обязан записывать: `cc --version` обеих цепочек, `cmake --version`,
+`uname -a`, список тестов реестра (`ctest -N`), и имя каталога результатов.
+Каталоги уникальны per-run (шаблон §3.1 сохраняется); Windows-доказательства
+остаются в `audits/remediation-2026-12-06/controls/stage2-battery/`
+(снято 2026-12-07: 8 матричных конфигураций + Foundation OFF + install SDK +
+экспорт-листы + реплеи), Linux-доказательства — в новом каталоге Debian-прогона;
+не смешивать.
+
+### 9.4 CT: актуальные точки входа и инвентарь доказательств
+
+Точки входа не изменились (P2.1): `run_ct_audit.sh` против деревьев ядер
+(`FINAL_REWORKED`/эквивалент), dudect-кампании keypair/enc/dec, taint- и
+санитайзерные ветки Debian. Ядра байт-в-байт неизменны
+(`check_kernel_integrity`, 188 файлов / 2 baseline — зелёный во всех
+конфигурациях этапа 2), поэтому вердикты уровня ядра не устарели.
+
+Инвентарь (§16 постановки):
+
+- **Остаются применимыми** без повторов: все вердикты уровня ядер
+  (байт-в-байт идентичны); методология, threat models, кампанийные гейты
+  (0/1/2/3/4/5/6/130) из P2.1; CT-свойства обёрток, код которых не менялся.
+- **Требуют повторной проверки** на Debian после этапа 1–2: SLH sign/verify —
+  путь обёртки сменился на pure (`slh_sign`/`slh_verify`, IA-014); обёртки с
+  правками refusal/alias/scrub (IA-001/003/004, OQ-2/OQ-3, NF-02) —
+  новые ветвления guard'ов и изменённые пути зачистки; argon2-комбинированные
+  пути (NF-01-слой).
+- **Стало недостаточным**: вердикты, привязанные к old internal-подписи SLH
+  (фиксация pre-IA-014); замеры, снятые до ужесточения refusal-семантики
+  (OQ-2/OQ-3 меняют пути записи в отказах).
+- **Отсутствуют**: CT-вердикты для компонентов, интегрированных после P2.1
+  (aegis-256, xchacha20/xchacha20-poly1305, Foundation-хэши/KMAC/AEAD wave 1) —
+  они не проходили dudect/кампании никогда; это не регресс, а незакрытая
+  область, для неё нужна точка входа против Foundation-слоя.
+
+Никакая CT-кампания не запускалась на Windows и не запускается этим планом;
+закрытие CT-кампаний и SLH-approvals — вне компетенции этого этапа.
+
+## 10. Дополнение OQ-8 / вариант C+ (2026-12-08)
+
+Реализация условно доказанных границ стека (`STACK-BOUND-PROOF-MODEL.md`)
+вносит в Debian-прогон одну ожидаемую красную строку и один новый тест:
+
+1. `stack_bound_controls` — чистый python + компилируемые фикстуры, обязан
+   проходить (PASS) на Debian при наличии GCC на PATH (38 проверок, 0 отказов).
+2. `stack_analysis` (в конфигурации с `CRYPTO_STACK_USAGE=ON`): proofs-файл
+   содержит единственный профиль `win-x64-gcc-release-su`. На linux/x86_64
+   посылка профиля не выполняется, доказательства трёх expand-кадров
+   остаются неактивными, и ожидаемый честный вердикт —
+   `STACK_ANALYSIS_FAIL … (INCOMPLETE=6)` с rc 1. Это НЕ регрессия и не
+   повод ослаблять гейт: границы 4144/4160/4176 измерены для windows-сборки
+   и не переносятся.
+3. Закрытие на Debian — по §13 модели: собрать дерево с `-fstack-usage`,
+   снять вид `.su` трёх ядер (перепроверить, не переносить), дизассемблировать
+   VLA-путь в SysV ABI (стек-щупы без `___chkstk_ms`), вывести
+   константы формулы заново, завести профиль `linux-x64-gcc-*` и пересчитать
+   пины источников скриптом; затем полный `stack_analysis` + контрольные
+   прогоны из `controls/oq8/`.
+
+До выполнения п. 3 HKDF-строки в debian-отчёте помечаются со ссылкой на
+этот раздел — profile-mismatch/dormant-proof, ожидаемый по построению.
 

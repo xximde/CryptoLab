@@ -387,25 +387,15 @@ static int cf_sha2_ctx_finalize(unsigned k, void *ctx, uint8_t *out,
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
     digsz = cf_sha2_digsz(k);
     rc = cf_sha2_ctx_check(k, ctx, &ck);
-    if (rc != CRYPTO_OK) {
-        if (out_len != 0u && out_len <= digsz) cf_scrub(out, out_len);
-        return rc;
-    }
+    if (rc != CRYPTO_OK) return rc;
     c = (cf_hacl_sha2_ctx *)ctx;
     if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    if (out_len != digsz) {
-        if (out_len < digsz) cf_scrub(out, out_len);
+    if (out_len != digsz)
         return out_len < digsz ? CRYPTO_ERR_OUTPUT_TOO_SMALL
                                : CRYPTO_ERR_INVALID_ARG;
-    }
-    if (c->finalized != 0u) {
-        cf_scrub(out, out_len);
-        return CRYPTO_ERR_CONTEXT;
-    }
-    if (cf_spans_overlap(out, out_len, ctx, sizeof *c)) {
-        cf_scrub(out, out_len);
+    if (c->finalized != 0u) return CRYPTO_ERR_CONTEXT;
+    if (cf_spans_overlap(out, out_len, ctx, sizeof *c))
         return CRYPTO_ERR_INVALID_ARG;
-    }
 
     block = cf_sha2_block(k);
     lenfield = cf_sha2_lenfield(k);

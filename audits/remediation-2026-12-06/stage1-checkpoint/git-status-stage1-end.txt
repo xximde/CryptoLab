@@ -1,0 +1,50 @@
+ M CMakeLists.txt
+ M THIRD_PARTY_NOTICES.md
+ M audits/DEBIAN-VALIDATION-PLAN-2026-12-06.md
+ M audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md
+ M include/crypto.h
+ M scripts/verify_matrix.sh
+ M src/crypto.c
+ M src/foundation/upstream/hacl/FOUNDATION_MANIFEST.json
+ M src/foundation/wrappers/aegis/cf_aegis.c
+ M src/foundation/wrappers/argon2/cf_argon2.c
+ M src/foundation/wrappers/ascon/cf_ascon.c
+ M src/foundation/wrappers/bearssl/cf_bearssl.c
+ M src/foundation/wrappers/blake2/cf_blake2.c
+ M src/foundation/wrappers/blake3/cf_blake3.c
+ M src/foundation/wrappers/blake3/cf_blake3.h
+ M src/foundation/wrappers/crc/cf_crc.c
+ M src/foundation/wrappers/hacl/cf_hacl_aead.c
+ M src/foundation/wrappers/hacl/cf_hacl_hash.c
+ M src/foundation/wrappers/hacl/cf_hacl_keccak.c
+ M src/foundation/wrappers/hacl/cf_hacl_stream.c
+ M src/foundation/wrappers/libsodium/cf_libsodium.c
+ M src/foundation/wrappers/siphash/cf_siphash.c
+ M src/foundation/wrappers/xkcp/cf_xkcp.c
+ M src/foundation/wrappers/xxhash/cf_xxhash.c
+ M tests/check_exports.py
+ M tests/check_globals.py
+ M tests/check_kernel_integrity.py
+ M tests/check_noalloc.py
+ M tests/check_portability.py
+ M tests/foundation/test_aegis.c
+ M tests/foundation/test_aes.c
+ M tests/foundation/test_argon2.c
+ M tests/foundation/test_blake.c
+ M tests/foundation/test_crc.c
+ M tests/foundation/test_foundation_rng.c
+ M tests/foundation/test_hacl_hash.c
+ M tests/foundation/test_hacl_keccak.c
+ M tests/foundation/test_hacl_stream.c
+ M tests/foundation/test_oracle_monocypher.c
+ M tests/foundation/test_xxhash.c
+ M tests/gate_artifacts.py
+ M tests/gen_kernel_allowance.py
+ M tests/stack_analysis.py
+ M tests/test_crypto.c
+ M tests/test_infra_negative.py
+ M tests/verify_foundation.py
+?? audits/independent-2026-12-06/
+?? audits/remediation-2026-12-06/
+?? tests/foundation/test_capabilities.c
+?? tests/foundation/test_refusal_semantics.c

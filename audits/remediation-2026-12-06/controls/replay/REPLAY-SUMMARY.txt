@@ -1,0 +1,17 @@
+Replay of audits/independent-2026-12-06 reproductions against the remediated working tree
+all runs executed from staged copies (.scratch/c12/repro); committed evidence untouched
+
+main_gate_controls.py : exit=1 |     assert ordinary and not bypass and bypass_count == 13 ;            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ ; AssertionError
+main_object_controls.py : exit=0 |     } ;   ] ; }
+main_stack_controls.py : exit=1 |     for callee in graph.get(node, ()): ;                   ^^^^^^^^^ ; AttributeError: 'tuple' object has no attribute 'get'
+main_rng_shipping.py : exit=1 | configure 1
+main_current_gates.py : exit=0 | check_kernel_integrity 0 ; install 0 ; Installed files: ['bin/cryptolab.dll', 'include/crypto.h', 'lib/libcryptolab.a', 'lib/libcryptolab.dll.a']
+
+main_contract_cases : CHANGED (6/10 lines), exit=0, committed=main-contract-results.txt
+main_failure_alias : CHANGED (6/11 lines), exit=0, committed=main-failure-alias-results.txt
+main_oom_probe : CHANGED (1/2 lines), exit=0, committed=main-oom-results.txt
+main_slh_mode_probe : IDENTICAL, exit=0, committed=main-slh-mode-results.txt
+main_turbo_domain_probe : IDENTICAL, exit=0, committed=main-turbo-domain-results.txt
+
+IA-011 mechanism demo: written (Debian one-liner itself not replayable on Windows)
+IA-018: live metadata consistent

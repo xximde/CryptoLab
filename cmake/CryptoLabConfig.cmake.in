@@ -1,0 +1,15 @@
+@PACKAGE_INIT@
+
+# Installed package configuration for CryptoLab. The targets themselves come
+# from CryptoLabTargets.cmake, which CMake generates from the export set; this
+# file only locates it and keeps the package usable with a bare
+# find_package(CryptoLab REQUIRED).
+#
+# Deliberately no dependency lookups: the library links nothing that the caller
+# has to find. The one system dependency (bcrypt on Windows) travels inside the
+# exported static target, so a consumer linking CryptoLab::crypto gets it
+# without naming it.
+
+include("${CMAKE_CURRENT_LIST_DIR}/CryptoLabTargets.cmake")
+
+check_required_components(CryptoLab)

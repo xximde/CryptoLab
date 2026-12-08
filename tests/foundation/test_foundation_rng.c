@@ -70,7 +70,7 @@ static void descriptor_tests(void)
 static void fill_tests(void)
 {
     const crypto_algorithm *alg = crypto_get_alg("system-rng");
-    int i;
+    size_t i;
 
     if (alg == NULL || alg->rng.random == NULL) {
         CHECK(0, "rng callable");

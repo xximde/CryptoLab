@@ -1,0 +1,175 @@
+{
+  "adapted_from": "audits/independent-2026-12-06/reproductions/main_stack_controls.py",
+  "head_copy": "controls/ia013/stack_analysis_HEAD.py (git show HEAD:tests/stack_analysis.py, 070b3076)",
+  "head_copy_sha256": "f466d946285fa8f285325c5b94a0b39121c36ae0eef8272675f24e2bc5b10497",
+  "adaptations": "see module docstring; audit directory untouched",
+  "commands": [
+    {
+      "args": [
+        "F:/System/mingw64/bin/gcc.exe",
+        "-O0",
+        "-fstack-usage",
+        "-fno-inline",
+        "-c",
+        "H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\roots.c",
+        "-o",
+        "H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\fixture\\roots.dir\\roots.o"
+      ],
+      "rc": 0,
+      "output": ""
+    },
+    {
+      "args": [
+        "F:/System/mingw64/bin/gcc.exe",
+        "-O0",
+        "-fstack-usage",
+        "-fno-inline",
+        "-c",
+        "H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\leaf.c",
+        "-o",
+        "H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\leaf-out-of-tree\\leaf.o"
+      ],
+      "rc": 0,
+      "output": ""
+    }
+  ],
+  "known_leaf_su_out_of_tree": "H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\leaf.c:1:5:crypto_audit_leaf\t8208\tstatic",
+  "fixture_layout": {
+    "in_tree": [
+      "roots.dir/roots.o",
+      "roots.dir/roots.su",
+      "leaf.dir/leaf.o",
+      "dynamic-format.su"
+    ],
+    "out_of_tree": [
+      "leaf-out-of-tree/leaf.o",
+      "leaf-out-of-tree/leaf.su"
+    ]
+  },
+  "head": {
+    "version": "HEAD",
+    "su_functions": 12,
+    "su_unparsed": "not tracked",
+    "root": "crypto_mlkem1024_keygen",
+    "root_callees": [
+      "crypto_audit_leaf"
+    ],
+    "max_stack": [
+      48,
+      [
+        "___chkstk_ms",
+        "crypto_audit_leaf"
+      ]
+    ],
+    "max_stack_missing_includes_leaf": true,
+    "dynamic_bounded_parsed": false,
+    "dynamic_on_path": [
+      0,
+      [
+        "crypto_audit_dynamic"
+      ]
+    ],
+    "self_recursion": [
+      64,
+      []
+    ]
+  },
+  "fixed": {
+    "version": "FIXED",
+    "su_functions": 13,
+    "su_unparsed": 0,
+    "root": "crypto_mlkem1024_keygen",
+    "root_callees": [
+      "crypto_audit_leaf"
+    ],
+    "max_stack": [
+      48,
+      [
+        "___chkstk_ms",
+        "crypto_audit_leaf"
+      ],
+      [],
+      []
+    ],
+    "max_stack_missing_includes_leaf": true,
+    "dynamic_bounded_parsed": true,
+    "dynamic_bounded_record": [
+      9000,
+      "dynamic-format.su",
+      "dynamic,bounded"
+    ],
+    "dynamic_on_path": [
+      9000,
+      [],
+      [
+        [
+          "crypto_audit_dynamic",
+          "dynamic,bounded"
+        ]
+      ],
+      []
+    ],
+    "self_recursion": [
+      64,
+      [],
+      [],
+      [
+        "a"
+      ]
+    ]
+  },
+  "cli_head": {
+    "rc": 0,
+    "output": "PREFLIGHT NOTE H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\fixture has no CMakeCache.txt above it, so it is not a build tree: no freshness verdict was possible, and none was claimed\n.su records: 12 functions, objects: 2\nTOTAL crypto_mlkem1024_keygen           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mlkem1024_encaps           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mlkem1024_decaps           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_keygen             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_sign               48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_verify             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_keygen          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_encaps          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_decaps          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_keygen             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_sign               48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_verify             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nSTACK_ANALYSIS_OK\n"
+  },
+  "cli_fixed": {
+    "rc": 1,
+    "output": "PREFLIGHT NOTE H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\fixture has no CMakeCache.txt above it, so it is not a build tree: no freshness verdict was possible, and none was claimed\nMACHINE NOTE no CMakeCCompiler.cmake under H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\fixture/CMakeFiles: the compiler identity of the analyzed artifacts cannot be attributed\nMACHINE NOTE no compile_commands.json in H:\\code\\Projects\\CryptoLab\\audits\\remediation-2026-12-06\\controls\\ia013\\repro\\fixture: no build flags can be attributed\nMACHINE os=windows arch=x86_64 compiler=None None format=pe-x86-64\n.su records: 13 functions, objects: 2\nproofs: file STACK_BOUND_PROOFS.json, 3 entr(ies), 0 active\nPROOF NOTE hkdf-expand-sha256-vla@1: dormant, symbol cf_Hacl_HKDF_expand_sha2_256 is in neither the .su records nor the call graph\nPROOF NOTE hkdf-expand-sha384-vla@1: dormant, symbol cf_Hacl_HKDF_expand_sha2_384 is in neither the .su records nor the call graph\nPROOF NOTE hkdf-expand-sha512-vla@1: dormant, symbol cf_Hacl_HKDF_expand_sha2_512 is in neither the .su records nor the call graph\nINCOMPLETE       crypto_mlkem1024_keygen           64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_mlkem1024_encaps           64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_mlkem1024_decaps           64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_mldsa87_keygen             64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_mldsa87_sign               64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_mldsa87_verify             64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_sntrup1277_keygen          64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_sntrup1277_encaps          64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_sntrup1277_decaps          64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_slh256f_keygen             64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_slh256f_sign               64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nINCOMPLETE       crypto_slh256f_verify             64 bytes (max single frame 48, declared root, scope full-examined-path)\n           library function(s) without a .su record: crypto_audit_leaf\n           external frames, known bound: ___chkstk_ms(compiler_helper,+16)\nSTACK_ANALYSIS_FAIL at least one total is not an upper bound (INCOMPLETE=12)\n"
+  },
+  "verdicts": {
+    "checks": [
+      [
+        "same construction: leaf frame is 8208 and outside the tree",
+        true
+      ],
+      [
+        "same situation on both versions: root total stays 48 (the 8208-byte frame is invisible to both)",
+        true
+      ],
+      [
+        "HEAD: missing frame counted as zero and verdict OK (auditor's finding)",
+        true
+      ],
+      [
+        "FIXED: missing internal frame is named",
+        true
+      ],
+      [
+        "FIXED: missing internal frame fails the verdict",
+        true
+      ],
+      [
+        "HEAD: dynamic,bounded record not parsed (auditor's finding)",
+        true
+      ],
+      [
+        "FIXED: dynamic,bounded record parsed",
+        true
+      ],
+      [
+        "FIXED: non-static frame on a path is flagged uncertain",
+        true
+      ],
+      [
+        "HEAD: self-recursion yields a finite number with no recursion marker",
+        true
+      ],
+      [
+        "FIXED: self-recursion is flagged (no finite bound implied)",
+        true
+      ]
+    ],
+    "failed": [],
+    "property_preserved": true
+  }
+}

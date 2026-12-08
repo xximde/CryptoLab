@@ -1,0 +1,2 @@
+# verify_foundation.py after the HACL metadata fix (rc=0, problems: 0)
+checked 13 foundation components, 170 pinned files (24 locally patched), problems: 0, d-8 text notes: 17

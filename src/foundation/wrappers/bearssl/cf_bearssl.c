@@ -75,7 +75,13 @@ static int aes_block(uint8_t *out, const uint8_t *in, const uint8_t *key,
             return CRYPTO_ERR_INVALID_ARG;                                     \
         }                                                                      \
         if (out != in && cf_spans_overlap(out, 16u, in, 16u)) {                \
-            cf_scrub(out, 16u);                                                \
+            return CRYPTO_ERR_INVALID_ARG;                                     \
+        }                                                                      \
+        /* aes_block() copies in over out before it expands the key, so an     \
+         * output that shares bytes with key would encrypt under data this     \
+         * call just wrote and destroy the caller's key. Rejected with the     \
+         * buffer untouched: scrubbing out here would be that write. */         \
+        if (cf_spans_overlap(out, 16u, key, (kl))) {                           \
             return CRYPTO_ERR_INVALID_ARG;                                     \
         }                                                                      \
         return aes_block(out, in, key, (kl), (dec));                           \
@@ -324,6 +330,13 @@ static int gcm_check_combined(int enc, const uint8_t *out, const uint8_t *in,
                            key_len);                                           \
     }
 
+/*
+ * Combined encryption. The total is computed in uint64_t and bounded against
+ * SIZE_MAX before it is narrowed: the MAX_PT check inside is inert on a 32-bit
+ * size_t, because 2^36-32 does not fit in one, so without the bound the
+ * plaintext-plus-tag total could wrap into a small length that the capacity
+ * check would then accept.
+ */
 #define CF_AES_GCM_COMBINED_ENC(name, kl)                                     \
     int name(uint8_t *out, size_t out_len, size_t *written,                    \
              const uint8_t *pt, size_t pt_len, const uint8_t *nonce,           \
@@ -331,15 +344,30 @@ static int gcm_check_combined(int enc, const uint8_t *out, const uint8_t *in,
              const uint8_t *key, size_t key_len)                               \
     {                                                                         \
         int st;                                                                \
+        uint64_t need64;                                                       \
         size_t need;                                                           \
-        if (written == NULL) {                                                 \
-            return CRYPTO_ERR_INVALID_ARG;                                     \
+        if (written != NULL) {                                                 \
+            /* OQ-2: the counter is optional; an aliased counter is refused    \
+             * before anything is written through it. */                       \
+            if (cf_spans_overlap(written, sizeof *written, out, out_len) ||    \
+                cf_spans_overlap(written, sizeof *written, pt, pt_len) ||      \
+                cf_spans_overlap(written, sizeof *written, nonce, nonce_len) ||\
+                cf_spans_overlap(written, sizeof *written, ad, ad_len) ||      \
+                cf_spans_overlap(written, sizeof *written, key, key_len)) {    \
+                return CRYPTO_ERR_INVALID_ARG;                                 \
+            }                                                                  \
+            *written = 0u;                                                     \
         }                                                                      \
-        *written = 0u;                                                         \
         if (pt_len > CF_BEARSSL_AES_GCM_MAX_PT) {                              \
             return CRYPTO_ERR_INVALID_ARG;                                     \
         }                                                                      \
-        need = pt_len + 16u;                                                   \
+        if (cf_add_overflow_u64((uint64_t)pt_len,                              \
+                                (uint64_t)CF_BEARSSL_AES_GCM_TAG_SIZE,          \
+                                &need64) != 0 ||                               \
+            need64 > (uint64_t)SIZE_MAX) {                                     \
+            return CRYPTO_ERR_INVALID_ARG;                                     \
+        }                                                                      \
+        need = (size_t)need64;                                                 \
         st = gcm_check_combined(1, out, pt, pt_len, need, nonce, nonce_len,    \
                                 ad, ad_len, key, key_len);                     \
         if (key_len != (kl) && st == CRYPTO_OK) {                              \
@@ -354,7 +382,7 @@ static int gcm_check_combined(int enc, const uint8_t *out, const uint8_t *in,
         st = gcm_encrypt(out, pt, pt_len, out + pt_len, nonce, ad, ad_len,     \
                          key, key_len);                                        \
         if (st == CRYPTO_OK) {                                                 \
-            *written = need;                                                   \
+            if (written != NULL)                                                               *written = need;                                               \
         } else {                                                               \
             scrub_out(out, need);                                              \
         }                                                                      \
@@ -369,10 +397,18 @@ static int gcm_check_combined(int enc, const uint8_t *out, const uint8_t *in,
     {                                                                         \
         int st;                                                                \
         size_t pt_len;                                                         \
-        if (written == NULL) {                                                 \
-            return CRYPTO_ERR_INVALID_ARG;                                     \
+        if (written != NULL) {                                                 \
+            /* OQ-2: the counter is optional; an aliased counter is refused    \
+             * before anything is written through it. */                       \
+            if (cf_spans_overlap(written, sizeof *written, out, out_len) ||    \
+                cf_spans_overlap(written, sizeof *written, ct, ct_len) ||      \
+                cf_spans_overlap(written, sizeof *written, nonce, nonce_len) ||\
+                cf_spans_overlap(written, sizeof *written, ad, ad_len) ||      \
+                cf_spans_overlap(written, sizeof *written, key, key_len)) {    \
+                return CRYPTO_ERR_INVALID_ARG;                                 \
+            }                                                                  \
+            *written = 0u;                                                     \
         }                                                                      \
-        *written = 0u;                                                         \
         if (ct_len < 16u || ct_len - 16u > CF_BEARSSL_AES_GCM_MAX_PT) {        \
             return CRYPTO_ERR_INVALID_ARG;                                     \
         }                                                                      \
@@ -391,7 +427,7 @@ static int gcm_check_combined(int enc, const uint8_t *out, const uint8_t *in,
         st = gcm_decrypt(out, ct, pt_len, ct + pt_len, nonce, ad, ad_len,      \
                          key, key_len);                                        \
         if (st == CRYPTO_OK) {                                                 \
-            *written = pt_len;                                                 \
+            if (written != NULL)                                                               *written = pt_len;                                             \
         }                                                                      \
         return st;                                                             \
     }

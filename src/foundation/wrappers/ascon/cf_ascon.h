@@ -82,7 +82,9 @@
  *            under a key (CRYPTO_NONCE_UNIQUE_REQUIRED)
  * ad       : associated data, may be NULL only when ad_len == 0
  * key      : exactly CF_ASCON_AEAD128_KEY_SIZE bytes
- * written  : receives the number of bytes written; may be NULL
+ * written  : receives the number of bytes written; may be NULL, is set to 0
+ *            on any failure, and must not overlap any other buffer of the
+ *            call (then CRYPTO_ERR_INVALID_ARG, pointer untouched)
  *
  * Returns CRYPTO_OK, CRYPTO_ERR_INVALID_ARG (bad pointer/length contract),
  * or CRYPTO_ERR_OUTPUT_TOO_SMALL (out_len too short; nothing is written).
@@ -103,7 +105,9 @@ int cf_ascon_aead128_encrypt_combined(uint8_t *out, size_t out_len,
  * On tag mismatch the plaintext span of out is zeroized and
  * CRYPTO_ERR_VERIFY is returned; *written is set to 0. On
  * CRYPTO_ERR_INVALID_ARG (ct_len shorter than the tag, bad lengths, illegal
- * overlap) and on CRYPTO_ERR_OUTPUT_TOO_SMALL nothing is written to out.
+ * overlap, an aliased written counter) and on CRYPTO_ERR_OUTPUT_TOO_SMALL
+ * nothing is written to out; *written is 0 unless the pointer was refused
+ * as aliased, in which case it is untouched.
  * out may equal ct (in-place); a failed in-place decrypt destroys the input
  * ciphertext because the plaintext was written over it before the tag could
  * be checked.

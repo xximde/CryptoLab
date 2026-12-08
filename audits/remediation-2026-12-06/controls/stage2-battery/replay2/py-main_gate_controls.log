@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "H:\code\Projects\CryptoLab\.scratch\stage2-battery-repro\main_gate_controls.py", line 30, in <module>
+    ki = load('check_kernel_integrity')
+  File "H:\code\Projects\CryptoLab\.scratch\stage2-battery-repro\main_gate_controls.py", line 19, in load
+    spec.loader.exec_module(mod)
+    ~~~~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "<frozen importlib._bootstrap_external>", line 755, in exec_module
+  File "<frozen importlib._bootstrap_external>", line 892, in get_code
+  File "<frozen importlib._bootstrap_external>", line 950, in get_data
+FileNotFoundError: [Errno 2] No such file or directory: 'H:\\code\\Projects\\tests\\check_kernel_integrity.py'

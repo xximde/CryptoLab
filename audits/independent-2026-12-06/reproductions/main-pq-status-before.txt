@@ -1,0 +1,29 @@
+COMMAND git -C F:\proj\pq status --short
+?? CRYPTOLAB_FOUNDATION_RESEARCH_2026-12-05.md
+?? CT_AUDIT_REWORKED/investigation/run-20261126-202011.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-202039.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-202056.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-205628.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-205926.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-210013.tar.gz
+?? CT_AUDIT_REWORKED/investigation/run-20261126-211656.tar.gz
+?? CT_AUDIT_REWORKED/review/ml-dsa87/
+?? SLH_CT_DEEP_AUDIT_FINAL_2026-12-05.md
+?? github_commit.json
+?? github_releases.json
+?? github_tags.json
+?? libcrc.html
+?? ob.c
+?? pqchqc.html
+?? pqchqc_res.html
+?? run-20261204-194050/
+?? slh-audit-evidence/
+?? src/
+?? tches_arch.html
+?? tches_main.html
+?? upstream-refs/FIPS205.pdf
+?? upstream-refs/foundation/
+?? upstream-refs/py-acvp-pqc/
+?? upstream-refs/slhdsa-c/
+
+EXIT 0 ELAPSED 0.050s

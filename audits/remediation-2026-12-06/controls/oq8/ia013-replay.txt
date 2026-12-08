@@ -1,0 +1,13 @@
+PASS same construction: leaf frame is 8208 and outside the tree
+PASS same situation on both versions: root total stays 48 (the 8208-byte frame is invisible to both)
+PASS HEAD: missing frame counted as zero and verdict OK (auditor's finding)
+PASS FIXED: missing internal frame is named
+PASS FIXED: missing internal frame fails the verdict
+PASS HEAD: dynamic,bounded record not parsed (auditor's finding)
+PASS FIXED: dynamic,bounded record parsed
+PASS FIXED: non-static frame on a path is flagged uncertain
+PASS HEAD: self-recursion yields a finite number with no recursion marker
+PASS FIXED: self-recursion is flagged (no finite bound implied)
+cli HEAD rc=0 (STACK_ANALYSIS_OK expected)
+cli FIXED rc=1 (STACK_ANALYSIS_FAIL expected)
+PROPERTY PRESERVED

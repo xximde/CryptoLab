@@ -149,7 +149,9 @@ int cf_bearssl_aes256_gcm_decrypt_detached(uint8_t *pt,
  * AES-GCM, combined form: the tag occupies the last 16 bytes of the
  * output/blob (encrypt: out[0..pt_len) ciphertext, out[pt_len..pt_len+16)
  * tag; decrypt: ct[0..ct_len-16) ciphertext, ct[ct_len-16..ct_len) tag).
- * *written receives the number of bytes produced (0 on any failure).
+ * *written receives the number of bytes produced (0 on any failure); it may
+ * be NULL and must not overlap any other buffer of the call (then
+ * CRYPTO_ERR_INVALID_ARG, pointer untouched).
  * encrypt_combined needs out_len >= pt_len + 16, decrypt_combined needs
  * out_len >= ct_len - 16; anything smaller returns
  * CRYPTO_ERR_OUTPUT_TOO_SMALL with the output untouched. ct_len < 16 on

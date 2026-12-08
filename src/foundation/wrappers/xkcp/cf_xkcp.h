@@ -29,8 +29,9 @@
  *   - cSHAKE:  name = N, suffix = S (either may be NULL/0);
  *   - TurboSHAKE: name must be NULL/0, suffix is the one-byte domain
  *     separation value D; NULL/0 selects D = CF_XKCP_TURBOSHAKE_DEFAULT_D
- *     (0x1F, the XOF application of RFC 9861 section 2). D must be non-zero:
- *     a zero delimiter is not a domain separation byte.
+ *     (0x1F, the XOF application of RFC 9861 section 2). D must be in
+ *     0x01..0x7F: 0 is the all-zero delimiter, and a high bit in D would
+ *     merge with the first padding byte upstream absorbs separately.
  *   - KangarooTwelve: name must be NULL/0, suffix = the customization string C.
  * In every case an out-of-contract parameter set is rejected before the kernel
  * runs; nothing is half-initialised.
@@ -136,7 +137,8 @@ int cf_xkcp_turboshake128(uint8_t *out, size_t out_len,
                           const uint8_t *in, size_t in_len);
 int cf_xkcp_turboshake256(uint8_t *out, size_t out_len,
                           const uint8_t *in, size_t in_len);
-/* One-shot with an explicit domain separation byte (RFC 9861 vectors). */
+/* One-shot with an explicit domain separation byte: d must be 0x01..0x7F
+ * (RFC 9861 2); anything else is CRYPTO_ERR_INVALID_ARG. */
 int cf_xkcp_turboshake128_d(uint8_t *out, size_t out_len,
                             const uint8_t *in, size_t in_len, uint8_t d);
 int cf_xkcp_turboshake256_d(uint8_t *out, size_t out_len,

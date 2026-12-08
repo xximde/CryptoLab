@@ -1,0 +1,122 @@
+# IA-002 registry-wide capability matrix
+
+Produced by tests/foundation/test_capabilities.c linked against
+build-matrix-win/gcc-release/static/libcryptolab.a after the metadata fix
+(remediation IA-002, 2026-12-06).
+
+- REG lines: name, type, capability word (hex), public_key_size, secret_key_size.
+- SIZES lines: the declared length windows the probe reasons about.
+- NOTE lines: residual questions that metadata alone cannot answer; each is
+  carried into audits/remediation-2026-12-06/REGISTER.md.
+- FAIL lines: capability bit contradicting the carried operations or the
+  demonstrated behaviour. There are none.
+
+CAPABILITIES_START 62 descriptor(s)
+REG	kem_ml1024	kem	0	1568	3168
+REG	sign_ml87	sign	0	2592	4896
+REG	kem_sntrup1277	kem	0	2067	3059
+REG	slh-dsa-sha2-256f	sign	0	64	128
+REG	system-rng	rng	0x1	0	0
+REG	blake2b	hash	0x107	0	0
+SIZES	blake2b	out 1..64 (default 64)
+NOTE blake2b: streaming finalize at min_output_size is refused: the public ctx_init fixes the length, short streaming output needs an ABI decision
+REG	blake2s	hash	0x107	0	0
+SIZES	blake2s	out 1..32 (default 32)
+NOTE blake2s: streaming finalize at min_output_size is refused: the public ctx_init fixes the length, short streaming output needs an ABI decision
+REG	blake3	xof	0x7	0	0
+REG	blake2b-keyed	mac	0x103	0	0
+SIZES	blake2b-keyed	tag 1..64 (default 64)	key 1..64 (default 64)	nonce 0
+NOTE blake2b-keyed: streaming generate at min_tag_size is refused although one-shot accepts it: ctx_init commits the length, which is an ABI question
+REG	blake2s-keyed	mac	0x103	0	0
+SIZES	blake2s-keyed	tag 1..32 (default 32)	key 1..32 (default 32)	nonce 0
+NOTE blake2s-keyed: streaming generate at min_tag_size is refused although one-shot accepts it: ctx_init commits the length, which is an ABI question
+REG	blake3-keyed	mac	0x3	0	0
+SIZES	blake3-keyed	tag 32..32 (default 32)	key 32..32 (default 32)	nonce 0
+REG	siphash-2-4	mac	0x1	0	0
+SIZES	siphash-2-4	tag 8..8 (default 8)	key 16..16 (default 16)	nonce 0
+REG	blake3-derive-key	kdf	0x1	0	0
+SIZES	blake3-derive-key	out ..1048576
+REG	ascon-aead128	aead	0xc1	0	0
+SIZES	ascon-aead128	tag 16..16 (default 16)	nonce 16
+REG	aegis-256	aead	0xe1	0	0
+SIZES	aegis-256	tag 16..32 (default 32)	nonce 32
+NOTE aegis-256: several tag lengths offered without CRYPTO_CAP_VARIABLE
+REG	argon2id	pbkdf	0x401	0	0
+SIZES	argon2id	out 4..1024
+REG	aes-128	cipher	0x81	0	0
+REG	aes-192	cipher	0x81	0	0
+REG	aes-256	cipher	0x81	0	0
+REG	aes-128-gcm	aead	0x61	0	0
+SIZES	aes-128-gcm	tag 16..16 (default 16)	nonce 12
+REG	aes-192-gcm	aead	0x61	0	0
+SIZES	aes-192-gcm	tag 16..16 (default 16)	nonce 12
+REG	aes-256-gcm	aead	0x61	0	0
+SIZES	aes-256-gcm	tag 16..16 (default 16)	nonce 12
+REG	cshake128	xof	0x207	0	0
+REG	cshake256	xof	0x207	0	0
+REG	turboshake128	xof	0x207	0	0
+REG	turboshake256	xof	0x207	0	0
+REG	kt128	xof	0x207	0	0
+REG	kt256	xof	0x207	0	0
+REG	kmac128	mac	0x303	0	0
+SIZES	kmac128	tag 8..4294967295 (default 64)	key 16..4294967295 (default 32)	nonce 0
+NOTE kmac128: an open-ended size ceiling (sentinel), indistinguishable from a real limit by metadata alone
+NOTE kmac128: an open-ended tag ceiling: VARIABLE is honoured within the probe buffers, the real limit is not derivable from metadata
+REG	kmac256	mac	0x303	0	0
+SIZES	kmac256	tag 8..4294967295 (default 64)	key 32..4294967295 (default 32)	nonce 0
+NOTE kmac256: an open-ended size ceiling (sentinel), indistinguishable from a real limit by metadata alone
+NOTE kmac256: an open-ended tag ceiling: VARIABLE is honoured within the probe buffers, the real limit is not derivable from metadata
+REG	sha224	hash	0x7	0	0
+SIZES	sha224	out 28..28 (default 28)
+REG	sha256	hash	0x7	0	0
+SIZES	sha256	out 32..32 (default 32)
+REG	sha384	hash	0x7	0	0
+SIZES	sha384	out 48..48 (default 48)
+REG	sha512	hash	0x7	0	0
+SIZES	sha512	out 64..64 (default 64)
+REG	sha3-224	hash	0x7	0	0
+SIZES	sha3-224	out 28..28 (default 28)
+REG	sha3-256	hash	0x7	0	0
+SIZES	sha3-256	out 32..32 (default 32)
+REG	sha3-384	hash	0x7	0	0
+SIZES	sha3-384	out 48..48 (default 48)
+REG	sha3-512	hash	0x7	0	0
+SIZES	sha3-512	out 64..64 (default 64)
+REG	shake128	xof	0x107	0	0
+REG	shake256	xof	0x107	0	0
+REG	hmac-sha256	mac	0x1	0	0
+SIZES	hmac-sha256	tag 32..32 (default 32)	key 1..4294967295 (default 32)	nonce 0
+REG	hmac-sha384	mac	0x1	0	0
+SIZES	hmac-sha384	tag 48..48 (default 48)	key 1..4294967295 (default 48)	nonce 0
+REG	hmac-sha512	mac	0x1	0	0
+SIZES	hmac-sha512	tag 64..64 (default 64)	key 1..4294967295 (default 64)	nonce 0
+REG	hmac-sha3-256	mac	0x1	0	0
+SIZES	hmac-sha3-256	tag 32..32 (default 32)	key 1..4294967295 (default 32)	nonce 0
+REG	hmac-sha3-384	mac	0x1	0	0
+SIZES	hmac-sha3-384	tag 48..48 (default 48)	key 1..4294967295 (default 48)	nonce 0
+REG	hmac-sha3-512	mac	0x1	0	0
+SIZES	hmac-sha3-512	tag 64..64 (default 64)	key 1..4294967295 (default 64)	nonce 0
+REG	poly1305	mac	0x1	0	0
+SIZES	poly1305	tag 16..16 (default 16)	key 32..32 (default 32)	nonce 0
+REG	hkdf-sha256	kdf	0x1	0	0
+SIZES	hkdf-sha256	out ..8160
+REG	hkdf-sha384	kdf	0x1	0	0
+SIZES	hkdf-sha384	out ..12240
+REG	hkdf-sha512	kdf	0x1	0	0
+SIZES	hkdf-sha512	out ..16320
+REG	chacha20	cipher	0x83	0	0
+REG	chacha20-poly1305	aead	0xe1	0	0
+SIZES	chacha20-poly1305	tag 16..16 (default 16)	nonce 12
+REG	xchacha20	cipher	0x81	0	0
+REG	xchacha20-poly1305	aead	0xe1	0	0
+SIZES	xchacha20-poly1305	tag 16..16 (default 16)	nonce 24
+REG	xxh32	fast_hash	0x13	0	0
+REG	xxh64	fast_hash	0x13	0	0
+REG	xxh3-64	fast_hash	0x13	0	0
+REG	xxh3-128	fast_hash	0x13	0	0
+REG	rapidhash	fast_hash	0x11	0	0
+REG	crc32	checksum	0x3	0	0
+REG	crc32c	checksum	0x3	0	0
+REG	crc64-xz	checksum	0x3	0	0
+CAPABILITIES_SUMMARY checks=377 fails=0 notes=9 descriptors=62
+CAPABILITIES_OK

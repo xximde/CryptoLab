@@ -1,0 +1,3 @@
+OLD form (cmd | tee): status seen by automation = 
+NEW form (cmd >log 2>&1; rc): status seen by automation = 
+scripts/verify_matrix.sh:611 = exit $overall

@@ -7,10 +7,18 @@
  * defaults to 768), compilation of the library fails here. The static
  * assertions additionally pin the FIPS 203 / FIPS 204 sizes so that a
  * drifted kernel header cannot change the documented contract unnoticed.
+ *
+ * Each kernel block applies exactly when its algorithm is part of this build's
+ * registry composition, which is the same condition that guards the registry
+ * entry that consumes these macros. A composition without that algorithm
+ * therefore neither compiles that kernel nor checks its sizes.
  */
 #ifndef CRYPTO_SIZES_H
 #define CRYPTO_SIZES_H
 
+#include "crypto_composition.h"
+
+#if CRYPTO_ENABLE_ALG_KEM_ML1024
 #include "mlkem_native.h"
 
 #if !defined(MLK_CONFIG_PARAMETER_SET) || MLK_CONFIG_PARAMETER_SET != 1024
@@ -26,7 +34,9 @@ _Static_assert(CRYPTO_ML1024_PK == 1568, "ML-KEM-1024 public key size");
 _Static_assert(CRYPTO_ML1024_SK == 3168, "ML-KEM-1024 secret key size");
 _Static_assert(CRYPTO_ML1024_CT == 1568, "ML-KEM-1024 ciphertext size");
 _Static_assert(CRYPTO_ML1024_SS == 32, "ML-KEM-1024 shared secret size");
+#endif /* CRYPTO_ENABLE_ALG_KEM_ML1024 */
 
+#if CRYPTO_ENABLE_ALG_SIGN_ML87
 #include "mldsa_native.h"
 
 #if !defined(MLD_CONFIG_PARAMETER_SET) || MLD_CONFIG_PARAMETER_SET != 87
@@ -43,7 +53,9 @@ _Static_assert(CRYPTO_ML1024_SS == 32, "ML-KEM-1024 shared secret size");
 _Static_assert(CRYPTO_ML87_PK == 2592, "ML-DSA-87 public key size");
 _Static_assert(CRYPTO_ML87_SK == 4896, "ML-DSA-87 secret key size");
 _Static_assert(CRYPTO_ML87_SIG == 4627, "ML-DSA-87 signature size");
+#endif /* CRYPTO_ENABLE_ALG_SIGN_ML87 */
 
+#if CRYPTO_ENABLE_ALG_KEM_SNTRUP1277
 #include "crypto_kem_sntrup1277.h"
 
 #define CRYPTO_SNTRUP_PK crypto_kem_sntrup1277_PUBLICKEYBYTES
@@ -55,7 +67,9 @@ _Static_assert(CRYPTO_SNTRUP_PK == 2067, "sntrup1277 public key size");
 _Static_assert(CRYPTO_SNTRUP_SK == 3059, "sntrup1277 secret key size");
 _Static_assert(CRYPTO_SNTRUP_CT == 1847, "sntrup1277 ciphertext size");
 _Static_assert(CRYPTO_SNTRUP_SS == 32, "sntrup1277 shared secret size");
+#endif /* CRYPTO_ENABLE_ALG_KEM_SNTRUP1277 */
 
+#if CRYPTO_ENABLE_ALG_SLH_DSA_SHA2_256F
 #include "slh_var.h"
 #include "slh_dsa.h"
 
@@ -82,5 +96,6 @@ _Static_assert(CRYPTO_SNTRUP_SS == 32, "sntrup1277 shared secret size");
 _Static_assert(CRYPTO_SLH256F_PK == 64, "SLH-DSA-SHA2-256f public key size");
 _Static_assert(CRYPTO_SLH256F_SK == 128, "SLH-DSA-SHA2-256f secret key size");
 _Static_assert(CRYPTO_SLH256F_SIG == 49856, "SLH-DSA-SHA2-256f signature size");
+#endif /* CRYPTO_ENABLE_ALG_SLH_DSA_SHA2_256F */
 
 #endif /* CRYPTO_SIZES_H */

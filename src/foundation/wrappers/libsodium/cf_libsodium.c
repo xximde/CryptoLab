@@ -238,7 +238,18 @@ int cf_libsodium_xchachapoly_encrypt_combined(
     uint64_t total;
     int rc;
 
-    if (written != NULL) *written = 0;
+    /* OQ-2: the counter is optional; an aliased counter is refused before
+     * anything is written through it, so the zero a failed call stores can
+     * never land inside a buffer this operation reads or writes. */
+    if (written != NULL) {
+        if (cf_spans_overlap(written, sizeof *written, out, out_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, pt, pt_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, nonce, nonce_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ad, ad_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, key, key_len) != 0)
+            return CRYPTO_ERR_INVALID_ARG;
+        *written = 0;
+    }
 
     if (out == NULL || key == NULL || nonce == NULL)
         return CRYPTO_ERR_INVALID_ARG;
@@ -249,7 +260,10 @@ int cf_libsodium_xchachapoly_encrypt_combined(
     if (nonce_len != CF_LIBSODIUM_XCHACHAPOLY_NONCE_SIZE) return CRYPTO_ERR_INVALID_ARG;
     if (cf_add_overflow_u64((uint64_t) pt_len,
                             (uint64_t) CF_LIBSODIUM_XCHACHAPOLY_COMBINED_OVERHEAD,
-                            &total) != 0) return CRYPTO_ERR_INVALID_ARG;
+                            &total) != 0 ||
+        total > (uint64_t) SIZE_MAX) return CRYPTO_ERR_INVALID_ARG;
+    /* the bound above is inert on a 64-bit size_t; it is what keeps the casts
+     * below from wrapping the total into a small length on a 32-bit one. */
     if (out_len < (size_t) total) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
 
     if (out != pt && cf_spans_overlap(out, (size_t) total, pt, pt_len) != 0)
@@ -280,7 +294,17 @@ int cf_libsodium_xchachapoly_decrypt_combined(
     uint64_t plain;
     int rc;
 
-    if (written != NULL) *written = 0;
+    /* OQ-2: see the encrypt_combined note; the counter is optional and is
+     * never written through before its aliasing has been checked. */
+    if (written != NULL) {
+        if (cf_spans_overlap(written, sizeof *written, out, out_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ct, ct_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, nonce, nonce_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, ad, ad_len) != 0 ||
+            cf_spans_overlap(written, sizeof *written, key, key_len) != 0)
+            return CRYPTO_ERR_INVALID_ARG;
+        *written = 0;
+    }
 
     if (out == NULL || ct == NULL || key == NULL || nonce == NULL)
         return CRYPTO_ERR_INVALID_ARG;

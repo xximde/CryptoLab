@@ -1,0 +1,289 @@
+{
+  "format_version": 1,
+  "generator": "OQ-8 variant C+ implementation, 2026-12-08; digests computed from the working tree at HEAD 070b3076 + uncommitted remediation stage 2",
+  "updated": "2026-12-08",
+  "profiles": {
+    "win-x64-gcc-release-su": {
+      "os": "windows",
+      "arch": "x86_64",
+      "object_formats": [
+        "pei-x86-64",
+        "pe-x86-64"
+      ],
+      "compiler_id": "GNU",
+      "compiler_version_prefix": "16.2",
+      "required_flags": [
+        "-O2",
+        "-fstack-usage"
+      ]
+    }
+  },
+  "external_frames": {
+    "memcpy": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "resolved from the MinGW-UCRT import library at link time; no .su record; frame not counted"
+    },
+    "memset": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "as memcpy; not counted"
+    },
+    "memmove": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted"
+    },
+    "memcmp": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted"
+    },
+    "strlen": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted"
+    },
+    "strcmp": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted"
+    },
+    "strncmp": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted"
+    },
+    "sprintf": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted; debug/test paths only"
+    },
+    "fprintf": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "not counted; diagnostics"
+    },
+    "malloc": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "upstream kernel allocation path (owner decision D-0); not counted"
+    },
+    "calloc": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "as malloc"
+    },
+    "free": {
+      "class": "c_library",
+      "bound": "unknown",
+      "note": "as malloc"
+    },
+    "___chkstk_ms": {
+      "class": "compiler_helper",
+      "bound": "constant",
+      "bytes": 16,
+      "note": "MinGW stack probe from libgcc.a (GCC 16.2); disassembled: push %rcx, push %rax, probe loop on %rcx, pop, pop, ret - two pushes/pops, zero additional static frame; counted as 16 bytes per call site"
+    },
+    "BCryptGenRandom": {
+      "class": "system_api",
+      "bound": "unknown",
+      "note": "Windows CSPRNG; opaque; crypto_slh256f_rbg path only"
+    }
+  },
+  "proofs": [
+    {
+      "id": "hkdf-expand-sha256-vla@1",
+      "symbol": "cf_Hacl_HKDF_expand_sha2_256",
+      "expected_kind": "dynamic",
+      "formula": "align_up(info_len + 33, 16)",
+      "variables": {
+        "info_len": {
+          "macro": "CF_HACL_KDF_INFO_LIMIT",
+          "max": 4096
+        }
+      },
+      "max_dynamic_bytes": 4144,
+      "alignment": 16,
+      "guards": [
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "pattern": "if \\(info_len > CF_HACL_KDF_INFO_LIMIT\\) return CRYPTO_ERR_INVALID_ARG;",
+          "count": 1
+        },
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "pattern": "#define CF_HACL_KDF_INFO_LIMIT \\(\\(size_t\\)4096\\)",
+          "count": 1
+        }
+      ],
+      "macro_values": {
+        "CF_HACL_KDF_INFO_LIMIT": {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "value": 4096
+        }
+      },
+      "allowed_callers": [
+        "cf_hacl_hkdf_sha256_derive",
+        "cf_hacl_hkdf_sha256_expand"
+      ],
+      "sources": [
+        {
+          "path": "src/foundation/upstream/hacl/Hacl_HKDF.c",
+          "sha256": "bd91d63e4ed4f38d5a43e3547a7d69d19944172061f5cf5f80a0bdd500e31dbf"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "sha256": "26a11b55a80cf74770b298686ff17e990e21fec5f786bbc6a4dc6d2b4df2e0c2"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "sha256": "b7cc50a733d57fc8e55a3d77e2f48c7e65565eae884d54c169df754ce3106834"
+        }
+      ],
+      "profile": "win-x64-gcc-release-su",
+      "evidence": [
+        {
+          "kind": "disassembly",
+          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "section": "2.1",
+          "note": "lea 0x21(%r10/%r11) = info_len + 33 (tlen=32 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
+        },
+        {
+          "kind": "su_record",
+          "ref": "build-m-su/CMakeFiles/crypto_foundation_hacl_up.dir/src/foundation/upstream/hacl/Hacl_HKDF.c.su",
+          "note": "record kind 'dynamic', static part 144; the dynamic part is what this proof bounds"
+        }
+      ]
+    },
+    {
+      "id": "hkdf-expand-sha384-vla@1",
+      "symbol": "cf_Hacl_HKDF_expand_sha2_384",
+      "expected_kind": "dynamic",
+      "formula": "align_up(info_len + 49, 16)",
+      "variables": {
+        "info_len": {
+          "macro": "CF_HACL_KDF_INFO_LIMIT",
+          "max": 4096
+        }
+      },
+      "max_dynamic_bytes": 4160,
+      "alignment": 16,
+      "guards": [
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "pattern": "if \\(info_len > CF_HACL_KDF_INFO_LIMIT\\) return CRYPTO_ERR_INVALID_ARG;",
+          "count": 1
+        },
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "pattern": "#define CF_HACL_KDF_INFO_LIMIT \\(\\(size_t\\)4096\\)",
+          "count": 1
+        }
+      ],
+      "macro_values": {
+        "CF_HACL_KDF_INFO_LIMIT": {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "value": 4096
+        }
+      },
+      "allowed_callers": [
+        "cf_hacl_hkdf_sha384_derive",
+        "cf_hacl_hkdf_sha384_expand"
+      ],
+      "sources": [
+        {
+          "path": "src/foundation/upstream/hacl/Hacl_HKDF.c",
+          "sha256": "bd91d63e4ed4f38d5a43e3547a7d69d19944172061f5cf5f80a0bdd500e31dbf"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "sha256": "26a11b55a80cf74770b298686ff17e990e21fec5f786bbc6a4dc6d2b4df2e0c2"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "sha256": "b7cc50a733d57fc8e55a3d77e2f48c7e65565eae884d54c169df754ce3106834"
+        }
+      ],
+      "profile": "win-x64-gcc-release-su",
+      "evidence": [
+        {
+          "kind": "disassembly",
+          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "section": "2.1",
+          "note": "lea 0x31(%r10/%r11) = info_len + 49 (tlen=48 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
+        },
+        {
+          "kind": "su_record",
+          "ref": "build-m-su/CMakeFiles/crypto_foundation_hacl_up.dir/src/foundation/upstream/hacl/Hacl_HKDF.c.su",
+          "note": "record kind 'dynamic', static part 144; the dynamic part is what this proof bounds"
+        }
+      ]
+    },
+    {
+      "id": "hkdf-expand-sha512-vla@1",
+      "symbol": "cf_Hacl_HKDF_expand_sha2_512",
+      "expected_kind": "dynamic",
+      "formula": "align_up(info_len + 65, 16)",
+      "variables": {
+        "info_len": {
+          "macro": "CF_HACL_KDF_INFO_LIMIT",
+          "max": 4096
+        }
+      },
+      "max_dynamic_bytes": 4176,
+      "alignment": 16,
+      "guards": [
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "pattern": "if \\(info_len > CF_HACL_KDF_INFO_LIMIT\\) return CRYPTO_ERR_INVALID_ARG;",
+          "count": 1
+        },
+        {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "pattern": "#define CF_HACL_KDF_INFO_LIMIT \\(\\(size_t\\)4096\\)",
+          "count": 1
+        }
+      ],
+      "macro_values": {
+        "CF_HACL_KDF_INFO_LIMIT": {
+          "file": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "value": 4096
+        }
+      },
+      "allowed_callers": [
+        "cf_hacl_hkdf_sha512_derive",
+        "cf_hacl_hkdf_sha512_expand"
+      ],
+      "sources": [
+        {
+          "path": "src/foundation/upstream/hacl/Hacl_HKDF.c",
+          "sha256": "bd91d63e4ed4f38d5a43e3547a7d69d19944172061f5cf5f80a0bdd500e31dbf"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl_kdf.c",
+          "sha256": "26a11b55a80cf74770b298686ff17e990e21fec5f786bbc6a4dc6d2b4df2e0c2"
+        },
+        {
+          "path": "src/foundation/wrappers/hacl/cf_hacl.h",
+          "sha256": "b7cc50a733d57fc8e55a3d77e2f48c7e65565eae884d54c169df754ce3106834"
+        }
+      ],
+      "profile": "win-x64-gcc-release-su",
+      "evidence": [
+        {
+          "kind": "disassembly",
+          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "section": "2.1",
+          "note": "lea 0x41(%r10/%r11) = info_len + 65 (tlen=64 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
+        },
+        {
+          "kind": "su_record",
+          "ref": "build-m-su/CMakeFiles/crypto_foundation_hacl_up.dir/src/foundation/upstream/hacl/Hacl_HKDF.c.su",
+          "note": "record kind 'dynamic', static part 144; the dynamic part is what this proof bounds"
+        }
+      ]
+    }
+  ],
+  "unbounded_claims": []
+}

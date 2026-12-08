@@ -1,0 +1,2 @@
+P1 cross-check skipped (no P1 kernels dir provided via argument or CRYPTOLAB_P1_KERNELS)
+checked 171 original repo files + 13 patched files, 0 P1 source files cross-checked, 25 test-only oracle files verified, mismatches: 0

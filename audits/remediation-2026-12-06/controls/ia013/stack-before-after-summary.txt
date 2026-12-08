@@ -1,0 +1,24 @@
+# IA-013: HEAD vs FIXED stack_analysis.py on build-matrix-win/gcc-stack
+# command: python tests/stack_analysis.py build-matrix-win/gcc-stack objdump
+# HEAD blob: git show HEAD:tests/stack_analysis.py (commit 070b30766f8ec1bc3ef6009be04313beda21425e)
+
+HEAD  exit 0, printed STACK_ANALYSIS_OK, 12 roots, all labelled TOTAL (a single
+      word per line, no per-root status): the totals are presented as measured bounds.
+FIXED exit 1, printed STACK_ANALYSIS_FAIL, 459 roots (453 OK, 6 INCOMPLETE): the
+      six HKDF roots are flagged because their path crosses a dynamic .su frame,
+      which is not a measured quantity, so no upper bound is claimed for them.
+
+Per-root diff on the twelve declared adapter entry points:
+root                               HEAD      FIXED delta
+crypto_mldsa87_keygen             75504      80816 +5312
+crypto_mldsa87_sign              114208     114208 equal
+crypto_mldsa87_verify             74992      74992 equal
+crypto_mlkem1024_decaps           30112      30112 equal
+crypto_mlkem1024_encaps           23600      23600 equal
+crypto_mlkem1024_keygen           19904      19904 equal
+crypto_slh256f_keygen              3408       3408 equal
+crypto_slh256f_sign                3824       3824 equal
+crypto_slh256f_verify              3856       3856 equal
+crypto_sntrup1277_decaps          30584      30584 equal
+crypto_sntrup1277_encaps          27296      27296 equal
+crypto_sntrup1277_keygen          28480      28480 equal

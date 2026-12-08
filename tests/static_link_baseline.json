@@ -11,6 +11,7 @@
       "pattern": "^mlkem_",
       "component": "mlkem-native (PQ kernel, src/kernels/mlkem1024)",
       "mechanism": "upstream",
+      "when_built": "src/kernels/mlkem1024/",
       "reason": "MLK_CONFIG_NAMESPACE_PREFIX=mlkem, asserted at compile time in src/adapters/sizes.h. 25 defined globals. Renaming upstream kernel symbols is forbidden by D-7 (PQ kernels are not refactored) and D-5 isolates them from Foundation.",
       "measured": "2026-12-05, build-clang object set"
     },
@@ -18,6 +19,7 @@
       "pattern": "^mld",
       "component": "mldsa-native (PQ kernel, src/kernels/mldsa87)",
       "mechanism": "upstream",
+      "when_built": "src/kernels/mldsa87/",
       "reason": "MLD_CONFIG_NAMESPACE_PREFIX=mld, asserted at compile time in src/adapters/sizes.h. 91 defined globals across poly/polyvec/sign/packing/fips202. Renaming forbidden by D-7.",
       "measured": "2026-12-05, build-clang object set"
     },

@@ -1,0 +1,72 @@
+{
+  "rfc9861_sha256": "ce6d2bc42c4f69e435fec1c3f237e100181c35c188fc672736c92d764e65899d",
+  "source": "https://www.rfc-editor.org/rfc/rfc9861.txt",
+  "checks": [
+    {
+      "name": "turboshake128",
+      "domain": 0,
+      "accepted": false
+    },
+    {
+      "name": "turboshake128",
+      "domain": 1,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake128",
+      "domain": 31,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake128",
+      "domain": 127,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake128",
+      "domain": 128,
+      "accepted": false
+    },
+    {
+      "name": "turboshake128",
+      "domain": 255,
+      "accepted": false
+    },
+    {
+      "name": "turboshake256",
+      "domain": 0,
+      "accepted": false
+    },
+    {
+      "name": "turboshake256",
+      "domain": 1,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake256",
+      "domain": 31,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake256",
+      "domain": 127,
+      "accepted": true,
+      "output_equal": true
+    },
+    {
+      "name": "turboshake256",
+      "domain": 128,
+      "accepted": false
+    },
+    {
+      "name": "turboshake256",
+      "domain": 255,
+      "accepted": false
+    }
+  ]
+}

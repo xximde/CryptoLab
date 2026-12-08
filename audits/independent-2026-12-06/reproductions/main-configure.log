@@ -1,0 +1,12 @@
+COMMAND cmake -S H:\code\Projects\CryptoLab -B H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc -G Ninja -DCMAKE_C_COMPILER=F:/System/mingw64/bin/gcc.exe -DCMAKE_BUILD_TYPE=Release -DCRYPTO_FOUNDATION=ON -DCRYPTO_BUILD_TESTS=OFF -DCRYPTO_TEST_RNG=OFF
+-- The C compiler identification is GNU 16.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: F:/System/mingw64/bin/gcc.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (3.1s)
+-- Generating done (0.3s)
+-- Build files have been written to: H:/code/Projects/CryptoLab/audits/independent-2026-12-06/reproductions/main-build-gcc
+
+EXIT 0 ELAPSED 4.785s

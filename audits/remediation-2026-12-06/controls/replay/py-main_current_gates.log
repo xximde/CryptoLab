@@ -1,0 +1,11 @@
+exit=0
+check_noalloc 0
+check_globals 0
+check_exports 0
+check_static_link 0
+check_portability 0
+verify_sha256 0
+verify_foundation 0
+check_kernel_integrity 0
+install 0
+Installed files: ['bin/cryptolab.dll', 'include/crypto.h', 'lib/libcryptolab.a', 'lib/libcryptolab.dll.a']

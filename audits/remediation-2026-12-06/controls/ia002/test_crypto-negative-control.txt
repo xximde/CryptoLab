@@ -1,0 +1,42 @@
+IA-002 — инвариантный чекер test_crypto.c: слепота гейта до правки и negative control
+
+Три прогона одного и того же теста, флаги конфигурации gcc-release
+(-std=c17 -Wall -Wextra -pedantic-errors), Windows x86-64, 2026-12-06.
+«Чекер с HEAD» = tests/test_crypto.c из коммита 070b307 (три новых правила
+отсутствуют). «Реестр с HEAD» = src/crypto.c из того же коммита, подменённый в
+архиве (.scratch/ia002/libcryptolab_head.a, состав members проверен).
+
+A. ЧЕКЕР С HEAD + РЕЕСТР С HEAD — находимость дефекта средствами репозитория
+   до исправления. Результат ALL_PASS: прежний чекер сравнивал только
+   bit <-> указатель и никогда не сравнивал bit <-> окно размеров, поэтому
+   расхождение метаданных ничем не обнаруживалось. Это корень находки.
+
+rc=0
+TEST_CRYPTO_ALL_PASS
+
+B. ЧЕКЕР С HEAD + ИСПРАВЛЕННЫЙ РЕЕСТР — подтверждение A: исправление метаданных
+   не видно старому гейту ни до, ни после, значит без нового правила регрессия
+   была бы тихой.
+
+rc=0
+TEST_CRYPTO_ALL_PASS
+
+C. ИСПРАВЛЕННЫЙ ЧЕКЕР + РЕЕСТР С HEAD — negative control: новые правила обязаны
+   фейлиться на прежних метаданных, по строке на каждую из семи записей.
+
+rc=1
+FAIL registry capabilities match carried ops
+       blake2b: hash variable flag and output window disagree
+FAIL registry capabilities match carried ops
+       blake2s: hash variable flag and output window disagree
+FAIL registry capabilities match carried ops
+       blake2b-keyed: mac advertises reset without a reset op
+FAIL registry capabilities match carried ops
+       blake2s-keyed: mac advertises reset without a reset op
+FAIL registry capabilities match carried ops
+       blake3-keyed: mac advertises reset without a reset op
+FAIL registry capabilities match carried ops
+       kmac128: mac variable flag and tag window disagree
+FAIL registry capabilities match carried ops
+       kmac256: mac variable flag and tag window disagree
+TEST_CRYPTO_FAIL=7

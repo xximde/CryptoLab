@@ -286,12 +286,13 @@ static void test_shake_oneshot(void)
         /* A NULL output is refused before anything is touched. */
         CHECKRC(in->xof(NULL, 32u, m, 8u), CRYPTO_ERR_INVALID_ARG,
                 T("%s null out", in->id));
-        /* A non-empty message with a NULL pointer is refused, and the output the
-         * caller offered is scrubbed: this path would have written it. */
+        /* A non-empty message with a NULL pointer is refused before the kernel
+         * runs, and a refusal writes nothing: the offered output keeps its
+         * canary because it was never touched, not because it was cleared. */
         prime(o);
         CHECKRC(in->xof(o, 32u, NULL, 8u), CRYPTO_ERR_INVALID_ARG,
                 T("%s null msg", in->id));
-        CHECK(all_zero(o, 32u), T("%s null msg scrubbed", in->id));
+        CHECK(all_val(o, 32u, CANARY), T("%s null msg untouched", in->id));
         CHECKTAIL(o, 32u, T("%s null msg tail", in->id));
         /* An empty message as NULL/0 is the documented valid spelling. */
         prime(o);
@@ -303,11 +304,12 @@ static void test_shake_oneshot(void)
         CHECKRC(in->xof(o, 0u, m, 16u), CRYPTO_OK, T("%s zero out len", in->id));
         CHECK(all_val(o, 64u, CANARY), T("%s zero out len untouched", in->id));
         /* The one-shot kernel writes to output_len and reads in_len, so the two
-         * spans may not partially overlap. Identical spans are the documented
-         * in-place case and are accepted. */
+         * spans may not overlap at all - including the identical span, because
+         * these ids do not advertise CRYPTO_CAP_INPLACE. The assertion below is
+         * the contract; an accepted in-place call would be a regression. */
         CHECKRC(in->xof(o, 32u, o + 1u, 32u), CRYPTO_ERR_INVALID_ARG,
                 T("%s out overlap", in->id));
-        CHECK(all_zero(o, 32u), T("%s out overlap scrubbed", in->id));
+        CHECK(all_val(o, 32u, CANARY), T("%s out overlap untouched", in->id));
         memcpy(m, in->sm_msg + in->sm[3].msg_off, in->sm[3].msg_len);
         prime(s);
         memcpy(s, m, in->sm[3].msg_len);
@@ -444,7 +446,9 @@ static void test_shake_squeeze(void)
                 CHECKRC(in->ctx_init(&ctx_b), CRYPTO_OK, T("%s zero init", in->id));
                 CHECKRC(in->absorb(&ctx_b, m, n), CRYPTO_OK, T("%s zero absorb", in->id));
                 CHECKRC(in->squeeze(&ctx_b, o, 0u), CRYPTO_OK, T("%s zero sq", in->id));
+                CHECKRC(in->squeeze(&ctx_b, o, 0u), CRYPTO_OK, T("%s zero sq again", in->id));
                 CHECKRC(in->squeeze(&ctx_b, o, a), CRYPTO_OK, T("%s after zero sq", in->id));
+                CHECKRC(in->squeeze(&ctx_b, o, 0u), CRYPTO_OK, T("%s zero sq late", in->id));
                 CHECKMEM(o, r, a, T("%s zero squeeze no advance", in->id));
                 in->ctx_clear(&ctx_a);
                 in->ctx_clear(&ctx_b);
@@ -529,12 +533,14 @@ static void test_shake_context(void)
 
         /* A context that was never initialised, or one that was cleared, holds
          * no key material and reaches no kernel: it is a context error, and the
-         * output the caller offered is scrubbed because it was not written. */
+         * offered output is left exactly as the caller had it. */
         memset(&ctx_a, 0x5au, sizeof ctx_a);
         prime(o);
         CHECKRC(in->squeeze(&ctx_a, o, 32u), CRYPTO_ERR_CONTEXT, T("%s garbage sq", in->id));
-        CHECK(all_zero(o, 32u), T("%s garbage sq scrubbed", in->id));
+        CHECK(all_val(o, 32u, CANARY), T("%s garbage sq untouched", in->id));
         CHECKTAIL(o, 32u, T("%s garbage sq tail", in->id));
+        /* OQ-3: zero length must not bypass the context check */
+        CHECKRC(in->squeeze(&ctx_a, o, 0u), CRYPTO_ERR_CONTEXT, T("%s garbage sq zero", in->id));
         CHECKRC(in->absorb(&ctx_a, m, 16u), CRYPTO_ERR_CONTEXT, T("%s garbage absorb", in->id));
         CHECKRC(in->finalize(&ctx_a), CRYPTO_ERR_CONTEXT, T("%s garbage finalize", in->id));
         CHECKRC(in->ctx_reset(&ctx_a), CRYPTO_ERR_CONTEXT, T("%s garbage reset", in->id));
@@ -553,7 +559,7 @@ static void test_shake_context(void)
         prime(o);
         CHECKRC(insts[other].squeeze(&ctx_a, o, 32u), CRYPTO_ERR_CONTEXT,
                 T("%s cross squeeze", in->id));
-        CHECK(all_zero(o, 32u), T("%s cross squeeze scrubbed", in->id));
+        CHECK(all_val(o, 32u, CANARY), T("%s cross squeeze untouched", in->id));
         /* the refused calls left the real context untouched: it still produces
          * the stream of its own instance */
         prime(r);

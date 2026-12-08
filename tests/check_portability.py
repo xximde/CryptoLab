@@ -610,11 +610,16 @@ def closure_claims(entries, roots=None):
 
 
 def run_gate(build_dir, objdump):
-    """Returns ((units, barriers, objects, permitted_regions, kernel_files),
-    problems, files_reached).
+    """Returns ((units, barriers, objects, permitted_regions, kernel_files,
+    imported_units), problems, files_reached).
 
     `units == None` means the active configuration could not be evaluated, which
     is reported as inconclusive rather than as a pass.
+
+    `imported_units` is the count of translation units this configuration
+    *compiles* from an imported root, taken from the build's own records. It is
+    what separates a composition with nothing for D-8 to bind from a
+    composition whose imported code the gate failed to reach.
     """
     entries = read_commands(build_dir)
     if entries is None:
@@ -622,6 +627,21 @@ def run_gate(build_dir, objdump):
                       "CMAKE_EXPORT_COMPILE_COMMANDS=ON so the gate can see the "
                       "flags the build really used"], 0
     problems = []
+    # IA-012. The database is the list of what the gate is promised to audit, so
+    # it is validated before it is trusted: a record without a source cannot be
+    # audited, and a run whose audit set is empty has examined nothing. Both are
+    # reported as problems rather than skipped, because skipping is what let a
+    # syntactically valid but empty configuration return 0.
+    if not isinstance(entries, list):
+        return None, ["compile_commands.json is not a JSON list, so the active "
+                      "configuration cannot be read from it"], 0
+    usable = [e for e in entries if isinstance(e, dict) and e.get("file")]
+    if len(usable) != len(entries):
+        problems.append(
+            f"UNATTRIBUTED BUILD RECORDS: {len(entries) - len(usable)} of "
+            f"{len(entries)} compile_commands entries name no source file, so "
+            f"they are not part of what this gate can certify")
+    entries = usable
     barriers = 0
     units = 0
     reached = set()
@@ -683,7 +703,7 @@ def run_gate(build_dir, objdump):
                 db_outputs.add(os.path.normcase(os.path.normpath(key)))
         objects = [p for p, kind in library_object_files(build_dir)
                    if kind in ("kernel", "own")
-                   and "/.scratch/" not in p.replace(os.sep, "/")]
+                   and ".scratch" not in os.path.relpath(p, build_dir).split(os.sep)]
         for p in objects:
             if os.path.normcase(os.path.normpath(p)) not in db_outputs:
                 problems.append(f"UNATTRIBUTABLE object built without a recorded "
@@ -736,8 +756,20 @@ def run_gate(build_dir, objdump):
         if unreached:
             print(f"NOTE {len(unreached)} imported header(s) not reached by this "
                   f"configuration (first: {unreached[0]})")
+        # IA-012. The verdict needs something behind it. A build with the
+        # Foundation off legitimately reports fewer units, but it still compiles
+        # the PQ kernels and still produces library objects, so an empty set in
+        # any of the three dimensions means the configuration was never
+        # evaluated rather than evaluated and found clean.
+        if units == 0 or not reached or not objects:
+            problems.append(
+                f"EMPTY COVERAGE: this run examined {units} translation unit(s), "
+                f"{len(reached)} project source file(s) and {len(objects)} library "
+                f"object(s) under {build_dir}; a portability verdict needs at "
+                f"least one of each, so an unexplored configuration is reported "
+                f"as a problem instead of a pass")
         return (units, barriers, len(objects), permitted,
-                len(kernel_sites)), problems, reached
+                len(kernel_sites), len(compiled)), problems, reached
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1056,6 +1088,7 @@ def selftest(build_dir, compiler=None, objdump=None):
     if build_dir:
         stats, problems, reached = run_gate(build_dir, objdump)
         imported_seen = sum(1 for r in reached if r.startswith(IMPORTED))
+        imported_built = 0 if stats is None else stats[5]
         if stats is None:
             print("FAIL control: the gate reports INCONCLUSIVE on a configured "
                   f"build tree: {problems[0][:120]}")
@@ -1064,14 +1097,29 @@ def selftest(build_dir, compiler=None, objdump=None):
             print("FAIL control: the gate found no library object to inspect, so "
                   "any verdict here would be vacuous")
             bad += 1
-        elif not imported_seen:
-            print("FAIL control: the gate reached no imported source, so it would "
-                  "have passed without seeing the code D-8 binds")
+        elif not imported_seen and imported_built:
+            print("FAIL control: this configuration compiles "
+                  f"{imported_built} imported source(s) but the gate reached none "
+                  "of them, so it would have passed without seeing the code D-8 "
+                  "binds")
             bad += 1
+        elif not imported_seen:
+            # A composition built only from CryptoLab's own components (the rng
+            # and crc families are the ones that need no imported upstream) has
+            # no imported translation unit to reach, so silence here is a fact
+            # about the configuration, not a hole in the gate. The gate still
+            # inspected the objects it has, which is what the checks above
+            # certify, and the imported sources of the full tree are exercised
+            # by every other configuration in the matrix.
+            print(f"PASS control: coverage on a composition that compiles no "
+                  f"imported source ({stats[0]} unit(s), "
+                  f"{len(reached)} project file(s) reached, {stats[1]} barrier(s), "
+                  f"{stats[2]} object(s)); D-8 binds no imported code here")
         else:
             print(f"PASS control: coverage on the configured tree "
                   f"({stats[0]} unit(s), {imported_seen} imported file(s) reached, "
-                  f"{stats[1]} barrier(s), {stats[2]} object(s)); "
+                  f"{stats[1]} barrier(s), {stats[2]} object(s), "
+                  f"{imported_built} imported unit(s) in the build records); "
                   f"{len(problems)} finding(s) reported by the gate itself")
     tmp = tempfile.mkdtemp(prefix="cryptolab-port-selftest-")
     try:
@@ -1265,6 +1313,32 @@ def selftest(build_dir, compiler=None, objdump=None):
         print(f"{'PASS' if ok else 'FAIL'} control: an object with no recorded "
               f"compile command reports "
               f"{'UNATTRIBUTABLE' if ok else fake_problems[:1]}")
+        bad += 0 if ok else 1
+        # The composition discriminator of the coverage control above: a tree
+        # that records no imported unit must read as "D-8 binds nothing here",
+        # and one identical tree whose only difference is that its source sits
+        # under an imported root must read as imported coverage being due. Both
+        # halves are needed, or the exemption becomes a switch someone can flip
+        # by moving a file.
+        own_only = _st
+        imp_build = os.path.join(tmp, "importedbuild")
+        imp_src_dir = os.path.join(imp_build, "src", "kernels", "synthetic")
+        os.makedirs(imp_src_dir)
+        imp_src = os.path.join(imp_src_dir, "up.c").replace(os.sep, "/")
+        with open(imp_src, "w", encoding="utf-8", newline="\n") as f:
+            f.write("int cf_synth(int x) { return x + 1; }\n")
+        with open(os.path.join(imp_build, "compile_commands.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump([{"directory": imp_build.replace(os.sep, "/"),
+                        "command": compiler.replace(os.sep, "/") + " -c -O2 " + imp_src,
+                        "file": imp_src}], f)
+        _ist, _ip, _ir = run_gate(imp_build, objdump)
+        ok = (own_only is not None and own_only[5] == 0
+              and _ist is not None and _ist[5] >= 1)
+        print(f"{'PASS' if ok else 'FAIL'} control: imported coverage is due only "
+              f"when the build records an imported unit (own-only tree: "
+              f"{'-' if own_only is None else own_only[5]}, imported-path tree: "
+              f"{'-' if _ist is None else _ist[5]})")
         bad += 0 if ok else 1
         # The kernel-ASM allowance (the D-5/D-8 refinement) is a permission, so it
         # needs the strongest pair of controls in this file: the pinned region must
@@ -1471,7 +1545,8 @@ def main():
         print("PORTABILITY_INCONCLUSIVE")
         return 1
     print(f"checked {stats[0]} translation unit(s) in the active configuration "
-          f"({len(reached)} project source file(s) reached), {stats[1]} permitted "
+          f"({len(reached)} project source file(s) reached, {stats[5]} of them "
+          f"imported unit(s) compiled), {stats[1]} permitted "
           f"assembler barrier(s), {stats[3]} permitted kernel assembler "
           f"region(s) across {stats[4]} kernel file(s), {stats[2]} library "
           f"object(s), problems: "

@@ -36,6 +36,7 @@
 
 #include "crypto.h"
 #include "cf_hacl.h"
+#include "tf_composition.h"
 
 static int fails;
 static int checks;
@@ -617,6 +618,7 @@ static void s1_published(void)
 
 static void s2_args(void)
 {
+    uint8_t keep[200];
     int i;
 
     SECTION("one-shot argument matrix");
@@ -651,10 +653,16 @@ static void s2_args(void)
         CHECK(fn3[i](out, dgs[i] + 1u, msg, 64u) == CRYPTO_ERR_INVALID_ARG &&
               out[0] == 0xa5u, T("out_len long %s", n3[i]));
         /* output aliasing the input is refused before anything is written */
-        memset(out, 0xa5, sizeof out);
+        /* Output aliasing the input is refused before anything is written.
+         * The snapshot is the assertion: comparing the destination against
+         * itself would hold even if the wrapper had written through the
+         * alias, and arming the global sentinel would be meaningless here
+         * because that call does not use it. */
+        memcpy(keep, msg, 200u);
         CHECK(fn2[i](msg + 8u, dgs[i], msg, 200u) == CRYPTO_ERR_INVALID_ARG &&
-              msg[8] == msg[8], T("overlap out/in %s", n2[i]));
-        CHECK(fn3[i](msg + 8u, dgs[i], msg, 200u) == CRYPTO_ERR_INVALID_ARG,
+              memcmp(keep, msg, 200u) == 0, T("overlap out/in %s", n2[i]));
+        CHECK(fn3[i](msg + 8u, dgs[i], msg, 200u) == CRYPTO_ERR_INVALID_ARG &&
+              memcmp(keep, msg, 200u) == 0,
               T("overlap out/in %s", n3[i]));
     }
 }
@@ -771,8 +779,11 @@ static void s4_stream(void)
         CHECK(OPS[i].update(c, msg, 4u) == CRYPTO_ERR_CONTEXT,
               T("update after finalize %s", n2[i]));
         memset(ref, 0x5a, sizeof ref);
+        /* A refusal that happens before the transform runs writes nothing, so
+         * the sentinel has to survive; zeroizing here would be a write into the
+         * caller's buffer (include/crypto.h, OUTPUT_TOO_SMALL/CONTEXT). */
         CHECK(OPS[i].finalize(c, ref, dgs[i]) == CRYPTO_ERR_CONTEXT &&
-              ref[0] == 0x00u, T("double finalize %s", n2[i]));
+              ref[0] == 0x5au, T("double finalize %s", n2[i]));
         CHECK(OPS[i].reset(c) == CRYPTO_OK &&
               OPS[i].update(c, msg, 128u) == CRYPTO_OK &&
               OPS[i].update(c, msg + 128u, 72u) == CRYPTO_OK &&
@@ -908,7 +919,7 @@ static void s5_sha3_stream(void)
               T("update after finalize %s", n3[i]));
         memset(ref, 0x5a, sizeof ref);
         CHECK(OPS3[i].finalize(c, ref, dgs[i]) == CRYPTO_ERR_CONTEXT &&
-              ref[0] == 0x00u, T("double finalize scrubs %s", n3[i]));
+              ref[0] == 0x5au, T("double finalize keeps buffer %s", n3[i]));
         CHECK(OPS3[i].reset(c) == CRYPTO_OK &&
               OPS3[i].update(c, msg, 128u) == CRYPTO_OK &&
               OPS3[i].update(c, msg + 128u, 72u) == CRYPTO_OK &&
@@ -932,8 +943,8 @@ static void s5_sha3_stream(void)
         /* sizes and instances */
         memset(out, 0xa5, sizeof out);
         CHECK(OPS3[i].finalize(c, out, dgs[i] - 1u) ==
-                  CRYPTO_ERR_OUTPUT_TOO_SMALL && out[0] == 0x00u,
-              T("short finalize scrubs %s", n3[i]));
+                  CRYPTO_ERR_OUTPUT_TOO_SMALL && out[0] == 0xa5u,
+              T("short finalize keeps buffer %s", n3[i]));
         CHECK(OPS3[i].init(c) == CRYPTO_OK &&
               OPS3[i].finalize(c, out, dgs[i] + 1u) == CRYPTO_ERR_INVALID_ARG,
               T("long finalize %s", n3[i]));
@@ -1040,9 +1051,20 @@ static void s6_hmac(void)
     for (i = 0u; i < 4u; i++) {
         fill_pat(kb, blk2[i] * 4u);
         fill_pat(msg, 64u);
+        /* RFC 2104 reduction: an over-block key must give the tag of the
+         * pre-hashed key zero-padded to the block. Checked against that
+         * independently computed tag, so the sentinel byte below only has to
+         * prove the buffer was armed, not that the path is correct. */
+        memset(pb, 0xa5, dgs[i]);
+        CHECK(fn2[i](pb, dgs[i], kb, blk2[i] * 4u) == CRYPTO_OK,
+              T("hmac 4x-block key hashed %s", n2[i]));
+        memset(out, 0xa5, sizeof out);
         CHECK(g2[i](out, dgs[i], kb, blk2[i] * 4u, NULL, 0u, msg, 64u) ==
-                  CRYPTO_OK && out[0] != 0xa5u,
-              T("hmac 4x-block key %s", n2[i]));
+                  CRYPTO_OK, T("hmac 4x-block key %s", n2[i]));
+        memset(ref, 0xa5, sizeof ref);
+        CHECK(g2[i](ref, dgs[i], pb, dgs[i], NULL, 0u, msg, 64u) ==
+                  CRYPTO_OK && memcmp(out, ref, dgs[i]) == 0,
+              T("hmac 4x-block key reduces to H(K) %s", n2[i]));
         CHECK(v2[i](out, dgs[i], kb, blk2[i] * 4u, NULL, 0u, msg, 64u) ==
                   CRYPTO_OK, T("hmac 4x-block verify %s", n2[i]));
     }
@@ -1250,15 +1272,19 @@ static const struct id_row ids[] = {
 
 static void s8_registry(void)
 {
-    size_t i, n = 0u;
+    size_t i, n = 0u, want = 0u;
     const crypto_algorithm *a;
 
     SECTION("registry descriptors");
+    for (i = 0u; i < IDS_N; i++) {
+        want += (size_t)(tf_alg_present(ids[i].name) != 0);
+    }
     CHECK(crypto_get_algorithms(&n) != NULL, "get_algorithms");
-    CHECK(n >= IDS_N, "registry holds every hacl id");
+    CHECK(n >= want, "registry holds every hacl id of this composition");
     for (i = 0u; i < IDS_N; i++) {
         a = crypto_get_alg(ids[i].name);
-        CHECK(a != NULL, T("lookup %s", ids[i].name));
+        CHECK((a != NULL) == (tf_alg_present(ids[i].name) != 0),
+              T("lookup %s", ids[i].name));
         if (a == NULL) continue;
         CHECK(a->type == ids[i].type, T("type %s", ids[i].name));
         CHECK(a->name == ids[i].name || strcmp(a->name, ids[i].name) == 0,
@@ -1327,23 +1353,27 @@ static void s8_registry(void)
         }
     }
     /* the descriptor's function pointers are the wrapper entry points, so a
-     * call through the registry and a call through cf_hacl.h cannot diverge */
-    a = crypto_get_alg("sha256");
-    CHECK(a != NULL && a->hash.hash == cf_hacl_sha256_hash,
-          "sha256 ops identity");
-    a = crypto_get_alg("sha3-256");
-    CHECK(a != NULL && a->hash.ctx_init == cf_hacl_sha3_256_ctx_init &&
-          a->hash.ctx_finalize == cf_hacl_sha3_256_ctx_finalize,
-          "sha3-256 ctx identity");
-    a = crypto_get_alg("shake128");
-    CHECK(a != NULL && a->xof.squeeze == cf_hacl_shake128_squeeze,
-          "shake128 ops identity");
-    a = crypto_get_alg("hmac-sha256");
-    CHECK(a != NULL && a->mac.generate == cf_hacl_hmac_sha256_generate,
-          "hmac-sha256 ops identity");
-    a = crypto_get_alg("hkdf-sha384");
-    CHECK(a != NULL && a->kdf.derive == cf_hacl_hkdf_sha384_derive,
-          "hkdf-sha384 ops identity");
+     * call through the registry and a call through cf_hacl.h cannot diverge.
+     * The wrapper units are per component, not per family, so a family switched
+     * off leaves the symbol linked and the registry entry absent: check the
+     * identity only where the registry claims the algorithm, since s8 above is
+     * what asserts the absence itself. */
+#define OPS_ID(entry, expr, what)                                              \
+    do {                                                                       \
+        const crypto_algorithm *o_ = crypto_get_alg(entry);                     \
+        CHECK(!tf_alg_present(entry) || (o_ != NULL && (expr)), what);          \
+    } while (0)
+    OPS_ID("sha256", o_->hash.hash == cf_hacl_sha256_hash, "sha256 ops identity");
+    OPS_ID("sha3-256", o_->hash.ctx_init == cf_hacl_sha3_256_ctx_init &&
+           o_->hash.ctx_finalize == cf_hacl_sha3_256_ctx_finalize,
+           "sha3-256 ctx identity");
+    OPS_ID("shake128", o_->xof.squeeze == cf_hacl_shake128_squeeze,
+           "shake128 ops identity");
+    OPS_ID("hmac-sha256", o_->mac.generate == cf_hacl_hmac_sha256_generate,
+           "hmac-sha256 ops identity");
+    OPS_ID("hkdf-sha384", o_->kdf.derive == cf_hacl_hkdf_sha384_derive,
+           "hkdf-sha384 ops identity");
+#undef OPS_ID
     /* a public-path digest of the empty message, through crypto_get_alg */
     a = crypto_get_alg("sha3-512");
     if (a != NULL) {

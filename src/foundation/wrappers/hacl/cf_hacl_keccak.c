@@ -239,25 +239,15 @@ static int cf_keccak_ctx_finalize(unsigned k, void *ctx, uint8_t *out,
 
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
     rc = cf_keccak_ctx_check(k, ctx, &ck);
-    if (rc != CRYPTO_OK) {
-        if (out_len != 0u && out_len <= CF_HACL_MAX_LEN) cf_scrub(out, out_len);
-        return rc;
-    }
+    if (rc != CRYPTO_OK) return rc;
     c = (cf_hacl_keccak_ctx *)ctx;
     if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    if (out_len != digsz) {
-        if (out_len < digsz) cf_scrub(out, out_len);
+    if (out_len != digsz)
         return out_len < digsz ? CRYPTO_ERR_OUTPUT_TOO_SMALL
                                : CRYPTO_ERR_INVALID_ARG;
-    }
-    if (c->finalized != 0u) {
-        cf_scrub(out, out_len);
-        return CRYPTO_ERR_CONTEXT;
-    }
-    if (cf_spans_overlap(out, out_len, ctx, sizeof *c)) {
-        cf_scrub(out, out_len);
+    if (c->finalized != 0u) return CRYPTO_ERR_CONTEXT;
+    if (cf_spans_overlap(out, out_len, ctx, sizeof *c))
         return CRYPTO_ERR_INVALID_ARG;
-    }
     rc = cf_keccak_commit(k, c);
     if (rc != CRYPTO_OK) {
         cf_scrub(out, out_len);
@@ -328,19 +318,13 @@ static int cf_shake_xof(unsigned k, uint8_t *out, size_t out_len,
     uint8_t *inp;
 
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (cf_check_input(in, in_len) != 0) {
-        if (out_len <= CF_HACL_MAX_LEN) cf_scrub(out, out_len);
+    if (cf_check_input(in, in_len) != 0)
         return CRYPTO_ERR_INVALID_ARG;
-    }
     if (cf_size_to_u32(out_len, &o32) != 0 ||
-        cf_size_to_u32(in_len, &n32) != 0) {
-        if (out_len <= CF_HACL_MAX_LEN) cf_scrub(out, out_len);
+        cf_size_to_u32(in_len, &n32) != 0)
         return CRYPTO_ERR_INVALID_ARG;
-    }
-    if (cf_spans_overlap(out, out_len, in, in_len)) {
-        cf_scrub(out, out_len);
+    if (cf_spans_overlap(out, out_len, in, in_len))
         return CRYPTO_ERR_INVALID_ARG;
-    }
     /* An empty message still needs a valid pointer: the kernels reach through
      * input + 0 even when they copy nothing. */
     inp = in != NULL ? CF_HACL_RW(in) : &nz;
@@ -370,16 +354,11 @@ static int cf_shake_ctx_squeeze(unsigned k, void *ctx, uint8_t *out,
 
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
     rc = cf_keccak_ctx_check(k, ctx, &ck);
-    if (rc != CRYPTO_OK) {
-        if (out_len != 0u && out_len <= CF_HACL_MAX_LEN) cf_scrub(out, out_len);
-        return rc;
-    }
+    if (rc != CRYPTO_OK) return rc;
     c = (cf_hacl_keccak_ctx *)ctx;
     if (out_len == 0u) return CRYPTO_OK; /* nothing requested, no state change */
-    if (cf_spans_overlap(out, out_len, ctx, sizeof *c)) {
-        cf_scrub(out, out_len);
+    if (cf_spans_overlap(out, out_len, ctx, sizeof *c))
         return CRYPTO_ERR_INVALID_ARG;
-    }
     rc = c->finalized != 0u ? CRYPTO_OK : cf_keccak_commit(k, c);
     if (rc != CRYPTO_OK) {
         cf_scrub(out, out_len);

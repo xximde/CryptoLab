@@ -1,0 +1,19 @@
+FOUNDATION_NOTE aegis: platform text present (hardware-specific macro) src/aes-bs8.h
+FOUNDATION_NOTE aegis: platform text present (inline assembler) src/common.c
+FOUNDATION_NOTE aegis: platform text present (hardware-specific macro) src/common.h
+FOUNDATION_NOTE aegis: platform text present (hardware-specific macro) src/include/aegis.h
+FOUNDATION_NOTE libcrc: platform text present (hardware-specific macro) precalc.c
+FOUNDATION_NOTE libsodium: platform text present (hardware-specific macro) src/libsodium/crypto_onetimeauth/poly1305/donna/poly1305_donna32.h
+FOUNDATION_NOTE libsodium: platform text present (inline assembler) src/libsodium/crypto_verify/verify.c
+FOUNDATION_NOTE libsodium: platform text present (hardware intrinsic header) src/libsodium/crypto_verify/verify.c
+FOUNDATION_NOTE libsodium: platform text present (hardware-specific macro) src/libsodium/crypto_verify/verify.c
+FOUNDATION_NOTE libsodium: platform text present (hardware-specific macro) src/libsodium/include/sodium/export.h
+FOUNDATION_NOTE libsodium: platform text present (hardware intrinsic header) src/libsodium/include/sodium/private/common.h
+FOUNDATION_NOTE libsodium: platform text present (hardware-specific macro) src/libsodium/include/sodium/private/common.h
+FOUNDATION_NOTE rapidhash: platform text present (hardware intrinsic header) rapidhash.h
+FOUNDATION_NOTE rapidhash: platform text present (hardware-specific macro) rapidhash.h
+FOUNDATION_NOTE xxhash: platform text present (inline assembler) xxhash.h
+FOUNDATION_NOTE xxhash: platform text present (hardware intrinsic header) xxhash.h
+FOUNDATION_NOTE xxhash: platform text present (hardware-specific macro) xxhash.h
+checked 13 foundation components, 170 pinned files (24 locally patched), problems: 0, d-8 text notes: 17
+D8_AUTHORITY tests/check_portability.py (active configuration; notes above are not a verdict)

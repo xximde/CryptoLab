@@ -1,0 +1,14 @@
+COMMAND H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main_failure_alias-san.exe
+small SHA256 oneshot rc=-5 preserved=1
+small SHA256 stream init=0 update=0 rc=-5 preserved=0 beyond_capacity_preserved=1
+small aegis-256 rc=-5 preserved=1 beyond_capacity_preserved=1 written=0
+small aes-128-gcm rc=-5 preserved=1 beyond_capacity_preserved=1 written=0
+small chacha20-poly1305 rc=-5 preserved=0 beyond_capacity_preserved=1 written=777
+small xchacha20-poly1305 rc=-5 preserved=1 beyond_capacity_preserved=1 written=0
+small ascon-aead128 rc=-5 preserved=1 beyond_capacity_preserved=1 written=0
+small argon2id encode rc=-5 preserved=0 beyond_capacity_preserved=1 written=0
+alias chacha20-poly1305 ct_ad baseline=0 rc=0 ct_same=1 tag_same=0 decrypt_original_inputs=-3
+alias chacha20-poly1305 ct_key baseline=0 rc=0 ct_same=1 tag_same=0 decrypt_original_inputs=-3
+alias chacha20-poly1305 ct_nonce baseline=0 rc=0 ct_same=1 tag_same=0 decrypt_original_inputs=-3
+
+EXIT 0

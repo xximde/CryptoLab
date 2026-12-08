@@ -199,6 +199,16 @@ blake2 — CC0-1.0; blake3 — CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH
 LLVM-exception; hacl — Apache-2.0 WITH LLVM-exception; siphash — CC0-1.0 OR MIT
 OR Apache-2.0 WITH LLVM-exception; xkcp — CC0-1.0.
 
+Исправление от 2026-12-06 (устранение аудита, IA-018): строка «hacl — Apache-2.0
+WITH LLVM-exception» была неверной. Импортированные `Hacl_*.c`/`Hacl_*.h` несут
+MIT-grant в собственных заголовках, заголовки `krml/internal` — «Apache 2.0 and
+MIT», а приложенный `LICENSE` — текст Apache-2.0 без LLVM-exception; ни один
+импортированный файл exception не содержит. Методические поля
+(`src/foundation/upstream/hacl/FOUNDATION_MANIFEST.json`,
+`THIRD_PARTY_NOTICES.md`) исправлены, сам upstream не редактировался, а
+`tests/verify_foundation.py` теперь проверяет такое утверждение по байтам импорта.
+Текст выше оставлен как есть: это дата-фиксированный отчёт этапа интеграции.
+
 Итого 118 импортированных файлов и 14 патч-записей = 132 записи; каждая
 подтверждена по содержимому соответствующего архива
 (`tests/verify_foundation.py --provenance <dir>`: 118/118 совпадений, 0

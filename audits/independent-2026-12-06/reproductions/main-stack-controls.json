@@ -1,0 +1,50 @@
+{
+  "commands": [
+    {
+      "args": [
+        "F:/System/mingw64/bin/gcc.exe",
+        "-O0",
+        "-fstack-usage",
+        "-fno-inline",
+        "-c",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-fixture\\roots.c",
+        "-o",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-fixture\\roots.o"
+      ],
+      "rc": 0,
+      "output": ""
+    },
+    {
+      "args": [
+        "F:/System/mingw64/bin/gcc.exe",
+        "-O0",
+        "-fstack-usage",
+        "-fno-inline",
+        "-c",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-leaf.c",
+        "-o",
+        "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-leaf.o"
+      ],
+      "rc": 0,
+      "output": ""
+    }
+  ],
+  "known_leaf_frame_record_not_in_tested_tree": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-leaf.c:1:5:crypto_audit_leaf\t8208\tstatic\n",
+  "root": "crypto_mlkem1024_keygen",
+  "root_callees": [
+    "crypto_audit_leaf"
+  ],
+  "reported_total": 48,
+  "missing_frames": [
+    "___chkstk_ms",
+    "crypto_audit_leaf"
+  ],
+  "dynamic_bounded_record_parsed": false,
+  "self_recursion_path_result": [
+    64,
+    []
+  ],
+  "cli_rc": 0,
+  "cli_output": "PREFLIGHT NOTE H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-stack-fixture has no CMakeCache.txt above it, so it is not a build tree: no freshness verdict was possible, and none was claimed\n.su records: 12 functions, objects: 2\nTOTAL crypto_mlkem1024_keygen           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mlkem1024_encaps           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mlkem1024_decaps           48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_keygen             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_sign               48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_mldsa87_verify             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_keygen          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_encaps          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_sntrup1277_decaps          48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_keygen             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_sign               48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nTOTAL crypto_slh256f_verify             48 bytes (max single frame 48)\n       external calls (no .su record): ___chkstk_ms\nSTACK_ANALYSIS_OK\n",
+  "scope": "Synthetic root names from project ROOTS; no real library functions or production files changed; generated objects not executed."
+}

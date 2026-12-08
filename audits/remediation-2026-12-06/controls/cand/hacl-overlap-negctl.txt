@@ -1,0 +1,31 @@
+head  test + clean lib : rc=1  TEST_HACL_HASH_FAIL=12
+      FAIL double finalize sha224
+      FAIL double finalize sha256
+      FAIL double finalize sha384
+      FAIL double finalize sha512
+      FAIL double finalize scrubs sha3_224
+      FAIL short finalize scrubs sha3_224
+      FAIL double finalize scrubs sha3_256
+      FAIL short finalize scrubs sha3_256
+      FAIL double finalize scrubs sha3_384
+      FAIL short finalize scrubs sha3_384
+      FAIL double finalize scrubs sha3_512
+      FAIL short finalize scrubs sha3_512
+fixed test + clean lib : rc=0  TEST_HACL_HASH_OK
+head  test + mut   lib : rc=1  TEST_HACL_HASH_FAIL=12
+      FAIL double finalize sha224
+      FAIL double finalize sha256
+      FAIL double finalize sha384
+      FAIL double finalize sha512
+      FAIL double finalize scrubs sha3_224
+      FAIL short finalize scrubs sha3_224
+      FAIL double finalize scrubs sha3_256
+      FAIL short finalize scrubs sha3_256
+      FAIL double finalize scrubs sha3_384
+      FAIL short finalize scrubs sha3_384
+      FAIL double finalize scrubs sha3_512
+      FAIL short finalize scrubs sha3_512
+fixed test + mut   lib : rc=1  TEST_HACL_HASH_FAIL=2
+      FAIL overlap out/in sha224
+      FAIL overlap out/in sha3_224
+      TEST_HACL_HASH_FAIL=2

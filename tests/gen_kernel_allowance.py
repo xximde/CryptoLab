@@ -46,13 +46,25 @@ POLICY = (
 
 
 def collect(build_dir):
-    """Return {(rel path): {digest: region record}} replayed from build_dir."""
+    """Return {(rel path): {digest: region record}} replayed from build_dir.
+
+    The second return value is (units, failed, malformed): the replay has to be
+    complete, because a derivation that silently dropped units would otherwise
+    be printed as a pin mismatch and --write would shrink the permitted set from
+    an incomplete observation.
+    """
     entries = cp.read_commands(build_dir)
     if entries is None:
-        return None, 0
+        return None, (0, 0, 0)
+    if not isinstance(entries, list):
+        return None, (0, 0, 1)
+    malformed = sum(1 for e in entries
+                    if not isinstance(e, dict) or not e.get("file"))
+    entries = [e for e in entries if isinstance(e, dict) and e.get("file")]
     work = tempfile.mkdtemp(prefix="allow-")
     sites = {}
     units = 0
+    failed = 0
     try:
         for i, entry in enumerate(entries):
             src = entry["file"]
@@ -61,6 +73,7 @@ def collect(build_dir):
             res = cp.run(cmd + [src, "-o", out],
                          cwd=entry.get("directory") or REPO)
             if res.returncode != 0 or not os.path.isfile(out):
+                failed += 1
                 continue
             with open(out, encoding="utf-8", errors="replace") as f:
                 rows, _seen = cp.active_lines(f.read(), src, [REPO, build_dir])
@@ -100,7 +113,7 @@ def collect(build_dir):
             "bytes": len(data),
             "regions": out_regions,
         }
-    return files, units
+    return files, (units, failed, malformed)
 
 
 def document(files, units, build_dir):
@@ -129,10 +142,21 @@ def main():
     build_dir = os.path.abspath(args[0])
     out_path = os.path.join(HERE, "PQ_KERNEL_ASM_ALLOWANCE.json")
 
-    files, units = collect(build_dir)
+    files, (units, failed, malformed) = collect(build_dir)
     if files is None:
         print("no compile database in %s (configure with "
               "CMAKE_EXPORT_COMPILE_COMMANDS=ON)" % build_dir)
+        return 2
+
+    # IA-012 (addendum). The dry run is evidence only if it really replayed the
+    # configuration: zero units, dropped compilations or unusable records mean
+    # the derivation saw less than the pin describes, which must not be printed
+    # as a match and must never be written.
+    if units == 0 or failed or malformed:
+        print("ALLOWANCE_INCOMPLETE  %d unit(s) replayed, %d preprocess "
+              "failure(s), %d unusable record(s) under %s; a partial replay "
+              "yields no match verdict and no --write"
+              % (units, failed, malformed, build_dir))
         return 2
 
     doc = document(files, units, build_dir)

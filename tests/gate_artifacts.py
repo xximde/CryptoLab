@@ -138,35 +138,67 @@ def preflight(directory):
     else:
         stale = 0
         first = None
+        checked = 0
+        unattributed = []
         for e in entries:
+            if not isinstance(e, dict):
+                unattributed.append("a record that is not an object")
+                continue
             src = e.get("file")
             cmd = e.get("command")
             if not src or not cmd:
+                unattributed.append("%s: no source or command recorded" % (e.get("output") or e))
                 continue
             out = _object_of(cmd)
             if not out:
+                unattributed.append("%s: the command names no output object" % src)
                 continue
             if not os.path.isabs(out):
                 out = os.path.join(e.get("directory") or build_dir, out)
-            if not (os.path.isfile(src) and os.path.isfile(out)):
+            if not os.path.isfile(src) or not os.path.isfile(out):
+                unattributed.append("%s -> %s: %s is not in this tree"
+                                    % (src, out,
+                                       "source" if not os.path.isfile(src) else "object"))
                 continue
+            checked += 1
             if os.path.getmtime(out) + 1e-6 < os.path.getmtime(src):
                 stale += 1
                 if first is None:
                     first = (out, src)
+        if not entries:
+            problems.append(
+                "EMPTY COMPILE DATABASE: %s parses as a valid, empty JSON list, so "
+                "no object below %s has a recorded source; a build tree that "
+                "compiled nothing cannot be certified fresh" % (db_path, build_dir))
+        elif unattributed:
+            problems.append(
+                "UNATTRIBUTED BUILD RECORDS: %d of %d entries in %s have no usable "
+                "source/object pair (first: %s); skipping them would certify the "
+                "rest of the tree on incomplete evidence"
+                % (len(unattributed), len(entries), db_path, unattributed[0]))
         if stale:
             problems.append(
                 "STALE OBJECTS: %d object(s) in %s are older than the source "
                 "file recorded for them (first: %s vs %s) - the build did not "
                 "produce these artifacts from the current sources"
                 % (stale, build_dir, first[0], first[1]))
+        notes.append("freshness basis: %d source/object pair(s) checked in %s"
+                     % (checked, build_dir))
         gen = _cache_value(cache, "CMAKE_GENERATOR") or ""
         tool = _cache_value(cache, "CMAKE_MAKE_PROGRAM")
         verdict, detail = _pending_work(build_dir, gen, tool)
         if verdict == "unknown":
-            notes.append("build-plan check not run: %s; the per-unit age check "
-                         "above still applied, so a source edited after its "
-                         "object was built is still caught" % detail)
+            if checked == 0:
+                problems.append(
+                    "NO FRESHNESS EVIDENCE: the build plan of %s could not be "
+                    "queried (%s) and the compile database contributed no "
+                    "source/object pair, so nothing here ties these artifacts to "
+                    "the current sources" % (build_dir, detail))
+            else:
+                notes.append("build-plan check not run: %s; the per-unit age check "
+                             "above still applied to %d pair(s), so a source edited "
+                             "after its object was built is still caught"
+                             % (detail, checked))
         elif verdict == "pending":
             problems.append("STALE BUILD PLAN: %s still has work to do (%s), so "
                             "the artifacts below it do not match the current "

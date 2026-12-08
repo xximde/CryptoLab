@@ -2,8 +2,10 @@
  * KEM round-trips with implicit-rejection semantics, signature round-trips,
  * argument/overlap validation, output zeroization on failure.
  *
- * Runs in every build configuration (no test-RNG hooks needed). All four
- * post-quantum algorithms of the fixed set are always registered.
+ * Runs in every build configuration (no test-RNG hooks needed). Which
+ * algorithms it exercises is the composition this build was configured with:
+ * cmake/CryptoComposition.cmake decides it, crypto_composition.h states it, and
+ * nothing here repeats it.
  */
 #include <stddef.h>
 #include <stdint.h>
@@ -11,6 +13,8 @@
 #include <string.h>
 
 #include "crypto.h"
+
+#include "crypto_composition.h"
 
 static int fails;
 
@@ -26,23 +30,12 @@ static int fails;
     } while (0)
 
 /*
- * Registry size: the four post-quantum algorithms are always built. Each
- * Foundation wave adds its own entries, and the count is asserted exactly,
- * never as a lower bound (bumping it is part of landing a group).
+ * Registry size: the number of entries the composition selected, read from
+ * the generated header that guards the registry itself. Asserted exactly,
+ * never as a lower bound, so an entry that appears or disappears without the
+ * configuration asking for it fails here.
  */
-#define CRYPTO_PQ_ALGS 4u
-#ifdef CRYPTO_FOUNDATION
-#define CRYPTO_FOUNDATION_ALGS 58u /* rng, 8 blake/siphash, ascon, aegis-256,
-   argon2id,
-   aes x3, aes-gcm x3, xkcp x8 (cshake/turboshake/kt x2, kmac x2), hacl x22
-   (sha2 x4, sha3 x4, shake x2, hmac x7, poly1305, hkdf x3, chacha20,
-   chacha20-poly1305), libsodium x2 (xchacha20, xchacha20-poly1305), xxhash x4
-   (xxh32, xxh64, xxh3-64, xxh3-128), rapidhash, crc32, crc32c (RD-7), crc64-xz
-   (RD-8) */
-#else
-#define CRYPTO_FOUNDATION_ALGS 0u
-#endif
-#define EXPECTED_REGISTRY_COUNT (CRYPTO_PQ_ALGS + CRYPTO_FOUNDATION_ALGS)
+#define EXPECTED_REGISTRY_COUNT CRYPTO_COMPOSITION_COUNT
 
 #define ML1024_PK 1568
 #define ML1024_SK 3168
@@ -116,6 +109,11 @@ static const char *capability_consistency(const crypto_algorithm *a) {
                    a->hash.ctx_finalize != NULL) {
             return "hash streaming ops without capability";
         }
+        /* The header documents BLAKE2 as the variable-length family: an open
+         * output window and the bit must say the same thing. */
+        if ((a->hash.min_output_size < a->hash.max_output_size) !=
+            ((caps & CRYPTO_CAP_VARIABLE) != 0u))
+            return "hash variable flag and output window disagree";
         return CB(CRYPTO_CAP_RESET, a->hash.ctx_reset);
     case CRYPTO_ALG_XOF:
         caps = a->xof.capabilities;
@@ -145,6 +143,12 @@ static const char *capability_consistency(const crypto_algorithm *a) {
         }
         if ((a->mac.generate_ext != NULL) != (a->mac.verify_ext != NULL))
             return "mac ext pair disagrees";
+        /* crypto_mac_ops carries no ctx_reset member: the bit is always a lie. */
+        if ((caps & CRYPTO_CAP_RESET) != 0u)
+            return "mac advertises reset without a reset op";
+        if ((a->mac.min_tag_size < a->mac.max_tag_size) !=
+            ((caps & CRYPTO_CAP_VARIABLE) != 0u))
+            return "mac variable flag and tag window disagree";
         return CB(CRYPTO_CAP_CUSTOM, a->mac.generate_ext);
     case CRYPTO_ALG_KDF:
         caps = a->kdf.capabilities;
@@ -231,6 +235,264 @@ static const char *capability_consistency(const crypto_algorithm *a) {
     }
 }
 
+/*
+ * Parameter tables are the numeric half of the contract, so their internal
+ * consistency is checked here rather than left to the Python gate: a row must
+ * describe a real set, its stage must match an initialisation channel that
+ * exists, and a DEPENDS row must point at another row of the same table. The
+ * windows additionally have to agree with the descriptor fields they mirror,
+ * because a table that contradicts its own descriptor is worse than no table.
+ * Returns NULL when the entry is coherent, otherwise a short reason.
+ */
+static char pt_why[192];
+
+#define PT_FAIL(...) (snprintf(pt_why, sizeof pt_why, __VA_ARGS__), pt_why)
+
+static uint32_t entry_caps(const crypto_algorithm *a) {
+    switch (a->type) {
+    case CRYPTO_ALG_HASH: return a->hash.capabilities;
+    case CRYPTO_ALG_XOF: return a->xof.capabilities;
+    case CRYPTO_ALG_MAC: return a->mac.capabilities;
+    case CRYPTO_ALG_KDF: return a->kdf.capabilities;
+    case CRYPTO_ALG_PBKDF: return a->pbkdf.capabilities;
+    case CRYPTO_ALG_CIPHER: return a->cipher.capabilities;
+    case CRYPTO_ALG_AEAD: return a->aead.capabilities;
+    case CRYPTO_ALG_FAST_HASH: return a->fast_hash.capabilities;
+    case CRYPTO_ALG_CHECKSUM: return a->checksum.capabilities;
+    case CRYPTO_ALG_RNG: return a->rng.capabilities;
+    default: return 0u; /* KEM and SIGN carry no capability word */
+    }
+}
+
+/* Only the hash and mac families have a parameterised initialisation. */
+static int entry_has_init_ex(const crypto_algorithm *a) {
+    switch (a->type) {
+    case CRYPTO_ALG_HASH: return a->hash.ctx_init_ex != NULL;
+    case CRYPTO_ALG_MAC: return a->mac.ctx_init_ex != NULL;
+    default: return 0;
+    }
+}
+
+static const crypto_param_desc *pt_row(const crypto_algorithm *a, uint16_t id,
+                                       uint8_t stage) {
+    size_t i;
+    for (i = 0; i < a->param_count; i++)
+        if (a->param_table[i].id == id && a->param_table[i].stage == stage)
+            return &a->param_table[i];
+    return NULL;
+}
+
+static const char *pt_shape_ok(const crypto_algorithm *a, size_t i) {
+    const crypto_param_desc *r = &a->param_table[i];
+    size_t k;
+
+    if (r->id > CRYPTO_PARAM_HASHLEN)
+        return PT_FAIL("row %zu: id %u outside the dictionary", i, r->id);
+    if (r->shape > CRYPTO_PARAM_SHAPE_DEPENDS)
+        return PT_FAIL("row %zu: shape %u unknown", i, r->shape);
+    if (r->stage > CRYPTO_PARAM_STAGE_AT_INIT)
+        return PT_FAIL("row %zu: stage %u unknown", i, r->stage);
+    if ((r->rule == CRYPTO_PARAM_RULE_NONE) ==
+        (r->shape == CRYPTO_PARAM_SHAPE_DEPENDS))
+        return PT_FAIL("row %zu: rule and shape disagree", i);
+    if (r->shape != CRYPTO_PARAM_SHAPE_SET && r->set != NULL)
+        return PT_FAIL("row %zu: a set pointer on a non-SET shape", i);
+    if (r->shape != CRYPTO_PARAM_SHAPE_SET && r->set_len != 0u)
+        return PT_FAIL("row %zu: set_len on a non-SET shape", i);
+    if (r->shape != CRYPTO_PARAM_SHAPE_STEP &&
+        r->shape != CRYPTO_PARAM_SHAPE_DEPENDS && r->step != 0u)
+        return PT_FAIL("row %zu: a step on a shape that has none", i);
+    if (r->max < r->min)
+        return PT_FAIL("row %zu: max below min", i);
+    switch (r->shape) {
+    case CRYPTO_PARAM_SHAPE_FIXED:
+        if (r->max != r->min)
+            return PT_FAIL("row %zu: FIXED with an open window", i);
+        break;
+    case CRYPTO_PARAM_SHAPE_SET:
+        if (r->set == NULL || r->set_len == 0u || r->set_len > 16u)
+            return PT_FAIL("row %zu: SET needs 1..16 values", i);
+        if (r->set[0] != r->min || r->set[r->set_len - 1u] != r->max)
+            return PT_FAIL("row %zu: SET bounds are not its endpoints", i);
+        for (k = 1u; k < r->set_len; k++)
+            if (r->set[k] <= r->set[k - 1u])
+                return PT_FAIL("row %zu: SET not strictly ascending", i);
+        break;
+    case CRYPTO_PARAM_SHAPE_STEP:
+        if (r->step == 0u)
+            return PT_FAIL("row %zu: STEP without a stride", i);
+        break;
+    case CRYPTO_PARAM_SHAPE_DEPENDS:
+        if (r->rule != CRYPTO_PARAM_RULE_DEP_EQUAL &&
+            r->rule != CRYPTO_PARAM_RULE_DEP_MIN_MULT)
+            return PT_FAIL("row %zu: DEPENDS with an unknown rule", i);
+        if (r->rule == CRYPTO_PARAM_RULE_DEP_MIN_MULT && r->step == 0u)
+            return PT_FAIL("row %zu: DEP_MIN_MULT without a factor", i);
+        if (r->other_id == r->id || pt_row(a, r->other_id, r->stage) == NULL)
+            return PT_FAIL("row %zu: DEPENDS source is not a row here", i);
+        break;
+    default:
+        break;
+    }
+    /* modes 0 marks the descriptive source of a rule; no other row may claim
+     * to be no argument at all, and no call argument may name an operation
+     * this entry does not carry. */
+    if (r->modes == 0u) {
+        if (r->id != CRYPTO_PARAM_HASHLEN)
+            return PT_FAIL("row %zu: no mode but not the HASHLEN source", i);
+    } else {
+        if ((r->modes & ~(CRYPTO_MODE_ONE_SHOT | CRYPTO_MODE_STREAMING)) != 0u)
+            return PT_FAIL("row %zu: unknown mode bit", i);
+        if (r->id == CRYPTO_PARAM_HASHLEN)
+            return PT_FAIL("row %zu: HASHLEN is not a call argument", i);
+        if ((r->modes & CRYPTO_MODE_ONE_SHOT) != 0u &&
+            (entry_caps(a) & CRYPTO_CAP_ONESHOT) == 0u)
+            return PT_FAIL("row %zu: one-shot mode without that capability", i);
+        if ((r->modes & CRYPTO_MODE_STREAMING) != 0u &&
+            (entry_caps(a) & CRYPTO_CAP_STREAMING) == 0u)
+            return PT_FAIL("row %zu: streaming mode without that capability", i);
+    }
+    if (r->stage == CRYPTO_PARAM_STAGE_AT_INIT) {
+        if (!entry_has_init_ex(a))
+            return PT_FAIL("row %zu: AT_INIT without ctx_init_ex", i);
+        if ((r->modes & CRYPTO_MODE_ONE_SHOT) != 0u)
+            return PT_FAIL("row %zu: AT_INIT taken by a one-shot call", i);
+    }
+    if (r->id == CRYPTO_PARAM_SEED &&
+        (a->type != CRYPTO_ALG_FAST_HASH ||
+         (entry_caps(a) & CRYPTO_CAP_SEEDED) == 0u))
+        return PT_FAIL("row %zu: a seed outside a seeded fast hash", i);
+    return NULL;
+}
+
+static const char *param_table_consistency(const crypto_algorithm *a) {
+    const crypto_param_desc *op, *in;
+    size_t i;
+
+    if (a->param_table == NULL) return "parameter table absent";
+    if (entry_has_init_ex(a) &&
+        pt_row(a, CRYPTO_PARAM_OUTPUT_SIZE, CRYPTO_PARAM_STAGE_AT_INIT) == NULL)
+        return "ctx_init_ex offered without an AT_INIT parameter";
+    for (i = 0; i < a->param_count; i++) {
+        const char *why = pt_shape_ok(a, i);
+        if (why != NULL) return why;
+    }
+    /* Two rows for one id (the BLAKE2 answer to OQ-10) must describe the same
+     * values at both stages, or the initialisation window lies. */
+    for (i = 0; i < a->param_count; i++) {
+        if (a->param_table[i].stage != CRYPTO_PARAM_STAGE_AT_INIT) continue;
+        op = pt_row(a, a->param_table[i].id, CRYPTO_PARAM_STAGE_AT_OPERATION);
+        in = &a->param_table[i];
+        if (op == NULL) return PT_FAIL("id %u initialisable but never an argument", in->id);
+        if (op->shape != in->shape || op->min != in->min || op->max != in->max)
+            return PT_FAIL("id %u: init window differs from the call window",
+                           in->id);
+    }
+    /* The table mirrors descriptor fields: a row that contradicts the field is
+     * a registry bug, not a documentation slip. */
+    op = pt_row(a, CRYPTO_PARAM_OUTPUT_SIZE, CRYPTO_PARAM_STAGE_AT_OPERATION);
+    if (op != NULL) {
+        size_t lo = op->min, hi = op->max;
+        switch (a->type) {
+        case CRYPTO_ALG_HASH:
+            if (lo != a->hash.min_output_size || hi != a->hash.max_output_size)
+                return "OUTPUT_SIZE row and hash output window disagree";
+            break;
+        case CRYPTO_ALG_MAC:
+            if (lo != a->mac.min_tag_size || hi != a->mac.max_tag_size)
+                return "OUTPUT_SIZE row and mac tag window disagree";
+            break;
+        case CRYPTO_ALG_AEAD:
+            if (lo != a->aead.min_tag_size || hi != a->aead.max_tag_size)
+                return "OUTPUT_SIZE row and aead tag window disagree";
+            break;
+        case CRYPTO_ALG_KDF:
+            if (hi != a->kdf.max_output_size)
+                return "OUTPUT_SIZE row and kdf ceiling disagree";
+            break;
+        case CRYPTO_ALG_PBKDF:
+            if (lo != a->pbkdf.min_output_size ||
+                hi != a->pbkdf.max_output_size)
+                return "OUTPUT_SIZE row and pbkdf output window disagree";
+            break;
+        case CRYPTO_ALG_FAST_HASH:
+            if (lo != a->fast_hash.output_size ||
+                hi != a->fast_hash.output_size)
+                return "OUTPUT_SIZE row and fast-hash output size disagree";
+            break;
+        default:
+            break;
+        }
+    }
+    op = pt_row(a, CRYPTO_PARAM_KEY_SIZE, CRYPTO_PARAM_STAGE_AT_OPERATION);
+    if (op != NULL) {
+        switch (a->type) {
+        case CRYPTO_ALG_MAC:
+            if (op->min != a->mac.min_key_size || op->max != a->mac.max_key_size)
+                return "KEY_SIZE row and mac key window disagree";
+            break;
+        case CRYPTO_ALG_AEAD:
+            if (op->min != a->aead.key_size || op->max != a->aead.key_size)
+                return "KEY_SIZE row and aead key size disagree";
+            break;
+        case CRYPTO_ALG_CIPHER:
+            if (op->min != a->cipher.key_size ||
+                op->max != a->cipher.key_size)
+                return "KEY_SIZE row and cipher key size disagree";
+            break;
+        default:
+            break;
+        }
+    }
+    op = pt_row(a, CRYPTO_PARAM_NONCE_SIZE, CRYPTO_PARAM_STAGE_AT_OPERATION);
+    if (op != NULL) {
+        if (a->type == CRYPTO_ALG_AEAD &&
+            (op->min != a->aead.nonce_size || op->max != a->aead.nonce_size))
+            return "NONCE_SIZE row and aead nonce size disagree";
+        if (a->type == CRYPTO_ALG_CIPHER &&
+            (op->min != a->cipher.nonce_size || op->max != a->cipher.nonce_size))
+            return "NONCE_SIZE row and cipher nonce size disagree";
+        if (a->type == CRYPTO_ALG_MAC &&
+            (op->min != a->mac.nonce_size || op->max != a->mac.nonce_size))
+            return "NONCE_SIZE row and mac nonce size disagree";
+    }
+    if (a->type == CRYPTO_ALG_KDF) {
+        op = pt_row(a, CRYPTO_PARAM_SECRET_SIZE, CRYPTO_PARAM_STAGE_AT_OPERATION);
+        if (op != NULL && (op->min != a->kdf.min_secret_size ||
+                           op->max != a->kdf.max_secret_size))
+            return "SECRET_SIZE row and kdf secret window disagree";
+    }
+    if (a->type == CRYPTO_ALG_PBKDF) {
+        const struct {
+            uint16_t id; size_t min, max;
+        } win[] = {
+            { CRYPTO_PARAM_SALT_SIZE, a->pbkdf.min_salt_size,
+              a->pbkdf.max_salt_size },
+            { CRYPTO_PARAM_PASSWORD_SIZE, a->pbkdf.min_password_size,
+              a->pbkdf.max_password_size },
+            { CRYPTO_PARAM_MEMORY_KIB, a->pbkdf.min_memory_kib,
+              a->pbkdf.max_memory_kib },
+            { CRYPTO_PARAM_ITERATIONS, a->pbkdf.min_iterations,
+              a->pbkdf.max_iterations },
+            { CRYPTO_PARAM_LANES, a->pbkdf.min_lanes, a->pbkdf.max_lanes },
+        };
+        for (i = 0u; i < sizeof win / sizeof win[0]; i++) {
+            op = pt_row(a, win[i].id, CRYPTO_PARAM_STAGE_AT_OPERATION);
+            if (op == NULL) return PT_FAIL("pbkdf window for id %u absent",
+                                           win[i].id);
+            if (op->min != win[i].min || op->max != win[i].max)
+                return PT_FAIL("id %u row and pbkdf window disagree", win[i].id);
+        }
+    }
+    if (a->type == CRYPTO_ALG_RNG) {
+        op = pt_row(a, CRYPTO_PARAM_MAX_REQUEST, CRYPTO_PARAM_STAGE_AT_OPERATION);
+        if (op == NULL) return "rng has no MAX_REQUEST row";
+        if (op->max != a->rng.max_request_size)
+            return "MAX_REQUEST row and rng ceiling disagree";
+    }
+    return NULL;
+}
+
 static void registry_tests(void) {
     const crypto_algorithm *algs = NULL, *a;
     const char *why;
@@ -241,14 +503,22 @@ static void registry_tests(void) {
     CHECK(count == EXPECTED_REGISTRY_COUNT, "registry count as configured");
     CHECK(crypto_get_algorithms(NULL) != NULL, "get_algorithms NULL count");
 
+#if CRYPTO_ENABLE_ALG_KEM_ML1024
     CHECK(crypto_get_alg("kem_ml1024") != NULL, "lookup kem_ml1024");
+#endif
+#if CRYPTO_ENABLE_ALG_SIGN_ML87
     CHECK(crypto_get_alg("sign_ml87") != NULL, "lookup sign_ml87");
+#endif
+#if CRYPTO_ENABLE_ALG_KEM_SNTRUP1277
     CHECK(crypto_get_alg("kem_sntrup1277") != NULL, "lookup kem_sntrup1277");
+#endif
+#if CRYPTO_ENABLE_ALG_SLH_DSA_SHA2_256F
     CHECK(crypto_get_alg("slh-dsa-sha2-256f") != NULL, "lookup slh-dsa-sha2-256f");
+#endif
     CHECK(crypto_get_alg("kem_ml768") == NULL, "unknown algorithm");
     CHECK(crypto_get_alg("") == NULL, "empty name");
     CHECK(crypto_get_alg(NULL) == NULL, "NULL name");
-#ifdef CRYPTO_FOUNDATION
+#if CRYPTO_ENABLE_ALG_SYSTEM_RNG
     CHECK(crypto_get_alg("system-rng") != NULL, "lookup system-rng");
 #endif
 
@@ -279,6 +549,9 @@ static void registry_tests(void) {
         why = capability_consistency(a);
         CHECK(why == NULL, "registry capabilities match carried ops");
         if (why != NULL) printf("       %s: %s\n", a->name, why);
+        why = param_table_consistency(a);
+        CHECK(why == NULL, "registry parameter tables coherent");
+        if (why != NULL) printf("       %s: %s\n", a->name, why);
     }
 }
 
@@ -287,7 +560,9 @@ static void mlkem_tests(void) {
     const crypto_kem_ops *k;
     int rc, t;
 
-    CHECK(a != NULL, "ml1024 present");
+    /* Presence is the configuration's statement, not an assumption:
+     * an absent entry is only correct when this build asked for it. */
+    CHECK((a != NULL) == (CRYPTO_ENABLE_ALG_KEM_ML1024 != 0), "ml1024 as configured");
     if (a == NULL) return;
     k = &a->kem;
     CHECK(a->public_key_size == ML1024_PK, "ml1024 pk size");
@@ -389,7 +664,9 @@ static void mldsa_tests(void) {
     static const size_t lens[] = {0, 1, 2, 7, 64, 255, 1000, 1024};
     int rc, i, j, t;
 
-    CHECK(a != NULL, "ml87 present");
+    /* Presence is the configuration's statement, not an assumption:
+     * an absent entry is only correct when this build asked for it. */
+    CHECK((a != NULL) == (CRYPTO_ENABLE_ALG_SIGN_ML87 != 0), "ml87 as configured");
     if (a == NULL) return;
     s = &a->sign;
     CHECK(a->public_key_size == ML87_PK, "ml87 pk size");
@@ -482,7 +759,9 @@ static void sntrup_tests(void) {
     const crypto_kem_ops *k;
     int rc, t;
 
-    CHECK(a != NULL, "sntrup present");
+    /* Presence is the configuration's statement, not an assumption:
+     * an absent entry is only correct when this build asked for it. */
+    CHECK((a != NULL) == (CRYPTO_ENABLE_ALG_KEM_SNTRUP1277 != 0), "sntrup as configured");
     if (a == NULL) return;
     k = &a->kem;
     CHECK(a->public_key_size == SN_PK, "sntrup pk size");
@@ -549,7 +828,9 @@ static void slh_tests(void) {
     static const size_t lens[] = {0, 1, 2, 7, 64, 255, 1000, 1024};
     int rc, i, j, t;
 
-    CHECK(a != NULL, "slh256f present");
+    /* Presence is the configuration's statement, not an assumption:
+     * an absent entry is only correct when this build asked for it. */
+    CHECK((a != NULL) == (CRYPTO_ENABLE_ALG_SLH_DSA_SHA2_256F != 0), "slh256f as configured");
     if (a == NULL) return;
     s = &a->sign;
     CHECK(a->public_key_size == SLH_PK, "slh256f pk size");
@@ -656,8 +937,110 @@ static void slh_tests(void) {
     }
 }
 
+/*
+ * ctx_init_ex is an extension of ctx_init, not a second path: with no values it
+ * has to produce exactly the default context, and the parameter it sets has to
+ * be honoured by the rest of the lifecycle. The per-component negative
+ * behaviour of the wrapper functions is exercised where the components are
+ * known (tests/foundation/test_blake.c); this is the family-wide statement
+ * through the public descriptors.
+ */
+_Alignas(16) static uint8_t pex_a[512], pex_b[512];
+
+static void param_init_ex_tests(void) {
+    const crypto_algorithm *algs, *a;
+    const crypto_param_value dup[2] = {
+        { CRYPTO_PARAM_OUTPUT_SIZE, 32u }, { CRYPTO_PARAM_OUTPUT_SIZE, 32u }
+    };
+    crypto_param_value one = { CRYPTO_PARAM_OUTPUT_SIZE, 32u };
+    uint8_t in[16], out_a[64], out_b[64], out_c[64];
+    size_t n = 0, i, short_len;
+    int rc, ran = 0;
+
+    memset(in, 0x5A, sizeof in);
+    algs = crypto_get_algorithms(&n);
+    for (i = 0; i < n; i++) {
+        a = &algs[i];
+        if (a->type != CRYPTO_ALG_HASH || a->hash.ctx_init_ex == NULL) continue;
+        ran++;
+        CHECK(a->hash.ctx_init != NULL, "init_ex entry also carries ctx_init");
+        CHECK(a->hash.context_size <= sizeof pex_a,
+              "init_ex context fits the test buffer");
+        if (a->hash.context_size > sizeof pex_a) continue;
+
+        /* equivalence: no values is the default initialisation */
+        memset(pex_a, 0xA5, sizeof pex_a);
+        memset(pex_b, 0xA5, sizeof pex_b);
+        rc = a->hash.ctx_init(pex_a);
+        CHECK(rc == CRYPTO_OK, "init_ex entry ctx_init");
+        rc = a->hash.ctx_init_ex(pex_b, NULL, 0u);
+        CHECK(rc == CRYPTO_OK, "ctx_init_ex with no values");
+        CHECK(a->hash.ctx_update(pex_a, in, sizeof in) == CRYPTO_OK &&
+              a->hash.ctx_update(pex_b, in, sizeof in) == CRYPTO_OK &&
+              a->hash.ctx_finalize(pex_a, out_a, a->hash.digest_size) == CRYPTO_OK &&
+              a->hash.ctx_finalize(pex_b, out_b, a->hash.digest_size) == CRYPTO_OK &&
+              memcmp(out_a, out_b, a->hash.digest_size) == 0,
+              "ctx_init equals ctx_init_ex(NULL, 0)");
+        CHECK(a->hash.hash(out_c, a->hash.digest_size, in, sizeof in) == CRYPTO_OK &&
+              memcmp(out_a, out_c, a->hash.digest_size) == 0,
+              "both initialisations equal the one-shot");
+
+        /* negatives: nothing may be written to the context on the way out */
+        memset(pex_b, 0xA5, sizeof pex_b);
+        CHECK(a->hash.ctx_init_ex(pex_b, NULL, 1u) == CRYPTO_ERR_INVALID_ARG,
+              "ctx_init_ex NULL values with a count");
+        CHECK(a->hash.ctx_init_ex(pex_b, dup, 2u) == CRYPTO_ERR_INVALID_ARG,
+              "ctx_init_ex repeated id");
+        one.id = CRYPTO_PARAM_KEY_SIZE;
+        one.value = 1u;
+        CHECK(a->hash.ctx_init_ex(pex_b, &one, 1u) == CRYPTO_ERR_INVALID_ARG,
+              "ctx_init_ex parameter the entry does not take");
+        one.id = CRYPTO_PARAM_OUTPUT_SIZE;
+        one.value = 0u;
+        CHECK(a->hash.ctx_init_ex(pex_b, &one, 1u) == CRYPTO_ERR_OUTPUT_TOO_SMALL,
+              "ctx_init_ex length 0");
+        one.value = a->hash.max_output_size + 1u;
+        CHECK(a->hash.ctx_init_ex(pex_b, &one, 1u) == CRYPTO_ERR_INVALID_ARG,
+              "ctx_init_ex length past the window");
+        CHECK(a->hash.ctx_update(pex_b, in, sizeof in) == CRYPTO_ERR_CONTEXT,
+              "failed ctx_init_ex leaves the context uninitialised");
+
+        /* the value chosen at initialisation is the one finalize has to give */
+        if (a->hash.min_output_size < a->hash.digest_size) {
+            short_len = a->hash.min_output_size;
+            one.id = CRYPTO_PARAM_OUTPUT_SIZE;
+            one.value = short_len;
+            memset(pex_a, 0xA5, sizeof pex_a);
+            memset(pex_b, 0xA5, sizeof pex_b);
+            CHECK(a->hash.ctx_init_ex(pex_a, &one, 1u) == CRYPTO_OK &&
+                  a->hash.ctx_update(pex_a, in, sizeof in) == CRYPTO_OK &&
+                  a->hash.ctx_finalize(pex_a, out_a,
+                                       a->hash.digest_size) ==
+                      CRYPTO_ERR_INVALID_ARG,
+                  "finalize with a length other than the initialised one");
+            CHECK(a->hash.ctx_init_ex(pex_b, &one, 1u) == CRYPTO_OK &&
+                  a->hash.ctx_update(pex_b, in, sizeof in) == CRYPTO_OK &&
+                  a->hash.ctx_finalize(pex_b, out_b, short_len) == CRYPTO_OK &&
+                  a->hash.hash(out_c, short_len, in, sizeof in) == CRYPTO_OK &&
+                  memcmp(out_b, out_c, short_len) == 0,
+                  "ctx_init_ex length reaches the digest");
+            if (a->hash.ctx_reset != NULL) {
+                CHECK(a->hash.ctx_reset(pex_b) == CRYPTO_OK &&
+                      a->hash.ctx_update(pex_b, in, sizeof in) == CRYPTO_OK &&
+                      a->hash.ctx_finalize(pex_b, out_c, short_len) == CRYPTO_OK &&
+                      memcmp(out_b, out_c, short_len) == 0,
+                      "ctx_reset replays the initialised length");
+            }
+        }
+    }
+#if CRYPTO_COMPOSITION_HAS_FOUNDATION
+    CHECK(ran > 0, "foundation build offers ctx_init_ex");
+#endif
+}
+
 int main(void) {
     registry_tests();
+    param_init_ex_tests();
     mlkem_tests();
     mldsa_tests();
     slh_tests();

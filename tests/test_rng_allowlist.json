@@ -1,0 +1,19 @@
+{
+  "schema": "test-rng-globals-allowlist@1",
+  "scope": "OQ-7 (IA-017): sanctioned mutable test-RNG state",
+  "rules": [
+    {
+      "comment": "The test-RNG fault/differential state of src/random.c, compiled only into the crypto_core_testrng object set (CMake OQ-7 split). Exact symbols, exact target: no other target, no other symbol is excused. A symbol that stops appearing is a stale pin and FAILS the gate until the pin is regenerated as an owner decision; the same symbol appearing in any other target is a hard FAIL in every configuration.",
+      "target": "crypto_core_testrng.dir",
+      "symbols": [
+        "crypto_rng_fail_pending",
+        "crypto_rng_fail_after",
+        "crypto_rng_calls",
+        "crypto_rng_test_mode",
+        "crypto_rng_test_state",
+        "crypto_rng_pattern_mode",
+        "crypto_rng_pattern_byte"
+      ]
+    }
+  ]
+}

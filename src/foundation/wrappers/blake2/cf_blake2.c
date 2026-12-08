@@ -185,6 +185,7 @@ static int cf_b2_core_ctx_update(const int is_b, void *ctx,
     if (rc != CRYPTO_OK) return rc;
     if ((flags & CF_B2_F_FINALIZED) != 0u) return CRYPTO_ERR_CONTEXT;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0u) return CRYPTO_OK;
     if (cf_b2_update(is_b, cf_b2_state(is_b, ctx), in, in_len) != 0)
         return CRYPTO_ERR_CONTEXT; /* upstream rejects post-final states */
@@ -198,16 +199,11 @@ static int cf_b2_core_ctx_finalize(const int is_b, void *ctx, uint8_t *out,
     uint32_t *head;
     int rc;
     if (out == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, out_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
     rc = cf_b2_core_check(is_b, 0, ctx, &magic, &outlen, &flags);
-    if (rc != CRYPTO_OK) {
-        if (rc == CRYPTO_ERR_CONTEXT)
-            cf_scrub(out, out_len <= cf_b2_outmax(is_b) ? out_len : 0u);
-        return rc;
-    }
-    if ((flags & CF_B2_F_FINALIZED) != 0u) {
-        cf_scrub(out, out_len <= cf_b2_outmax(is_b) ? out_len : 0u);
+    if (rc != CRYPTO_OK) return rc;
+    if ((flags & CF_B2_F_FINALIZED) != 0u)
         return CRYPTO_ERR_CONTEXT; /* finalize-after-finalize */
-    }
     if (out_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (cf_check_bounds(out_len, 1u, cf_b2_outmax(is_b)) != 0)
         return CRYPTO_ERR_INVALID_ARG;
@@ -228,6 +224,34 @@ static int cf_b2_core_ctx_reset(const int is_b, void *ctx) {
         return CRYPTO_ERR_INTERNAL;
     ((uint32_t *)ctx)[2] = 0u;
     return CRYPTO_OK;
+}
+
+/*
+ * The parameterised form of a streaming initialisation, and the only place in
+ * the library where the digest length of a context is chosen. Everything is
+ * validated before the context is touched, so a rejected call leaves an earlier
+ * session exactly as it was (fail-closed, design 6.1 p.6). ctx_init is this
+ * with no values, so the two paths cannot disagree.
+ */
+static int cf_b2_core_ctx_init_ex(const int is_b, void *ctx,
+                                  const crypto_param_value *vals,
+                                  size_t count) {
+    size_t out_len = cf_b2_outmax(is_b);
+    size_t i;
+
+    if (ctx == NULL) return CRYPTO_ERR_INVALID_ARG;
+    if (vals == NULL && count != 0u) return CRYPTO_ERR_INVALID_ARG;
+    for (i = 0u; i < count; i++) {
+        size_t j;
+        /* OUTPUT_SIZE at AT_INIT is the only row this family models, so any
+         * other id is unknown here and a repeat of this one is a duplicate. */
+        if (vals[i].id != CRYPTO_PARAM_OUTPUT_SIZE)
+            return CRYPTO_ERR_INVALID_ARG;
+        for (j = 0u; j < i; j++)
+            if (vals[j].id == vals[i].id) return CRYPTO_ERR_INVALID_ARG;
+        out_len = vals[i].value;
+    }
+    return cf_b2_core_ctx_init_len(is_b, ctx, out_len);
 }
 
 static int cf_b2_core_keyed_gen(const int is_b, uint8_t *out, size_t out_len,
@@ -304,6 +328,7 @@ static int cf_b2_core_keyed_ctx_init(const int is_b, void *ctx,
     if (nonce != NULL || nonce_len != 0u) return CRYPTO_ERR_INVALID_ARG;
     if (cf_check_bounds(key_len, 1u, cf_b2_outmax(is_b)) != 0)
         return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap((const uint8_t *)ctx, cf_b2_ctxsize(is_b), key, key_len)) return CRYPTO_ERR_INVALID_ARG;
     cf_scrub(ctx, cf_b2_ctxsize(is_b));
     head = (uint32_t *)ctx;
     head[0] = cf_b2_magic(is_b, 1);
@@ -324,6 +349,7 @@ static int cf_b2_core_keyed_ctx_update(const int is_b, void *ctx,
     int rc = cf_b2_core_check(is_b, 1, ctx, &magic, &outlen, &flags);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0u) return CRYPTO_OK;
     if (cf_b2_update(is_b, cf_b2_state(is_b, ctx), in, in_len) != 0)
         return CRYPTO_ERR_CONTEXT;
@@ -353,6 +379,7 @@ static int cf_b2_core_keyed_ctx_generate(const int is_b, void *ctx,
     if (rc != CRYPTO_OK) return rc;
     if (tag_len == 0u) return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (tag_len != outlen) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(tag, tag_len, (const uint8_t *)ctx, cf_b2_ctxsize(is_b))) return CRYPTO_ERR_INVALID_ARG;
     cf_scrub(&copy, sizeof copy);
     if (is_b == CF_B2_B)
         *(blake2b_state *)&copy =
@@ -388,7 +415,11 @@ int cf_blake2b_hash(uint8_t *out, size_t out_len, const uint8_t *in,
     return cf_b2_core_hash(CF_B2_B, out, out_len, in, in_len);
 }
 int cf_blake2b_ctx_init(void *ctx) {
-    return cf_b2_core_ctx_init_len(CF_B2_B, ctx, CF_BLAKE2B_OUT_MAX);
+    return cf_b2_core_ctx_init_ex(CF_B2_B, ctx, NULL, 0u);
+}
+int cf_blake2b_ctx_init_ex(void *ctx, const crypto_param_value *vals,
+                           size_t count) {
+    return cf_b2_core_ctx_init_ex(CF_B2_B, ctx, vals, count);
 }
 int cf_blake2b_ctx_init_len(void *ctx, size_t out_len) {
     return cf_b2_core_ctx_init_len(CF_B2_B, ctx, out_len);
@@ -411,7 +442,11 @@ int cf_blake2s_hash(uint8_t *out, size_t out_len, const uint8_t *in,
     return cf_b2_core_hash(CF_B2_S, out, out_len, in, in_len);
 }
 int cf_blake2s_ctx_init(void *ctx) {
-    return cf_b2_core_ctx_init_len(CF_B2_S, ctx, CF_BLAKE2S_OUT_MAX);
+    return cf_b2_core_ctx_init_ex(CF_B2_S, ctx, NULL, 0u);
+}
+int cf_blake2s_ctx_init_ex(void *ctx, const crypto_param_value *vals,
+                           size_t count) {
+    return cf_b2_core_ctx_init_ex(CF_B2_S, ctx, vals, count);
 }
 int cf_blake2s_ctx_init_len(void *ctx, size_t out_len) {
     return cf_b2_core_ctx_init_len(CF_B2_S, ctx, out_len);

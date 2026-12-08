@@ -122,17 +122,14 @@ static int cf_cc20_ctx_state(const cf_hacl_chacha20_ctx *c)
 /* Shared validation                                                         */
 /* ------------------------------------------------------------------------ */
 
+/* Zero the buffer the library owns: a context being cleared or a scratch block
+ * being retired. Refusals never go through here, because a refusal that happens
+ * before the kernel has run has produced nothing and must leave the caller's
+ * output exactly as it was (include/crypto.h, "Nothing is written"). */
 static void cf_zeroize(void *p, size_t n)
 {
     if (p != NULL && n != 0)
         cf_scrub(p, n);
-}
-
-/* Zeroize what this operation would have written, then report the status. */
-static int cf_fail(uint8_t *out, size_t out_len, size_t would_write, int status)
-{
-    cf_zeroize(out, out_len < would_write ? out_len : would_write);
-    return status;
 }
 
 static int cf_cc20_args(const uint8_t *key, const uint8_t *nonce,
@@ -149,6 +146,15 @@ static int cf_cc20_args(const uint8_t *key, const uint8_t *nonce,
      * partial block is copied out through a local buffer too. Anything less
      * than a perfect overlap would read bytes it has already overwritten. */
     if (out != in && cf_spans_overlap(out, in_len, in, in_len) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    /* The key and nonce are read to build every keystream block, so they are
+     * still live while the output is being written. Overlapping them with out
+     * would key the later blocks with bytes this call produced. In the
+     * streaming case these are pointers into the caller-owned context, so the
+     * same two tests cover the key material there. */
+    if (cf_spans_overlap(out, in_len, key, CF_CC20_KEY_LEN) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(out, in_len, nonce, CF_CC20_NONCE_LEN) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     return CRYPTO_OK;
 }
@@ -190,11 +196,11 @@ int cf_hacl_chacha20_xor(uint8_t *out, const uint8_t *in, size_t in_len,
     if (rc != CRYPTO_OK)
         return rc;
     if (cf_cc20_first_block(counter, in_len, &ctr32) != 0)
-        return cf_fail(out, in_len, in_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0)
         return CRYPTO_OK;
     if (cf_size_to_u32(in_len, &n32) != 0)
-        return cf_fail(out, in_len, in_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
     Hacl_Chacha20_chacha20_encrypt(n32, out, CF_IN(in), CF_IN(key),
                                    CF_IN(nonce), ctr32);
     return CRYPTO_OK;
@@ -210,6 +216,12 @@ int cf_hacl_chacha20_ctx_init(void *ctx, const uint8_t *key,
     cf_hacl_chacha20_ctx *c = (cf_hacl_chacha20_ctx *)ctx;
 
     if (c == NULL || key == NULL || nonce == NULL)
+        return CRYPTO_ERR_INVALID_ARG;
+    /* The context is scrubbed before the key material is copied in, so a
+     * context that overlaps the caller's key or nonce would have those bytes
+     * zeroed before the copy read them. */
+    if (cf_spans_overlap(c, sizeof *c, key, CF_CC20_KEY_LEN) != 0 ||
+        cf_spans_overlap(c, sizeof *c, nonce, CF_CC20_NONCE_LEN) != 0)
         return CRYPTO_ERR_INVALID_ARG;
     /* The counter is a 32-bit block index in the kernel; a larger value has
      * no representation, so it is an argument error, not a context error. */
@@ -241,6 +253,13 @@ int cf_hacl_chacha20_ctx_xor(void *ctx, uint8_t *out, const uint8_t *in,
     rc = cf_cc20_args(c->key, c->nonce, in, out, in_len);
     if (rc != CRYPTO_OK)
         return rc;
+    /* cf_cc20_args() already kept out away from the key and nonce fields. The
+     * rest of the context is written as the call advances (blocks, pad_[0])
+     * and read again for the next block, so any span of this call may not live
+     * inside the context at all -- neither the output nor the input. */
+    if (cf_spans_overlap(out, in_len, c, sizeof *c) != 0 ||
+        cf_spans_overlap(in, in_len, c, sizeof *c) != 0)
+        return CRYPTO_ERR_INVALID_ARG;
     if (in_len == 0)
         return CRYPTO_OK;
 
@@ -257,7 +276,7 @@ int cf_hacl_chacha20_ctx_xor(void *ctx, uint8_t *out, const uint8_t *in,
     pos = cf_cc20_pos(c);
     if (cf_add_overflow_u64(pos, (uint64_t)in_len, &end) != 0 ||
         end > CF_CC20_MAX_BYTES)
-        return cf_fail(out, in_len, in_len, CRYPTO_ERR_INVALID_ARG);
+        return CRYPTO_ERR_INVALID_ARG;
 
     /* 1. Finish the partially consumed block, if the last call stopped inside
      * one. The kernel can only start a call at a block boundary, so that

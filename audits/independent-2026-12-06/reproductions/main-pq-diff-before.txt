@@ -1,0 +1,3 @@
+COMMAND git -C F:\proj\pq diff HEAD --stat
+
+EXIT 0 ELAPSED 0.035s

@@ -51,6 +51,7 @@
 #include "cf_crc32c_table.h"
 #include "cf_crc64_xz_table.h"
 #include "crypto.h"
+#include "tf_composition.h"
 
 /* XZ's own crc64_table_le.h, byte-identical (RD-8 provenance copy). It defines
  * the const object, not a macro, so this include is what pulls 8 KiB of
@@ -116,7 +117,14 @@ static const struct crc_alg algs[] = {
 
 static const crypto_algorithm *alg(const char *name) {
     const crypto_algorithm *a = crypto_get_alg(name);
-    if (a == NULL) { printf("FAIL missing %s\n", name); fails++; checks++; }
+    /* sha256 is used as a tool for the frozen-table digests, and a composition
+     * without the HASH family does not ship it; a lookup of an ID that this
+     * build never claims is therefore not a failure. */
+    if (a == NULL && tf_alg_present(name)) {
+        printf("FAIL missing %s\n", name);
+        fails++;
+        checks++;
+    }
     return a;
 }
 
@@ -172,9 +180,12 @@ static uint64_t crc_bitwise(const crypto_crc_params *p, const uint8_t *m,
     const uint64_t mask = (w == 64u) ? 0xFFFFFFFFFFFFFFFFull
                                      : ((1ull << w) - 1ull);
     const uint64_t poly = reflect_bits(p->polynomial, w);
-    /* All rows asserted above carry an all-ones init and xorout, which are
-     * their own reflection, so the register needs no re-ordering here; the
-     * refin/refout flags are what selected the LSB-first walk below. */
+    /* The three shipped rows are all reflected with an all-ones init and
+     * xorout, so the register needs no re-ordering here and the LSB-first walk
+     * is the whole model. The descriptor's refin/refout fields are metadata
+     * only - no API in this library takes caller-supplied CRC parameters - so
+     * this reference is not a parameter-driven CRC engine and would not follow
+     * a non-reflected row. */
     uint64_t crc = p->init_value & mask;
     size_t i;
     uint32_t k;
@@ -333,6 +344,31 @@ static void test_against_bitwise(void) {
                 printf("FAIL %s\n", tag);
             }
         }
+        /* The 64-bit wrapper consumes four bytes per step and indexes all four
+         * sub-tables, so the sweeps above only ever reach sub-table 0. Holding
+         * the other lanes at 0xFF and walking one lane over every byte value
+         * drives each entry of each sub-table at least once. */
+        if (e->out == 8u) {
+            size_t lane;
+            for (lane = 0u; lane < 4u; lane++) {
+                for (k = 0u; k < 256u; k++) {
+                    uint8_t lanes[4];
+                    memset(lanes, 0xFF, sizeof lanes);
+                    lanes[lane] = (uint8_t)k;
+                    (void)a->checksum.checksum(got, e->out, lanes,
+                                               sizeof lanes);
+                    checks++;
+                    if (rdval(got, e->out) !=
+                        crc_bitwise(a->checksum.params, lanes, sizeof lanes)) {
+                        fails++;
+                        (void)snprintf(tag, sizeof tag,
+                                       "%s lane %u byte %u wrong", e->name,
+                                       (unsigned)lane, (unsigned)k);
+                        printf("FAIL %s\n", tag);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -378,7 +414,11 @@ static void test_tables(void) {
     size_t j, i;
     uint32_t k;
     SECTION("frozen tables");
-    CHECK(s != NULL, "sha256 available for the table digests");
+    if (s == NULL) {
+        printf("NOTE sha256 is not in this composition: the frozen tables\n"
+               "NOTE are still derived from their polynomials, but their\n"
+               "NOTE pinned digests are not re-hashed here\n");
+    }
     for (j = 0; j < sizeof table_pins / sizeof table_pins[0]; j++) {
         const struct table_pin *t = &table_pins[j];
         const uint64_t poly = reflect_bits(t->poly_normal, 32u);
@@ -453,7 +493,11 @@ static void test_table64(void) {
     size_t i, w, n;
     uint32_t k;
     SECTION("crc64-xz table");
-    CHECK(s != NULL, "sha256 available for the table digest");
+    if (s == NULL) {
+        printf("NOTE sha256 is not in this composition: the crc64-xz table\n"
+               "NOTE is still compared with upstream, but its pinned digest is\n"
+               "NOTE not re-hashed here\n");
+    }
     for (i = 0; i < 256u; i++) {
         uint64_t v = (uint64_t)i;
         for (k = 0; k < 8u; k++) v = (v & 1u) ? ((v >> 1) ^ poly) : (v >> 1);
@@ -665,6 +709,23 @@ static void test_negative(void) {
         CHECK(a->checksum.ctx_finalize(ctx, got, e->out - 1u) ==
                   CRYPTO_ERR_OUTPUT_TOO_SMALL,
               "short finalize buffer rejected");
+        /* A caller-owned context is a writable buffer and these kernels read
+         * the input while they fold it into the state, so an input that lives
+         * inside the context has no defined result. It is refused, and the
+         * state must not move: the digest after the refusal is still the
+         * empty-message one. */
+        {
+            uint8_t ref[OUT_MAX];
+
+            CHECK(a->checksum.checksum(ref, e->out, NULL, 0u) == CRYPTO_OK,
+                  "empty one-shot reference computed");
+            CHECK(a->checksum.ctx_update(ctx, ctx, 8u) ==
+                      CRYPTO_ERR_INVALID_ARG,
+                  "input inside the context rejected");
+            CHECK(a->checksum.ctx_finalize(ctx, got, e->out) == CRYPTO_OK &&
+                      memcmp(got, ref, e->out) == 0,
+                  "a refused in-context update leaves the state alone");
+        }
     }
 }
 

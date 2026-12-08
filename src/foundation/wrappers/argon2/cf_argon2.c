@@ -217,40 +217,44 @@ int cf_argon2id_derive_ext(uint8_t *out, size_t out_len,
 
     if (out == NULL)
         return CRYPTO_ERR_INVALID_ARG;
+    /* A zero-length output is a capacity refusal in the sense the public header
+     * uses, and it comes first because it is what the other wrappers do; the
+     * range check below is about the algorithm's own [4, 2^32-1] tag lengths. */
+    if (out_len == 0u)
+        return CRYPTO_ERR_OUTPUT_TOO_SMALL;
     if (cf_check_bounds(out_len, CF_ARGON2ID_MIN_OUTPUT_SIZE,
                         CF_ARGON2ID_MAX_OUTPUT_SIZE) != 0)
         return CRYPTO_ERR_INVALID_ARG;
 
-    /* From here on the output span is known to be a valid, correctly sized
-     * buffer, so every rejection path zeroes it: a caller can never read
-     * material out of a derive that failed. */
+    /* The checks below all reject before the kernel has produced anything, so
+     * they write nothing: include/crypto.h promises "Nothing is written" for a
+     * capacity refusal, and the colliding spans on the alias path belong to the
+     * caller. Only a failure returned by the kernel itself can have left key
+     * material in out, and that is handled at the single exit below. */
     rc = cf_argon2_check_spans(password, password_len, salt, salt_len, &pwd32,
                                &salt32);
     if (rc != CRYPTO_OK)
-        goto fail;
+        return rc;
     if (cf_check_input(secret, secret_len) != 0 ||
         secret_len > CF_ARGON2ID_MAX_AUX_SIZE ||
         cf_check_input(ad, ad_len) != 0 || ad_len > CF_ARGON2ID_MAX_AUX_SIZE) {
-        rc = CRYPTO_ERR_INVALID_ARG;
-        goto fail;
+        return CRYPTO_ERR_INVALID_ARG;
     }
     if (cf_size_to_u32(out_len, &out32) != 0 ||
         cf_size_to_u32(secret_len, &secret32) != 0 ||
         cf_size_to_u32(ad_len, &ad32) != 0) {
-        rc = CRYPTO_ERR_INVALID_ARG;
-        goto fail;
+        return CRYPTO_ERR_INVALID_ARG;
     }
     rc = cf_argon2_check_costs(iterations, memory_kib, lanes);
     if (rc != CRYPTO_OK)
-        goto fail;
+        return rc;
 
     /* out is written, everything else is read-only input for the kernel. */
     if (cf_spans_overlap(out, out_len, password, password_len) ||
         cf_spans_overlap(out, out_len, salt, salt_len) ||
         cf_spans_overlap(out, out_len, secret, secret_len) ||
         cf_spans_overlap(out, out_len, ad, ad_len)) {
-        rc = CRYPTO_ERR_INVALID_ARG;
-        goto fail;
+        return CRYPTO_ERR_INVALID_ARG;
     }
 
     cf_scrub(&ctx, sizeof ctx);
@@ -261,13 +265,16 @@ int cf_argon2id_derive_ext(uint8_t *out, size_t out_len,
     cf_scrub(&ctx, sizeof ctx);
     if (rc != ARGON2_OK) {
         rc = cf_argon2_map(rc);
-        goto fail;
+        /* The kernel failed after it may have written to out, so the span is
+         * cleared before the status is reported. The one exception is the
+         * documented OOM channel: core.c:633 allocates before initial_hash()
+         * at :643, so an allocation failure proves that no output byte was
+         * produced, and include/crypto.h promises the same to the caller. */
+        if (rc != CRYPTO_ERR_MEMORY)
+            cf_scrub(out, out_len);
+        return rc;
     }
     return CRYPTO_OK;
-
-fail:
-    cf_scrub(out, out_len);
-    return rc;
 }
 
 int cf_argon2id_encode(char *out, size_t out_len, size_t *written,
@@ -281,36 +288,39 @@ int cf_argon2id_encode(char *out, size_t out_len, size_t *written,
     size_t need = 0u;
     int rc;
 
-    if (written == NULL)
-        return CRYPTO_ERR_INVALID_ARG;
-    *written = 0u;
+    /* OQ-2: the counter is optional, and the zero a failed call stores through
+     * it must not land inside the password, the salt or the output, so an
+     * aliased counter is refused before anything is written through it and
+     * the pointer is left untouched in that case. */
+    if (written != NULL) {
+        if (cf_spans_overlap(written, sizeof *written, out, out_len) ||
+            cf_spans_overlap(written, sizeof *written, password, password_len) ||
+            cf_spans_overlap(written, sizeof *written, salt, salt_len))
+            return CRYPTO_ERR_INVALID_ARG;
+        *written = 0u;
+    }
     if (out == NULL)
         return CRYPTO_ERR_INVALID_ARG;
+    /* Everything up to the derivation is a refusal, and a refusal writes
+     * nothing: out has not been produced from anything yet, and the alias path
+     * would otherwise destroy caller input. */
     rc = cf_argon2_check_spans(password, password_len, salt, salt_len, &pwd32,
                                &salt32);
-    if (rc != CRYPTO_OK) {
-        cf_scrub(out, out_len);
+    if (rc != CRYPTO_OK)
         return rc;
-    }
     rc = cf_argon2_check_costs(iterations, memory_kib, lanes);
-    if (rc != CRYPTO_OK) {
-        cf_scrub(out, out_len);
+    if (rc != CRYPTO_OK)
         return rc;
-    }
     if (cf_spans_overlap(out, out_len, password, password_len) ||
-        cf_spans_overlap(out, out_len, salt, salt_len)) {
-        cf_scrub(out, out_len);
+        cf_spans_overlap(out, out_len, salt, salt_len))
         return CRYPTO_ERR_INVALID_ARG;
-    }
 
     /* Exact buffer requirement for this parameter set, computed by the same
      * helper the upstream encoders use so the two can never disagree. */
     need = argon2_encodedlen(iterations, memory_kib, lanes, salt32,
                              (uint32_t)CF_ARGON2ID_PHC_TAG_SIZE, Argon2_id);
-    if (need == 0u || need > out_len) {
-        cf_scrub(out, out_len);
+    if (need == 0u || need > out_len)
         return CRYPTO_ERR_OUTPUT_TOO_SMALL;
-    }
 
     /* Tag first, into a stack buffer the wrapper owns and wipes. */
     cf_scrub(tag, sizeof tag);
@@ -322,7 +332,8 @@ int cf_argon2id_encode(char *out, size_t out_len, size_t *written,
     if (rc != ARGON2_OK) {
         cf_scrub(&ctx, sizeof ctx);
         cf_scrub(tag, sizeof tag);
-        cf_scrub(out, out_len);
+        /* The derivation writes its tag into the stack buffer above, never
+         * into out, so out is still untouched here. */
         return cf_argon2_map(rc);
     }
 
@@ -336,7 +347,8 @@ int cf_argon2id_encode(char *out, size_t out_len, size_t *written,
         cf_scrub(out, out_len);
         return cf_argon2_map(rc);
     }
-    *written = strlen(out);
+    if (written != NULL)
+        *written = strlen(out);
     return CRYPTO_OK;
 }
 

@@ -1,0 +1,1756 @@
+[
+  {
+    "unit": "aes",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/inc",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src/symcipher/aes_ct64.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aes-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aes-gcc.s",
+    "branches": [
+      {
+        "line": 540,
+        "text": "je\t.L17"
+      },
+      {
+        "line": 542,
+        "text": "je\t.L18"
+      },
+      {
+        "line": 545,
+        "text": "jne\t.L6"
+      },
+      {
+        "line": 570,
+        "text": "je\t.L14"
+      },
+      {
+        "line": 572,
+        "text": "jne\t.L12"
+      },
+      {
+        "line": 574,
+        "text": "je\t.L12"
+      },
+      {
+        "line": 592,
+        "text": "je\t.L11"
+      },
+      {
+        "line": 598,
+        "text": "jne\t.L13"
+      },
+      {
+        "line": 603,
+        "text": "je\t.L11"
+      },
+      {
+        "line": 626,
+        "text": "je\t.L11"
+      },
+      {
+        "line": 633,
+        "text": "jne\t.L15"
+      },
+      {
+        "line": 693,
+        "text": "jne\t.L16"
+      },
+      {
+        "line": 737,
+        "text": "je\t.L28"
+      },
+      {
+        "line": 778,
+        "text": "jne\t.L30"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "aes",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/inc",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src/symcipher/aes_ct64.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aes-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aes-clang.s",
+    "branches": [
+      {
+        "line": 638,
+        "text": "je\t.LBB4_1"
+      },
+      {
+        "line": 641,
+        "text": "je\t.LBB4_5"
+      },
+      {
+        "line": 645,
+        "text": "jne\t.LBB4_16"
+      },
+      {
+        "line": 709,
+        "text": "je\t.LBB4_13"
+      },
+      {
+        "line": 712,
+        "text": "je\t.LBB4_8"
+      },
+      {
+        "line": 715,
+        "text": "jb\t.LBB4_12"
+      },
+      {
+        "line": 718,
+        "text": "jne\t.LBB4_12"
+      },
+      {
+        "line": 800,
+        "text": "jb\t.LBB4_14"
+      },
+      {
+        "line": 844,
+        "text": "je\t.LBB5_3"
+      },
+      {
+        "line": 881,
+        "text": "jne\t.LBB5_2"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "ghash",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/inc",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src/hash/ghash_ctmul.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ghash-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ghash-gcc.s",
+    "branches": [
+      {
+        "line": 41,
+        "text": "je\t.L2"
+      },
+      {
+        "line": 73,
+        "text": "jbe\t.L3"
+      },
+      {
+        "line": 204,
+        "text": "jne\t.L16"
+      },
+      {
+        "line": 295,
+        "text": "jne\t.L17"
+      },
+      {
+        "line": 305,
+        "text": "jne\t.L18"
+      },
+      {
+        "line": 331,
+        "text": "je\t.L6"
+      },
+      {
+        "line": 340,
+        "text": "jb\t.L5"
+      },
+      {
+        "line": 347,
+        "text": "jnb\t.L7"
+      },
+      {
+        "line": 349,
+        "text": "jne\t.L34"
+      },
+      {
+        "line": 351,
+        "text": "jne\t.L35"
+      },
+      {
+        "line": 353,
+        "text": "jne\t.L36"
+      },
+      {
+        "line": 355,
+        "text": "jne\t.L37"
+      },
+      {
+        "line": 357,
+        "text": "jne\t.L38"
+      },
+      {
+        "line": 370,
+        "text": "jb\t.L8"
+      },
+      {
+        "line": 381,
+        "text": "jb\t.L14"
+      },
+      {
+        "line": 386,
+        "text": "je\t.L8"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "ghash",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/bearssl",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/inc",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/bearssl/src/hash/ghash_ctmul.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ghash-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ghash-clang.s",
+    "branches": [
+      {
+        "line": 49,
+        "text": "je\t.LBB0_8"
+      },
+      {
+        "line": 80,
+        "text": "jb\t.LBB0_4"
+      },
+      {
+        "line": 225,
+        "text": "jne\t.LBB0_6"
+      },
+      {
+        "line": 357,
+        "text": "jne\t.LBB0_2"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "aegis",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-DAEGIS_NO_VECTOR_SBOX",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/aegis",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/aegis",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/aegis/src",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_aegis_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/aegis/src/aegis256.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aegis-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aegis-gcc.s",
+    "branches": [
+      {
+        "line": 171,
+        "text": "jne\t.L2"
+      },
+      {
+        "line": 333,
+        "text": "jne\t.L7"
+      },
+      {
+        "line": 688,
+        "text": "jne\t.L10"
+      },
+      {
+        "line": 958,
+        "text": "jne\t.L11"
+      },
+      {
+        "line": 972,
+        "text": "jne\t.L12"
+      },
+      {
+        "line": 983,
+        "text": "jne\t.L13"
+      },
+      {
+        "line": 1079,
+        "text": "jne\t.L19"
+      },
+      {
+        "line": 1082,
+        "text": "je\t.L24"
+      },
+      {
+        "line": 1084,
+        "text": "jne\t.L22"
+      },
+      {
+        "line": 1250,
+        "text": "je\t.L29"
+      },
+      {
+        "line": 1258,
+        "text": "jb\t.L28"
+      },
+      {
+        "line": 1278,
+        "text": "jnb\t.L30"
+      },
+      {
+        "line": 1280,
+        "text": "jne\t.L60"
+      },
+      {
+        "line": 1282,
+        "text": "jne\t.L61"
+      },
+      {
+        "line": 1284,
+        "text": "jne\t.L62"
+      },
+      {
+        "line": 1286,
+        "text": "jne\t.L63"
+      },
+      {
+        "line": 1288,
+        "text": "je\t.L31"
+      },
+      {
+        "line": 1291,
+        "text": "jne\t.L64"
+      },
+      {
+        "line": 1294,
+        "text": "jnb\t.L39"
+      },
+      {
+        "line": 1296,
+        "text": "jne\t.L65"
+      },
+      {
+        "line": 1298,
+        "text": "jne\t.L66"
+      },
+      {
+        "line": 1300,
+        "text": "jne\t.L67"
+      },
+      {
+        "line": 1302,
+        "text": "jne\t.L68"
+      },
+      {
+        "line": 1304,
+        "text": "je\t.L40"
+      },
+      {
+        "line": 1308,
+        "text": "je\t.L40"
+      },
+      {
+        "line": 1342,
+        "text": "jb\t.L31"
+      },
+      {
+        "line": 1353,
+        "text": "jb\t.L37"
+      },
+      {
+        "line": 1371,
+        "text": "jb\t.L40"
+      },
+      {
+        "line": 1386,
+        "text": "jb\t.L46"
+      },
+      {
+        "line": 1594,
+        "text": "jne\t.L70"
+      },
+      {
+        "line": 1716,
+        "text": "jne\t.L71"
+      },
+      {
+        "line": 1810,
+        "text": "jbe\t.L98"
+      },
+      {
+        "line": 1833,
+        "text": "jnb\t.L80"
+      },
+      {
+        "line": 1837,
+        "text": "jne\t.L120"
+      },
+      {
+        "line": 1839,
+        "text": "jbe\t.L99"
+      },
+      {
+        "line": 1855,
+        "text": "jnb\t.L85"
+      },
+      {
+        "line": 1858,
+        "text": "jne\t.L121"
+      },
+      {
+        "line": 1886,
+        "text": "je\t.L83"
+      },
+      {
+        "line": 1894,
+        "text": "jb\t.L82"
+      },
+      {
+        "line": 1911,
+        "text": "ja\t.L122"
+      },
+      {
+        "line": 1918,
+        "text": "je\t.L86"
+      },
+      {
+        "line": 1927,
+        "text": "je\t.L88"
+      },
+      {
+        "line": 1935,
+        "text": "jb\t.L87"
+      },
+      {
+        "line": 1944,
+        "text": "jne\t.L123"
+      },
+      {
+        "line": 1946,
+        "text": "jne\t.L124"
+      },
+      {
+        "line": 1948,
+        "text": "je\t.L86"
+      },
+      {
+        "line": 1952,
+        "text": "je\t.L86"
+      },
+      {
+        "line": 2043,
+        "text": "jbe\t.L145"
+      },
+      {
+        "line": 2066,
+        "text": "jnb\t.L128"
+      },
+      {
+        "line": 2070,
+        "text": "jne\t.L171"
+      },
+      {
+        "line": 2074,
+        "text": "je\t.L172"
+      },
+      {
+        "line": 2081,
+        "text": "jbe\t.L173"
+      },
+      {
+        "line": 2092,
+        "text": "jnb\t.L136"
+      },
+      {
+        "line": 2094,
+        "text": "jne\t.L174"
+      },
+      {
+        "line": 2103,
+        "text": "je\t.L175"
+      },
+      {
+        "line": 2105,
+        "text": "jne\t.L149"
+      },
+      {
+        "line": 2114,
+        "text": "je\t.L126"
+      },
+      {
+        "line": 2116,
+        "text": "jne\t.L176"
+      },
+      {
+        "line": 2156,
+        "text": "je\t.L131"
+      },
+      {
+        "line": 2164,
+        "text": "jb\t.L130"
+      },
+      {
+        "line": 2183,
+        "text": "jne\t.L132"
+      },
+      {
+        "line": 2191,
+        "text": "jbe\t.L177"
+      },
+      {
+        "line": 2202,
+        "text": "jnb\t.L133"
+      },
+      {
+        "line": 2204,
+        "text": "je\t.L135"
+      },
+      {
+        "line": 2230,
+        "text": "je\t.L135"
+      },
+      {
+        "line": 2239,
+        "text": "jne\t.L134"
+      },
+      {
+        "line": 2251,
+        "text": "jb\t.L180"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "aegis",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-DAEGIS_NO_VECTOR_SBOX",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/aegis",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/aegis",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/aegis/src",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_aegis_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/aegis/src/aegis256.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aegis-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-aegis-clang.s",
+    "branches": [
+      {
+        "line": 98,
+        "text": "jae\t.LBB4_2"
+      },
+      {
+        "line": 121,
+        "text": "jbe\t.LBB4_3"
+      },
+      {
+        "line": 126,
+        "text": "je\t.LBB4_6"
+      },
+      {
+        "line": 151,
+        "text": "jae\t.LBB4_8"
+      },
+      {
+        "line": 183,
+        "text": "jbe\t.LBB4_9"
+      },
+      {
+        "line": 187,
+        "text": "je\t.LBB4_12"
+      },
+      {
+        "line": 457,
+        "text": "jne\t.LBB5_1"
+      },
+      {
+        "line": 727,
+        "text": "je\t.LBB6_3"
+      },
+      {
+        "line": 730,
+        "text": "jne\t.LBB6_4"
+      },
+      {
+        "line": 854,
+        "text": "jae\t.LBB8_2"
+      },
+      {
+        "line": 877,
+        "text": "jbe\t.LBB8_3"
+      },
+      {
+        "line": 881,
+        "text": "je\t.LBB8_6"
+      },
+      {
+        "line": 905,
+        "text": "je\t.LBB8_7"
+      },
+      {
+        "line": 908,
+        "text": "jb\t.LBB8_8"
+      },
+      {
+        "line": 939,
+        "text": "jbe\t.LBB8_11"
+      },
+      {
+        "line": 943,
+        "text": "jae\t.LBB8_12"
+      },
+      {
+        "line": 975,
+        "text": "jbe\t.LBB8_13"
+      },
+      {
+        "line": 981,
+        "text": "je\t.LBB8_19"
+      },
+      {
+        "line": 984,
+        "text": "je\t.LBB8_17"
+      },
+      {
+        "line": 1068,
+        "text": "je\t.LBB8_22"
+      },
+      {
+        "line": 1072,
+        "text": "jne\t.LBB8_23"
+      },
+      {
+        "line": 1088,
+        "text": "jne\t.LBB8_25"
+      },
+      {
+        "line": 1129,
+        "text": "jae\t.LBB9_1"
+      },
+      {
+        "line": 1895,
+        "text": "jne\t.LBB11_4"
+      },
+      {
+        "line": 1910,
+        "text": "jne\t.LBB11_2"
+      },
+      {
+        "line": 2433,
+        "text": "jne\t.LBB13_1"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "ascon",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-Dcrypto_aead_decrypt=cf_ascon_aead128_decrypt",
+      "-Dcrypto_aead_encrypt=cf_ascon_aead128_encrypt",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/ascon",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/ascon",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/ascon/aead.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ascon-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ascon-gcc.s",
+    "branches": [
+      {
+        "line": 1282,
+        "text": "jne\t.L5"
+      },
+      {
+        "line": 1295,
+        "text": "jne\t.L6"
+      },
+      {
+        "line": 1308,
+        "text": "jne\t.L7"
+      },
+      {
+        "line": 1321,
+        "text": "jne\t.L8"
+      },
+      {
+        "line": 1338,
+        "text": "je\t.L9"
+      },
+      {
+        "line": 1340,
+        "text": "jbe\t.L10"
+      },
+      {
+        "line": 1366,
+        "text": "jne\t.L14"
+      },
+      {
+        "line": 1380,
+        "text": "jne\t.L15"
+      },
+      {
+        "line": 1857,
+        "text": "jne\t.L11"
+      },
+      {
+        "line": 1867,
+        "text": "jne\t.L12"
+      },
+      {
+        "line": 1869,
+        "text": "je\t.L22"
+      },
+      {
+        "line": 1886,
+        "text": "jne\t.L23"
+      },
+      {
+        "line": 1909,
+        "text": "jbe\t.L24"
+      },
+      {
+        "line": 1934,
+        "text": "jne\t.L26"
+      },
+      {
+        "line": 1948,
+        "text": "jne\t.L27"
+      },
+      {
+        "line": 1961,
+        "text": "jne\t.L28"
+      },
+      {
+        "line": 1973,
+        "text": "jne\t.L29"
+      },
+      {
+        "line": 2451,
+        "text": "jne\t.L25"
+      },
+      {
+        "line": 2460,
+        "text": "jbe\t.L30"
+      },
+      {
+        "line": 2473,
+        "text": "jne\t.L31"
+      },
+      {
+        "line": 2477,
+        "text": "je\t.L32"
+      },
+      {
+        "line": 2490,
+        "text": "jg\t.L33"
+      },
+      {
+        "line": 2504,
+        "text": "jne\t.L34"
+      },
+      {
+        "line": 2506,
+        "text": "je\t.L35"
+      },
+      {
+        "line": 2518,
+        "text": "jg\t.L36"
+      },
+      {
+        "line": 2547,
+        "text": "jne\t.L41"
+      },
+      {
+        "line": 2559,
+        "text": "jne\t.L42"
+      },
+      {
+        "line": 2573,
+        "text": "je\t.L38"
+      },
+      {
+        "line": 2587,
+        "text": "jg\t.L39"
+      },
+      {
+        "line": 2600,
+        "text": "jg\t.L40"
+      },
+      {
+        "line": 2608,
+        "text": "jbe\t.L82"
+      },
+      {
+        "line": 2624,
+        "text": "jne\t.L18"
+      },
+      {
+        "line": 2628,
+        "text": "je\t.L44"
+      },
+      {
+        "line": 2643,
+        "text": "jg\t.L20"
+      },
+      {
+        "line": 2687,
+        "text": "jbe\t.L125"
+      },
+      {
+        "line": 2704,
+        "text": "jne\t.L85"
+      },
+      {
+        "line": 2717,
+        "text": "jne\t.L86"
+      },
+      {
+        "line": 2730,
+        "text": "jne\t.L87"
+      },
+      {
+        "line": 2743,
+        "text": "jne\t.L88"
+      },
+      {
+        "line": 2760,
+        "text": "je\t.L89"
+      },
+      {
+        "line": 2762,
+        "text": "jbe\t.L90"
+      },
+      {
+        "line": 2788,
+        "text": "jne\t.L94"
+      },
+      {
+        "line": 2802,
+        "text": "jne\t.L95"
+      },
+      {
+        "line": 3279,
+        "text": "jne\t.L91"
+      },
+      {
+        "line": 3289,
+        "text": "jne\t.L92"
+      },
+      {
+        "line": 3291,
+        "text": "je\t.L102"
+      },
+      {
+        "line": 3308,
+        "text": "jne\t.L103"
+      },
+      {
+        "line": 3330,
+        "text": "jbe\t.L104"
+      },
+      {
+        "line": 3358,
+        "text": "jne\t.L106"
+      },
+      {
+        "line": 3371,
+        "text": "jne\t.L107"
+      },
+      {
+        "line": 3384,
+        "text": "jne\t.L108"
+      },
+      {
+        "line": 3397,
+        "text": "jne\t.L109"
+      },
+      {
+        "line": 3875,
+        "text": "jne\t.L105"
+      },
+      {
+        "line": 3891,
+        "text": "ja\t.L165"
+      },
+      {
+        "line": 3894,
+        "text": "je\t.L119"
+      },
+      {
+        "line": 3908,
+        "text": "jg\t.L120"
+      },
+      {
+        "line": 3922,
+        "text": "jg\t.L121"
+      },
+      {
+        "line": 3936,
+        "text": "jne\t.L122"
+      },
+      {
+        "line": 3965,
+        "text": "jne\t.L123"
+      },
+      {
+        "line": 3978,
+        "text": "jne\t.L124"
+      },
+      {
+        "line": 4031,
+        "text": "jne\t.L111"
+      },
+      {
+        "line": 4034,
+        "text": "je\t.L128"
+      },
+      {
+        "line": 4047,
+        "text": "jg\t.L113"
+      },
+      {
+        "line": 4064,
+        "text": "jne\t.L114"
+      },
+      {
+        "line": 4067,
+        "text": "je\t.L115"
+      },
+      {
+        "line": 4079,
+        "text": "jg\t.L116"
+      },
+      {
+        "line": 4092,
+        "text": "jne\t.L117"
+      },
+      {
+        "line": 4102,
+        "text": "jbe\t.L166"
+      },
+      {
+        "line": 4118,
+        "text": "jne\t.L98"
+      },
+      {
+        "line": 4122,
+        "text": "je\t.L127"
+      },
+      {
+        "line": 4137,
+        "text": "jg\t.L100"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "ascon",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-Dcrypto_aead_decrypt=cf_ascon_aead128_decrypt",
+      "-Dcrypto_aead_encrypt=cf_ascon_aead128_encrypt",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/ascon",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/ascon",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/ascon/aead.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ascon-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-ascon-clang.s",
+    "branches": [
+      {
+        "line": 63,
+        "text": "je\t.LBB0_26"
+      },
+      {
+        "line": 67,
+        "text": "jb\t.LBB0_4"
+      },
+      {
+        "line": 81,
+        "text": "ja\t.LBB0_3"
+      },
+      {
+        "line": 84,
+        "text": "jb\t.LBB0_15"
+      },
+      {
+        "line": 90,
+        "text": "je\t.LBB0_6"
+      },
+      {
+        "line": 95,
+        "text": "jae\t.LBB0_9"
+      },
+      {
+        "line": 102,
+        "text": "je\t.LBB0_16"
+      },
+      {
+        "line": 106,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 112,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 118,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 124,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 130,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 136,
+        "text": "je\t.LBB0_24"
+      },
+      {
+        "line": 182,
+        "text": "jne\t.LBB0_10"
+      },
+      {
+        "line": 185,
+        "text": "je\t.LBB0_14"
+      },
+      {
+        "line": 200,
+        "text": "jne\t.LBB0_13"
+      },
+      {
+        "line": 214,
+        "text": "jb\t.LBB0_29"
+      },
+      {
+        "line": 269,
+        "text": "ja\t.LBB0_28"
+      },
+      {
+        "line": 272,
+        "text": "jb\t.LBB0_48"
+      },
+      {
+        "line": 279,
+        "text": "je\t.LBB0_31"
+      },
+      {
+        "line": 285,
+        "text": "jae\t.LBB0_34"
+      },
+      {
+        "line": 292,
+        "text": "je\t.LBB0_49"
+      },
+      {
+        "line": 296,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 302,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 308,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 314,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 320,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 326,
+        "text": "je\t.LBB0_57"
+      },
+      {
+        "line": 336,
+        "text": "jae\t.LBB0_59"
+      },
+      {
+        "line": 376,
+        "text": "jne\t.LBB0_35"
+      },
+      {
+        "line": 379,
+        "text": "je\t.LBB0_39"
+      },
+      {
+        "line": 394,
+        "text": "jne\t.LBB0_38"
+      },
+      {
+        "line": 399,
+        "text": "je\t.LBB0_47"
+      },
+      {
+        "line": 405,
+        "text": "jae\t.LBB0_42"
+      },
+      {
+        "line": 438,
+        "text": "jne\t.LBB0_60"
+      },
+      {
+        "line": 441,
+        "text": "je\t.LBB0_64"
+      },
+      {
+        "line": 455,
+        "text": "jne\t.LBB0_63"
+      },
+      {
+        "line": 490,
+        "text": "jne\t.LBB0_43"
+      },
+      {
+        "line": 493,
+        "text": "je\t.LBB0_47"
+      },
+      {
+        "line": 508,
+        "text": "jne\t.LBB0_46"
+      },
+      {
+        "line": 1958,
+        "text": "jb\t.LBB3_83"
+      },
+      {
+        "line": 1982,
+        "text": "je\t.LBB3_27"
+      },
+      {
+        "line": 1986,
+        "text": "jb\t.LBB3_5"
+      },
+      {
+        "line": 2000,
+        "text": "ja\t.LBB3_4"
+      },
+      {
+        "line": 2003,
+        "text": "jb\t.LBB3_16"
+      },
+      {
+        "line": 2009,
+        "text": "je\t.LBB3_7"
+      },
+      {
+        "line": 2014,
+        "text": "jae\t.LBB3_10"
+      },
+      {
+        "line": 2021,
+        "text": "je\t.LBB3_17"
+      },
+      {
+        "line": 2025,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2031,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2037,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2043,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2049,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2055,
+        "text": "je\t.LBB3_25"
+      },
+      {
+        "line": 2101,
+        "text": "jne\t.LBB3_11"
+      },
+      {
+        "line": 2104,
+        "text": "je\t.LBB3_15"
+      },
+      {
+        "line": 2119,
+        "text": "jne\t.LBB3_14"
+      },
+      {
+        "line": 2133,
+        "text": "jb\t.LBB3_30"
+      },
+      {
+        "line": 2154,
+        "text": "ja\t.LBB3_29"
+      },
+      {
+        "line": 2157,
+        "text": "jb\t.LBB3_57"
+      },
+      {
+        "line": 2163,
+        "text": "je\t.LBB3_32"
+      },
+      {
+        "line": 2169,
+        "text": "jae\t.LBB3_35"
+      },
+      {
+        "line": 2176,
+        "text": "je\t.LBB3_58"
+      },
+      {
+        "line": 2180,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2186,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2192,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2198,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2204,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2210,
+        "text": "je\t.LBB3_66"
+      },
+      {
+        "line": 2222,
+        "text": "jae\t.LBB3_68"
+      },
+      {
+        "line": 2262,
+        "text": "jne\t.LBB3_36"
+      },
+      {
+        "line": 2265,
+        "text": "je\t.LBB3_40"
+      },
+      {
+        "line": 2280,
+        "text": "jne\t.LBB3_39"
+      },
+      {
+        "line": 2287,
+        "text": "je\t.LBB3_43"
+      },
+      {
+        "line": 2296,
+        "text": "jae\t.LBB3_44"
+      },
+      {
+        "line": 2334,
+        "text": "jne\t.LBB3_69"
+      },
+      {
+        "line": 2338,
+        "text": "je\t.LBB3_73"
+      },
+      {
+        "line": 2352,
+        "text": "jne\t.LBB3_72"
+      },
+      {
+        "line": 2357,
+        "text": "jae\t.LBB3_75"
+      },
+      {
+        "line": 2390,
+        "text": "jne\t.LBB3_45"
+      },
+      {
+        "line": 2393,
+        "text": "je\t.LBB3_49"
+      },
+      {
+        "line": 2408,
+        "text": "jne\t.LBB3_48"
+      },
+      {
+        "line": 2413,
+        "text": "jae\t.LBB3_51"
+      },
+      {
+        "line": 2432,
+        "text": "jne\t.LBB3_76"
+      },
+      {
+        "line": 2435,
+        "text": "je\t.LBB3_80"
+      },
+      {
+        "line": 2447,
+        "text": "jne\t.LBB3_79"
+      },
+      {
+        "line": 2490,
+        "text": "jne\t.LBB3_52"
+      },
+      {
+        "line": 2497,
+        "text": "je\t.LBB3_56"
+      },
+      {
+        "line": 2511,
+        "text": "jne\t.LBB3_55"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "hchacha",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-DCONFIGURED=1",
+      "-DHAVE_GCC_MEMORY_FENCES=1",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/libsodium",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/include",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/include/sodium",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_libsodium_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/crypto_core/hchacha20/core_hchacha20.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-hchacha-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-hchacha-gcc.s",
+    "branches": [
+      {
+        "line": 32,
+        "text": "je\t.L4"
+      },
+      {
+        "line": 175,
+        "text": "jne\t.L3"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "hchacha",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-DCONFIGURED=1",
+      "-DHAVE_GCC_MEMORY_FENCES=1",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/libsodium",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/include",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/include/sodium",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_libsodium_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/libsodium/src/libsodium/crypto_core/hchacha20/core_hchacha20.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-hchacha-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-hchacha-clang.s",
+    "branches": [
+      {
+        "line": 40,
+        "text": "je\t.LBB0_1"
+      },
+      {
+        "line": 174,
+        "text": "jne\t.LBB0_4"
+      }
+    ],
+    "divisions": []
+  },
+  {
+    "unit": "argon",
+    "compiler": "gcc",
+    "command": [
+      "F:/System/mingw64/bin/gcc.exe",
+      "-DARGON2_NO_THREADS",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/argon2",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2/include",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2/src",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_argon2_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/argon2/src/ref.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-argon-gcc.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-argon-gcc.s",
+    "branches": [
+      {
+        "line": 39,
+        "text": "jne\t.L11"
+      },
+      {
+        "line": 326,
+        "text": "jne\t.L3"
+      },
+      {
+        "line": 610,
+        "text": "jne\t.L4"
+      },
+      {
+        "line": 663,
+        "text": "je\t.L12"
+      },
+      {
+        "line": 666,
+        "text": "je\t.L14"
+      },
+      {
+        "line": 670,
+        "text": "je\t.L15"
+      },
+      {
+        "line": 673,
+        "text": "jne\t.L32"
+      },
+      {
+        "line": 694,
+        "text": "jb\t.L31"
+      },
+      {
+        "line": 700,
+        "text": "jne\t.L26"
+      },
+      {
+        "line": 720,
+        "text": "je\t.L28"
+      },
+      {
+        "line": 723,
+        "text": "je\t.L28"
+      },
+      {
+        "line": 729,
+        "text": "jnb\t.L12"
+      },
+      {
+        "line": 737,
+        "text": "je\t.L21"
+      },
+      {
+        "line": 743,
+        "text": "je\t.L23"
+      },
+      {
+        "line": 746,
+        "text": "je\t.L39"
+      },
+      {
+        "line": 754,
+        "text": "je\t.L40"
+      },
+      {
+        "line": 782,
+        "text": "jne\t.L41"
+      },
+      {
+        "line": 784,
+        "text": "jbe\t.L14"
+      },
+      {
+        "line": 854,
+        "text": "jne\t.L33"
+      },
+      {
+        "line": 856,
+        "text": "jne\t.L16"
+      }
+    ],
+    "divisions": [
+      {
+        "line": 689,
+        "text": "div\tecx"
+      },
+      {
+        "line": 735,
+        "text": "div\tecx"
+      },
+      {
+        "line": 761,
+        "text": "div\tr10"
+      }
+    ]
+  },
+  {
+    "unit": "argon",
+    "compiler": "clang",
+    "command": [
+      "F:/System/LLVM/bin/clang.exe",
+      "--target=x86_64-w64-mingw32",
+      "-DARGON2_NO_THREADS",
+      "-IH:/code/Projects/CryptoLab/include",
+      "-IH:/code/Projects/CryptoLab/src",
+      "-IH:/code/Projects/CryptoLab/src/foundation/common",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2",
+      "-IH:/code/Projects/CryptoLab/src/foundation/wrappers/argon2",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2/include",
+      "-IH:/code/Projects/CryptoLab/src/foundation/upstream/argon2/src",
+      "-O3",
+      "-DNDEBUG",
+      "-std=c17",
+      "-Wall",
+      "-Wextra",
+      "-O2",
+      "-include",
+      "cf_argon2_namespace.h",
+      "-S",
+      "-masm=intel",
+      "H:/code/Projects/CryptoLab/src/foundation/upstream/argon2/src/ref.c",
+      "-o",
+      "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-argon-clang.s"
+    ],
+    "assembly": "H:\\code\\Projects\\CryptoLab\\audits\\independent-2026-12-06\\reproductions\\main-sensitive-argon-clang.s",
+    "branches": [
+      {
+        "line": 39,
+        "text": "je\t.LBB0_31"
+      },
+      {
+        "line": 45,
+        "text": "je\t.LBB0_5"
+      },
+      {
+        "line": 48,
+        "text": "jne\t.LBB0_6"
+      },
+      {
+        "line": 53,
+        "text": "jne\t.LBB0_12"
+      },
+      {
+        "line": 56,
+        "text": "jae\t.LBB0_11"
+      },
+      {
+        "line": 85,
+        "text": "jne\t.LBB0_12"
+      },
+      {
+        "line": 94,
+        "text": "jne\t.LBB0_10"
+      },
+      {
+        "line": 126,
+        "text": "jae\t.LBB0_31"
+      },
+      {
+        "line": 158,
+        "text": "jae\t.LBB0_31"
+      },
+      {
+        "line": 166,
+        "text": "jne\t.LBB0_19"
+      },
+      {
+        "line": 174,
+        "text": "je\t.LBB0_23"
+      },
+      {
+        "line": 178,
+        "text": "jne\t.LBB0_22"
+      },
+      {
+        "line": 210,
+        "text": "je\t.LBB0_26"
+      },
+      {
+        "line": 241,
+        "text": "je\t.LBB0_14"
+      },
+      {
+        "line": 246,
+        "text": "je\t.LBB0_15"
+      },
+      {
+        "line": 305,
+        "text": "je\t.LBB1_2"
+      },
+      {
+        "line": 631,
+        "text": "jne\t.LBB1_3"
+      },
+      {
+        "line": 951,
+        "text": "jne\t.LBB1_5"
+      }
+    ],
+    "divisions": [
+      {
+        "line": 140,
+        "text": "div\tr8d"
+      },
+      {
+        "line": 164,
+        "text": "div\tdword ptr [rdi + 24]"
+      },
+      {
+        "line": 208,
+        "text": "div\tdword ptr [rdi + 28]"
+      }
+    ]
+  }
+]

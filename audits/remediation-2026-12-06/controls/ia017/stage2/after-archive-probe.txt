@@ -1,0 +1,7 @@
+build-m-testrng/static/libcryptolab.a
+ members total: 114
+ no member defines any crypto_test_rng_* hook or crypto_rng_* state symbol
+build-m-testrng/static/libcryptolab_testrng.a
+ members total: 114
+ member random.c.obj hooks: ['crypto_test_rng_fail_next', 'crypto_test_rng_fail_after', 'crypto_test_rng_clear_faults', 'crypto_test_rng_count', 'crypto_test_rng_set_seed', 'crypto_test_rng_set_pattern', 'crypto_test_rng_system'] state: ['crypto_rng_fail_pending', 'crypto_rng_fail_after', 'crypto_rng_calls', 'crypto_rng_test_mode', 'crypto_rng_pattern_mode', 'crypto_rng_test_state', 'crypto_rng_pattern_byte']
+

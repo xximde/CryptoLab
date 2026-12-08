@@ -78,10 +78,10 @@
 /* Tag length used by the PHC interface, and the buffer size a caller needs for
  * encode(). Worst case for these caps is "$argon2id$v=19$m=4194304,t=64,p=8$"
  * (34 bytes, NUL excluded) + base64(256-byte salt) (343 bytes) + base64(32-byte
- * tag) (43 bytes) + two ':' separators; 512 leaves headroom. encode() reports
- * the exact length through *written and returns
- * CRYPTO_ERR_OUTPUT_TOO_SMALL without writing a partial string when
- * out_len is smaller than that. */
+ * tag) (43 bytes) + two ':' separators; 512 leaves headroom. encode() returns
+ * CRYPTO_ERR_OUTPUT_TOO_SMALL without writing a partial string when out_len
+ * is smaller than the requirement; *written is 0 on that path, never the
+ * required size. */
 #define CF_ARGON2ID_PHC_TAG_SIZE 32u
 #define CF_ARGON2ID_PHC_CAPACITY 512u
 
@@ -141,8 +141,12 @@ int cf_argon2id_derive_ext(uint8_t *out, size_t out_len,
  * supplied cost parameters (smaller buffers are accepted when they fit; the
  * exact requirement is computed up front). *written receives the string length
  * excluding the NUL, and the buffer is always NUL-terminated on success.
- * On failure *written is set to 0 and out is zeroed for min(out_len, capacity)
- * bytes: a caller never sees a half-written hash string.
+ * The pointer may be NULL; on failure *written is set to 0. A refusal raised
+ * before the derivation leaves out byte-exact; the one failure that can
+ * happen after encoding started zeroizes min(out_len, capacity) bytes, so a
+ * caller never sees a half-written hash string. written must not overlap
+ * out, the password or the salt (then CRYPTO_ERR_INVALID_ARG and the pointer
+ * is left untouched).
  *
  * The salt is caller-supplied, never generated here -- CryptoLab's randomness
  * comes from crypto_randombytes and a wrapper must not pick it implicitly.

@@ -80,6 +80,15 @@ typedef enum {
  *        and never converted into an abort. No output is written.
  *   CRYPTO_ERR_UNSUPPORTED      -- the operation is not provided by this
  *        algorithm (a NULL function pointer in the descriptor).
+ *
+ * Value-result length counters (the size_t *written parameter of pbkdf
+ * encode() and the AEAD combined operations): a successful call stores the
+ * number of payload bytes it wrote to the primary output buffer; a failed
+ * call stores 0. The pointer may be NULL when the caller does not need the
+ * length. It must not overlap any other buffer passed to the same call
+ * (the output, the inputs, the key, the nonce, the associated data): such a
+ * call returns CRYPTO_ERR_INVALID_ARG and the pointer is left untouched,
+ * because storing through it would corrupt caller data.
  */
 typedef enum {
     CRYPTO_OK                   =  0,
@@ -199,6 +208,100 @@ typedef enum {
 } crypto_nonce_policy;
 
 /*
+ * Parameter model.
+ *
+ * Every registry entry carries a static table of the numeric parameters it
+ * accepts, so a discrete set (an AEGIS tag of 16 or 32), a stepped range, an
+ * implementation cap (HKDF info <= 4096) and a value committed at context
+ * initialisation (a short BLAKE2b output) are data a caller can read instead of
+ * prose it has to trust. Reading the table is the only discovery mechanism:
+ * `crypto_get_alg(name)->param_table` with `param_count` rows.
+ *
+ * A parameter is a row, not a call: the caller never passes a table, and no
+ * argument marshalling is involved. Rows describe the accepted set of values
+ * (`shape`, `min`, `max`, `step`, `set`), when the value is committed (`stage`),
+ * which operations accept it (`modes`) and, for a value that is derived from
+ * another parameter, the rule that relates them (`rule`, `other_id`).
+ *
+ * The dictionaries below are closed and append-only within a major version: no
+ * value is removed or renumbered, and there is no caller extension. A row that
+ * is absent means the parameter is not modelled in this version, not that the
+ * algorithm rejects the value.
+ */
+
+/* parameter identity: closed dictionary, append-only */
+enum crypto_param_id {
+    CRYPTO_PARAM_OUTPUT_SIZE   = 0,   /* digest/tag/key-out of this call      */
+    CRYPTO_PARAM_KEY_SIZE      = 1,
+    CRYPTO_PARAM_NONCE_SIZE    = 2,
+    CRYPTO_PARAM_SALT_SIZE     = 3,
+    CRYPTO_PARAM_SECRET_SIZE   = 4,
+    CRYPTO_PARAM_INFO_SIZE     = 5,
+    CRYPTO_PARAM_MEMORY_KIB    = 6,
+    CRYPTO_PARAM_ITERATIONS    = 7,
+    CRYPTO_PARAM_LANES         = 8,
+    CRYPTO_PARAM_SEED          = 9,   /* size_t seed, fast_hash family        */
+    CRYPTO_PARAM_MAX_REQUEST   = 10,  /* RNG ceiling                          */
+    CRYPTO_PARAM_CUSTOM_SIZE   = 11,  /* custom/crypt_params payload length    */
+    CRYPTO_PARAM_PASSWORD_SIZE = 12,
+    CRYPTO_PARAM_HASHLEN       = 13   /* synthetic source for DEPENDS rows     */
+    /* 14..31 are reserved for the library; there are no caller extensions. */
+};
+
+/* shape: the form of the accepted set of values */
+enum crypto_param_shape {
+    CRYPTO_PARAM_SHAPE_FIXED   = 0,   /* exactly min (max == min, step == 0)   */
+    CRYPTO_PARAM_SHAPE_RANGE   = 1,   /* continuously [min .. max]            */
+    CRYPTO_PARAM_SHAPE_STEP    = 2,   /* min, min+step, ... <= max            */
+    CRYPTO_PARAM_SHAPE_SET     = 3,   /* {set[0 .. set_len-1]}, at most 16    */
+    CRYPTO_PARAM_SHAPE_DEPENDS = 4    /* window = f(other_id) through rule    */
+};
+
+/* stage: when the value becomes immutable */
+enum crypto_param_stage {
+    CRYPTO_PARAM_STAGE_AT_OPERATION = 0, /* argument of the operation itself   */
+    CRYPTO_PARAM_STAGE_AT_INIT      = 1  /* ctx_init_ex at initialisation      */
+};
+
+/* rule: closed dictionary of dependent constraints (DEPENDS rows only) */
+enum crypto_param_rule {
+    CRYPTO_PARAM_RULE_NONE         = 0, /* not a DEPENDS row                  */
+    CRYPTO_PARAM_RULE_DEP_EQUAL    = 1, /* value(self) == value(other_id)     */
+    CRYPTO_PARAM_RULE_DEP_MIN_MULT = 2  /* value(self) >= step*value(other_id) */
+};
+
+/* modes: which operations of the entry accept this parameter at all. */
+#define CRYPTO_MODE_ONE_SHOT   0x1u /* the one-shot call takes the value      */
+#define CRYPTO_MODE_STREAMING  0x2u /* a context-dependent path takes it       */
+/* modes == 0 marks a descriptive row that is not a call parameter, such as the
+ * synthetic CRYPTO_PARAM_HASHLEN source of a DEPENDS rule. */
+
+#define CRYPTO_PARAM_F_OPTIONAL  0x01u /* the parameter may be omitted; the
+                                          default is the descriptor field it
+                                          mirrors, such as digest_size        */
+
+typedef struct crypto_param_desc {
+    uint16_t id;         /* enum crypto_param_id                              */
+    uint8_t  shape;      /* enum crypto_param_shape                           */
+    uint8_t  stage;      /* enum crypto_param_stage                           */
+    uint8_t  modes;      /* CRYPTO_MODE_* mask; 0 = descriptive row           */
+    uint8_t  flags;      /* CRYPTO_PARAM_F_*                                  */
+    uint16_t rule;       /* enum crypto_param_rule, nonzero iff DEPENDS       */
+    uint16_t other_id;   /* source id for a DEPENDS row, else 0               */
+    size_t   min;        /* FIXED: the value; otherwise the lower bound       */
+    size_t   max;        /* upper bound; FIXED: == min                        */
+    size_t   step;       /* STEP: stride; DEPENDS+DEP_MIN_MULT: factor; else 0 */
+    const uint64_t *set; /* SET: array of values; otherwise NULL              */
+    size_t   set_len;    /* SET: length, 0..16; otherwise 0                   */
+} crypto_param_desc;
+
+/* One parameter passed to ctx_init_ex: an id and the value chosen for it. */
+typedef struct crypto_param_value {
+    uint16_t id;         /* enum crypto_param_id                              */
+    size_t   value;
+} crypto_param_value;
+
+/*
  * Cryptographic hash operations (CRYPTO_ALG_HASH).
  *
  * Fixed-output digests have digest_size == min_output_size == max_output_size;
@@ -207,7 +310,12 @@ typedef enum {
  * hash(out, out_len, in, in_len)      writes out_len bytes.
  * ctx_*                                streaming over caller-owned memory of
  *                                      context_size bytes, aligned to
- *                                      context_alignment.
+ *                                      context_alignment. The public ctx_init
+ *                                      takes no length, so a BLAKE2 context is
+ *                                      committed to digest_size: ctx_finalize
+ *                                      with a shorter out_len returns
+ *                                      CRYPTO_ERR_INVALID_ARG even where
+ *                                      hash() with that length succeeds.
  * A NULL in is only allowed when in_len == 0. ctx_finalize leaves the context
  * finalised: further updates return CRYPTO_ERR_CONTEXT until ctx_reset or a
  * fresh ctx_init. Contexts are safe to share across threads only when used by
@@ -229,15 +337,34 @@ typedef struct {
     int (*ctx_finalize)(void *ctx, uint8_t *out, size_t out_len);
     int (*ctx_reset)(void *ctx);
     void (*ctx_clear)(void *ctx);
+    /*
+     * Parameterised initialisation: the only way to commit a parameter whose
+     * row has stage CRYPTO_PARAM_STAGE_AT_INIT. ctx_init(ctx) is exactly
+     * ctx_init_ex(ctx, NULL, 0), so the defaults stay what the descriptor
+     * states. Unknown id, a parameter whose row is not AT_INIT, a duplicate id
+     * or a value outside the row's window returns CRYPTO_ERR_INVALID_ARG and
+     * leaves the context uninitialised. A NULL slot means this entry has no
+     * parameter that can be chosen at initialisation.
+     */
+    int (*ctx_init_ex)(void *ctx, const crypto_param_value *vals,
+                       size_t count);
 } crypto_hash_ops;
 
 /*
  * Extendable output functions (CRYPTO_ALG_XOF).
  *
  * absorb()/squeeze() follow the SP 800-185 discipline: all absorb calls must
- * precede the first squeeze call, and squeeze may then run arbitrarily long,
- * including in-place over previously squeezed data. finalize() is optional and
- * only needed by constructions that must commit the input before squeezing; it
+ * precede the first squeeze call, and squeeze may then run across any number of
+ * calls, including in-place over previously squeezed data. A component may cap
+ * the total length it will squeeze and answer a request past the cap with
+ * CRYPTO_ERR_INVALID_ARG; the cap belongs to the component, and this interface
+ * has no field that reports it. A zero-length request is valid: both the
+ * one-shot call and squeeze() return CRYPTO_OK, write nothing, leave the
+ * stream position and the cryptographic state untouched, and do not skip the
+ * validation of the other parameters. out must still be a valid (non-NULL)
+ * pointer even for a zero-length request. finalize() is optional and only
+ * needed by
+ * constructions that must commit the input before squeezing; it
  * may be NULL. ctx_init_params() carries the function-name N and the suffix S
  * (for KangarooTwelve, N is NULL and S is the customization string); it is
  * NULL for plain SHAKE, whose parameters are empty.
@@ -268,6 +395,13 @@ typedef struct {
  * be reused with a second message. nonce/nonce_len are NULL/0 for the
  * nonceless algorithms; name/suffix are the SP 800-185 customization strings
  * and are NULL/0 for every MAC except KMAC.
+ *
+ * Where min_tag_size < max_tag_size the tag length is chosen by the caller:
+ * the one-shot generate()/verify() accept any length in the window, and the
+ * descriptor sets CRYPTO_CAP_VARIABLE. The streaming path differs per
+ * component. The keyed BLAKE2 MACs commit tag_size at ctx_init, so a
+ * ctx_generate with another length returns CRYPTO_ERR_INVALID_ARG; KMAC
+ * accepts any length of the window at ctx_generate time.
  */
 typedef struct {
     size_t key_size;
@@ -307,6 +441,11 @@ typedef struct {
     int (*ctx_generate)(void *ctx, uint8_t *tag, size_t tag_len);
     int (*ctx_verify)(void *ctx, const uint8_t *tag, size_t tag_len);
     void (*ctx_clear)(void *ctx);
+    /* Parameterised initialisation; same contract as
+     * crypto_hash_ops.ctx_init_ex, with tag/key lengths taken from the
+     * entry's parameter table. */
+    int (*ctx_init_ex)(void *ctx, const crypto_param_value *vals,
+                       size_t count);
 } crypto_mac_ops;
 
 /*
@@ -418,6 +557,11 @@ typedef struct {
  * tag_size bytes (decrypt). A failed authentication never hands usable
  * plaintext to the caller: decrypt_* zeroizes the plaintext output before
  * returning CRYPTO_ERR_VERIFY, whether or not the upstream wrote to it.
+ *
+ * min_tag_size/max_tag_size bound the tag lengths decrypt_detached accepts. For
+ * AEGIS-256 that set is discrete (16 and 32, the scheme's full and short tags),
+ * so a length strictly between the bounds is CRYPTO_ERR_INVALID_ARG and
+ * CRYPTO_CAP_VARIABLE is deliberately not set: encrypt writes tag_size bytes.
  * out == in is allowed only when CRYPTO_CAP_INPLACE is set.
  */
 typedef struct {
@@ -568,6 +712,13 @@ typedef struct {
         crypto_checksum_ops checksum;
         crypto_rng_ops rng;
     };
+
+    /* Numeric parameters accepted by this entry: static rows in library
+     * .rodata, valid for the lifetime of the process. param_count == 0 with a
+     * non-NULL table means the entry is modelled and takes no parameter. In
+     * 1.0 every one of the 62 registry entries has a table. */
+    const crypto_param_desc *param_table;
+    uint32_t param_count;
 } crypto_algorithm;
 
 /*

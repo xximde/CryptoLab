@@ -17,7 +17,8 @@
  * 8-aligned; the wrapper stores no pointer to them. Use-before-init and
  * illegal lifecycle transitions return CRYPTO_ERR_CONTEXT (in-band magic +
  * state flags). XOF discipline: all absorb calls must precede the first
- * squeeze; squeeze may then run arbitrarily long (tracked with a byte seek
+ * squeeze; squeeze may then run across any number of calls, bounded in total
+ * by CF_BLAKE3_XOF_MAX_OUTPUT (tracked with a byte seek
  * offset fed to blake3_hasher_finalize_seek).
  *
  * All functions return crypto_status values; see include/crypto.h.

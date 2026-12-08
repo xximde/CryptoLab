@@ -1,0 +1,33 @@
+{
+  "original": {
+    "count": 188,
+    "problems": []
+  },
+  "fixture_ordinary_baselines": {
+    "count": 188,
+    "problems": [
+      [
+        "violation",
+        "[p1-kernel-import-2026-11-26] src/kernels/mlkem1024/mlkem_native/mlkem_native.c: content differs from 1efa11b8312e (local 05b58a40283547b9eb43c4ca33035b2aa4020b38, baseline 8afc9173e24992577226a6be6bc30dbf15529b7c)"
+      ]
+    ]
+  },
+  "fixture_ancestor_exclusion": {
+    "count": 13,
+    "problem_count": 2,
+    "problems": [
+      [
+        "violation",
+        "[p1-kernel-import-2026-11-26] excludes every file it pins, so it is a vacuum: a baseline must watch at least one file itself"
+      ],
+      [
+        "violation",
+        "[p1-kernel-import-2026-11-26] excludes src/kernels: 175 of 189 file(s) under it are watched by no baseline (first: src/kernels/mldsa87/LICENSE); an exclusion cannot make a kernel unwatched"
+      ]
+    ],
+    "excludes": [
+      "src/kernels"
+    ]
+  },
+  "git_transport": "objects read from the real repository; working bytes from an isolated copy under %TEMP%; no kernel or manifest touched"
+}

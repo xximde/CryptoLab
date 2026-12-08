@@ -395,7 +395,10 @@ void cf_hacl_chacha20_ctx_clear(void *ctx);
 /* zeroizes the plaintext region as well, so a failed authentication never   */
 /* hands back usable bytes. Partially overlapping buffers are rejected;      */
 /* out == in is allowed (CRYPTO_CAP_INPLACE). Combined form: tag after the   */
-/* ciphertext.                                                               */
+/* ciphertext. The combined operations take a size_t *written length counter */
+/* that may be NULL, receives the payload length on success and 0 on any     */
+/* failure, and must not overlap any other buffer of the call (then          */
+/* CRYPTO_ERR_INVALID_ARG, pointer untouched).                               */
 /* ------------------------------------------------------------------------ */
 
 int cf_hacl_chacha20poly1305_encrypt_detached(

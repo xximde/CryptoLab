@@ -111,6 +111,15 @@ static const crypto_algorithm *alg(const char *name) {
     return a;
 }
 
+static int all_zero(const uint8_t *p, size_t n) {
+    size_t i;
+    for (i = 0u; i < n; i++) {
+        if (p[i] != 0u)
+            return 0;
+    }
+    return 1;
+}
+
 /* ------------------------------------------------------------------ blake2b */
 
 static const size_t b2_sizes[] = { 0u, 1u, 63u, 64u, 65u, 127u, 128u, 129u,
@@ -528,46 +537,53 @@ static void test_aead(void) {
             }
 
             /* Negative controls. Every one must authenticate-fail and must
-             * leave the plaintext output zeroized (documented contract). */
+             * leave the plaintext output zeroized (documented contract). Each
+             * branch is poisoned and swept on its own: the contract binds the
+             * call that failed, and one sweep at the end of the chain would
+             * only prove that the last path scrubbed. __LINE__ in the FAIL line
+             * says which branch leaked. */
             memset(out_b, 0, pt_len);
             if (pt_len > 0u) {
                 /* With no ciphertext bytes the operation reads nothing, so a
                  * flipped buffer byte outside the span is not a forgery. */
                 ref_b[0] ^= 0x01u;
+                memset(out_b, 0xA5, pt_len);
                 CHECK(x->decrypt_detached(out_b, ref_b, pt_len, tag_b, 16u, nonce,
                                           12u, aad, ad_len, key, 32u)
                       == CRYPTO_ERR_VERIFY, tag);
+                CHECK(all_zero(out_b, pt_len), tag);
                 ref_b[0] ^= 0x01u;
             }
             tag_b[0] ^= 0x80u;
+            memset(out_b, 0xA5, pt_len);
             CHECK(x->decrypt_detached(out_b, ref_b, pt_len, tag_b, 16u, nonce,
                                       12u, aad, ad_len, key, 32u)
                   == CRYPTO_ERR_VERIFY, tag);
+            CHECK(all_zero(out_b, pt_len), tag);
             tag_b[0] ^= 0x80u;
             if (ad_len > 0u) {
                 aad[ad_len - 1u] ^= 0x10u;
+                memset(out_b, 0xA5, pt_len);
                 CHECK(x->decrypt_detached(out_b, ref_b, pt_len, tag_b, 16u,
                                           nonce, 12u, aad, ad_len, key, 32u)
                       == CRYPTO_ERR_VERIFY, tag);
+                CHECK(all_zero(out_b, pt_len), tag);
                 aad[ad_len - 1u] ^= 0x10u;
             }
             nonce[11] ^= 0xffu;
+            memset(out_b, 0xA5, pt_len);
             CHECK(x->decrypt_detached(out_b, ref_b, pt_len, tag_b, 16u, nonce,
                                       12u, aad, ad_len, key, 32u)
                   == CRYPTO_ERR_VERIFY, tag);
+            CHECK(all_zero(out_b, pt_len), tag);
             nonce[11] ^= 0xffu;
             key[0] ^= 0x01u;
+            memset(out_b, 0xA5, pt_len);
             CHECK(x->decrypt_detached(out_b, ref_b, pt_len, tag_b, 16u, nonce,
                                       12u, aad, ad_len, key, 32u)
                   == CRYPTO_ERR_VERIFY, tag);
+            CHECK(all_zero(out_b, pt_len), tag);
             key[0] ^= 0x01u;
-            {
-                size_t z;
-                for (z = 0u; z < pt_len; z++)
-                    if (out_b[z] != 0u)
-                        break;
-                CHECK(z == pt_len, tag);
-            }
             /* In-place: decrypt over the ciphertext the caller already holds. */
             memcpy(ref_a, out_a, pt_len);
             memcpy(ref_a + pt_len, tag_a, 16u);

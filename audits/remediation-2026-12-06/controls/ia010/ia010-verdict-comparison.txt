@@ -1,0 +1,8 @@
+empty     HEAD  PREFLIGHT_OK     no problem raised
+empty     FIXED PREFLIGHT_FAIL=2 EMPTY COMPILE DATABASE; NO FRESHNESS EVIDENCE
+recorded  HEAD  PREFLIGHT_OK     no problem raised
+recorded  FIXED PREFLIGHT_OK     no problem raised
+ghost     HEAD  PREFLIGHT_OK     no problem raised
+ghost     FIXED PREFLIGHT_FAIL=2 UNATTRIBUTED BUILD RECORDS; NO FRESHNESS EVIDENCE
+nocmd     HEAD  PREFLIGHT_OK     no problem raised
+nocmd     FIXED PREFLIGHT_FAIL=2 UNATTRIBUTED BUILD RECORDS; NO FRESHNESS EVIDENCE

@@ -145,6 +145,7 @@ int cf_xxh32_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                                                                   CF_XXH_V32);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_XXH32_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_xxh32_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT; /* finalized: no more input */
     if (in_len == 0u) return CRYPTO_OK;
@@ -218,6 +219,7 @@ int cf_xxh64_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                                                                   CF_XXH_V64);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_XXH64_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_xxh64_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
     if (in_len == 0u) return CRYPTO_OK;
@@ -293,6 +295,7 @@ int cf_xxh3_64_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                               CF_XXH_MAGIC + CF_XXH_V364);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_XXH3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_xxh3_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
     if (in_len == 0u) return CRYPTO_OK;
@@ -375,6 +378,7 @@ int cf_xxh3_128_ctx_update(void *ctx, const uint8_t *in, size_t in_len) {
                               CF_XXH_MAGIC + CF_XXH_V3128);
     if (rc != CRYPTO_OK) return rc;
     if (cf_check_input(in, in_len) != 0) return CRYPTO_ERR_INVALID_ARG;
+    if (cf_spans_overlap(in, in_len, (const uint8_t *)ctx, CF_XXH3_CTX_SIZE)) return CRYPTO_ERR_INVALID_ARG;
     c = (struct cf_xxh3_ctx *)ctx;
     if (c->flags != 0u) return CRYPTO_ERR_CONTEXT;
     if (in_len == 0u) return CRYPTO_OK;

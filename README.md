@@ -77,7 +77,13 @@ supports additional primitive categories.
   RNG-error-propagation patch (contract-only change) and the P5.1/P5.2
   secret-scrubbing patches (volatile zeroization of temporary secret-derived
   stack buffers in kem.c and in the eight nested translation units; crypto
-  math untouched, differential test 65/65 after the patches). See
+  math untouched, differential test 65/65 after the patches). One
+  end-of-line qualification applies to ML-KEM: its 35 shipped files are
+  content-identical to mlkem-native `v2.0.0` but store CRLF where upstream
+  stores LF, inherited from the pinned extraction tree; the bytes stay as
+  they are by owner decision of 2026-12-08 (option B), so "byte-identical to
+  upstream" is exact for `mldsa87`, `sntrup1277` and `slh-dsa-sha2-256f` and
+  content-level for `mlkem1024`. See
   `EXTRACTION_MANIFEST.json` (original transfer), the per-kernel
   `LICENSE` files, `src/kernels/sntrup1277/RNG_ERROR_PATCH.json`,
   `src/kernels/sntrup1277/SECRET_SCRUB_PATCH.json` and
@@ -91,29 +97,72 @@ supports additional primitive categories.
 ```c
 typedef enum { CRYPTO_OK = 0, CRYPTO_ERR_INVALID_ARG = -1,
                CRYPTO_ERR_RANDOM = -2, CRYPTO_ERR_VERIFY = -3,
-               CRYPTO_ERR_INTERNAL = -4 } crypto_status;
+               CRYPTO_ERR_INTERNAL = -4, CRYPTO_ERR_OUTPUT_TOO_SMALL = -5,
+               CRYPTO_ERR_CONTEXT = -6, CRYPTO_ERR_MEMORY = -7,
+               CRYPTO_ERR_UNSUPPORTED = -8 } crypto_status;
 
 const crypto_algorithm *crypto_get_alg(const char *name);
 const crypto_algorithm *crypto_get_algorithms(size_t *count);
 ```
 
-`crypto_algorithm` carries `name`, `type` (KEM or SIGN), key sizes and an
-ops union:
+`crypto_algorithm` carries `name`, `type`, `public_key_size`,
+`secret_key_size`, a `type`-selected ops union and, in its tail,
+`param_table` / `param_count`:
 
 - KEM: `keygen(pk, sk)`, `encaps(ct, ss, pk)`, `decaps(ss, ct, sk)`,
   `ciphertext_size`, `shared_secret_size`.
 - Signature: `keygen(pk, sk)`, `sign(sig, msg, msglen, sk)`,
   `verify(sig, msg, msglen, pk)`, `signature_size`.
+- Foundation families: `hash`, `xof`, `mac`, `kdf`, `pbkdf`, `cipher`, `aead`,
+  `fast_hash`, `checksum`, `rng` -- twelve types in total, one ops struct per
+  descriptor.
 
 Status codes:
 
 | code | meaning |
 |------|---------|
 | `CRYPTO_OK` | success |
-| `CRYPTO_ERR_INVALID_ARG` | NULL or overlapping buffers |
+| `CRYPTO_ERR_INVALID_ARG` | NULL or overlapping buffers, a value outside the accepted window |
 | `CRYPTO_ERR_RANDOM` | the OS random source failed; outputs are zeroed |
-| `CRYPTO_ERR_VERIFY` | signature verification failed (signatures only) |
+| `CRYPTO_ERR_VERIFY` | signature or tag verification failed |
 | `CRYPTO_ERR_INTERNAL` | kernel-level invariant violation |
+| `CRYPTO_ERR_OUTPUT_TOO_SMALL` | a caller output buffer is shorter than the descriptor requires; nothing written |
+| `CRYPTO_ERR_CONTEXT` | the streaming context does not allow this operation (not initialised, already finalised, double finalised) |
+| `CRYPTO_ERR_MEMORY` | an imported upstream could not obtain memory; the documented OOM channel, never retried, never an abort |
+| `CRYPTO_ERR_UNSUPPORTED` | the operation is not provided (NULL function pointer in the descriptor) |
+
+### Parameter tables
+
+Every registry entry carries a static table of the numeric parameters it
+accepts, so a discrete set (an AEGIS tag of 16 or 32), a stepped range, an
+implementation cap (HKDF info <= 4096) and a value committed at context
+initialisation (a short BLAKE2b output) are data a caller reads instead of
+prose it has to trust. Reading the table is the discovery mechanism:
+
+```c
+const crypto_param_desc *t = crypto_get_alg("blake2b")->param_table;
+size_t n = crypto_get_alg("blake2b")->param_count;
+```
+
+A row names the parameter (`id`, closed dictionary `CRYPTO_PARAM_*`), the form
+of the accepted set (`shape` with `min`/`max`/`step`/`set`), when the value
+becomes immutable (`stage`: `AT_OPERATION` or `AT_INIT`), which operations take
+it (`modes`), whether it may be omitted (`flags`), and for a derived value the
+rule and its source (`rule`, `other_id`). The dictionaries are append-only
+within a major version and there is no caller extension; a row that is absent
+means the parameter is not modelled in 1.0, not that the algorithm rejects the
+value. Table invariants, and every declared bound against what the component
+actually accepts, are gated by `test_crypto` and by the bound sweep in
+`test_foundation_capabilities`.
+
+`ctx_init_ex(ctx, vals, count)` -- present in `crypto_hash_ops` and
+`crypto_mac_ops` -- is the only way to commit a parameter whose row is
+`AT_INIT`. `ctx_init(ctx)` is exactly `ctx_init_ex(ctx, NULL, 0)`, so defaults
+stay what the descriptor states. An unknown id, a row that is not `AT_INIT`, a
+duplicate id or a value outside the window returns `CRYPTO_ERR_INVALID_ARG` and
+leaves the context uninitialised. Where an entry has no parameter selectable at
+initialisation the slot is NULL; a keyed MAC has no `ctx_init_ex` in 1.0 because
+its initialiser already takes the key and the table has no channel for both.
 
 Semantics worth knowing:
 
@@ -155,11 +204,19 @@ Registered algorithms (always built, fixed set):
 | `sign_ml87` (ML-DSA-87)    | 2592 | 4896 | — | 4627 |
 | `slh-dsa-sha2-256f` (FIPS 205 SLH-DSA-256f, SHA2) | 64 | 128 | — | 49856 |
 
-With `CRYPTO_FOUNDATION=ON` the registry additionally exposes the Foundation
-identifiers, for 62 entries in total: the four post-quantum names above plus 58
-Foundation ones. `test_crypto` asserts that count exactly, so a name added or
-dropped fails the suite rather than passing unnoticed. The set built in this
-tree, by registry type:
+Which entries a build contains is a configuration decision, not a fixed set: by
+default the registry is the whole 62 entries above, and `CRYPTO_ENABLE_<FAMILY>`,
+`CRYPTO_ENABLE_<ALGORITHM>` and `CRYPTO_MINIMAL_BUILD` narrow it (see *Build
+options*). `test_crypto` asserts the configured count exactly and
+`test_composition` asserts that the shipped registry is exactly that
+composition, so an entry that appears or disappears without the configuration
+asking for it fails a suite rather than passing unnoticed. `test_abi` pins the
+descriptor layout itself -- `sizeof(crypto_algorithm)` is 208, `param_table`
+sits at 192 and `param_count` at 200, `ctx_init_ex` closes `crypto_hash_ops` and
+`crypto_mac_ops`, and every enumeration member and capability bit keeps its
+number -- so a reordered field fails the build on both compiler legs instead of
+shipping as a silent source-compatible, binary-breaking change. The set built in
+the default configuration of this tree, by registry type:
 
 | type | names |
 |------|-------|
@@ -217,9 +274,21 @@ identical to the pre-Foundation library.
 ## Build
 
 Requirements: CMake >= 3.24, a C17 compiler (GCC or Clang), Ninja or any
-other generator. Windows (MinGW-w64, UCRT) and Linux are targeted; only
-configurations actually exercised in this environment are listed under
-"Verified configurations" below.
+other generator.
+
+### Supported platforms (owner decision D3, 2026-12-08)
+
+The supported and promised platforms for this release are **Windows x86-64**
+(MinGW-w64, UCRT) and **Linux x86-64**. No claim is made for 32-bit Windows
+or Linux, or for any other architecture: those combinations are neither
+verified nor covered by the test matrix, and absence of a claim is not a
+statement that the code fails there. This is a policy about the verification
+surface, not about the code: nothing restricts the sources architecturally
+beyond what the contract already allows, the portable scalar backends remain
+the build product for every registry entry, and no artificial
+architecture-specific limitations are added. Only configurations actually
+exercised in this environment are listed under "Verified configurations"
+below.
 
 ```sh
 cmake -B build -G Ninja
@@ -228,12 +297,18 @@ ctest --test-dir build
 ```
 
 Artifacts: `build/static/libcryptolab.a` and `build/shared/cryptolab.dll`
-(Windows; on Linux `build/shared/libcryptolab.so.0.1.0` with
-`SOVERSION 0`, SONAME `libcryptolab.so.0`). The library name is
+(Windows; on Linux `build/shared/libcryptolab.so.1.0.0` with
+`SOVERSION 1`, SONAME `libcryptolab.so.1`). The library name is
 `cryptolab` — deliberately NOT `crypto`, which collides with OpenSSL's
 `libcrypto` on Debian. The public API symbols (`crypto_get_alg`,
 `crypto_get_algorithms`) and the public header (`crypto.h`) keep their
 names.
+
+Version: `1.0.0-rc.1` — release candidate of the frozen ABI v1.0.0
+(`project(cryptolab VERSION 1.0.0)` plus `CRYPTOLAB_RELEASE_CANDIDATE` in
+`CMakeLists.txt`; the SONAME major matches the `CRYPTOLAB_1.0` symbol version).
+The stable 1.0.0 is not declared until independent verification is closed, so
+`CRYPTOLAB_VERSION` is reported as `1.0.0-rc.1` at configure time.
 
 Install:
 
@@ -259,10 +334,35 @@ Options:
 | `CRYPTO_SANITIZE_ADDRESS` | OFF | `-fsanitize=address` (requires a toolchain with the ASan runtime) |
 | `CRYPTO_SANITIZE_UNDEFINED` | OFF | trap-mode UBSan (`-fsanitize=undefined -fsanitize-trap=undefined`); needs no runtime |
 | `CRYPTO_STACK_USAGE` | OFF | `-fstack-usage` + `stack_analysis` test reporting per-operation total stack use |
-| `CRYPTO_FOUNDATION` | OFF | build the Foundation layer (hash/XOF/MAC/KDF/PBKDF/cipher/AEAD/fast-hash/checksum/RNG) alongside the PQ kernels |
-| `CRYPTO_TEST_ORACLE_MONOCYPHER` | ON | link Monocypher into the test harness as an external differential oracle; never linked into the library, and inert (with a configure note) when `CRYPTO_FOUNDATION=OFF` because its suites drive Foundation registry entries (default flipped from OFF on 2026-12-06, owner decision 2) |
-| `CRYPTO_TEST_ORACLE_XZ_CRC64` | ON | link XZ's `crc64_small.c` into the test harness as the CRC-64/XZ differential oracle; never linked into the library, and inert (with a configure note) when `CRYPTO_FOUNDATION=OFF` |
+| `CRYPTO_ENABLE_<FAMILY>` | ON | one option per registry family: `KEM`, `SIGN`, `RNG`, `HASH`, `XOF`, `MAC`, `KDF`, `PBKDF`, `CIPHER`, `AEAD`, `FAST_HASH`, `CHECKSUM`. `OFF` removes every entry of that family from the registry and drops the wrappers, kernels and adapters that then serve nothing |
+| `CRYPTO_ENABLE_<ALGORITHM>` | unset (= ON) | one option per registry ID, the ID upper-cased with `-` written as `_` (`CRYPTO_ENABLE_SHA256`, `CRYPTO_ENABLE_SLH_DSA_SHA2_256F`). `OFF` removes that one entry. The C macro generated for the same ID carries an extra `ALG_` (`CRYPTO_ENABLE_ALG_SHA256`); the cache knob and the macro are different spellings |
+| `CRYPTO_MINIMAL_BUILD` | empty | semicolon list of exact registry IDs; when set it alone decides the registry, which is how a minimal build is expressed without 62 flags |
+| `CRYPTO_TEST_ORACLE_MONOCYPHER` | ON | link Monocypher into the test harness as an external differential oracle; never linked into the library, and inert (with a configure note) when the composition leaves out the entries its suites drive (default flipped from OFF on 2026-12-06, owner decision 2) |
+| `CRYPTO_TEST_ORACLE_XZ_CRC64` | ON | link XZ's `crc64_small.c` into the test harness as the CRC-64/XZ differential oracle; never linked into the library, and inert (with a configure note) when no `crc64-xz` entry is built |
 | `CRYPTO_TEST_ORACLE_LIBSODIUM_AEGIS` | ON | link libsodium's soft AEGIS-256 backend into the test harness as the AEGIS-256 differential oracle (owner decision RD-5); never linked into the library |
+
+The three levels are read together, and the rules are stated once in
+`cmake/CryptoComposition.cmake`: one record per registry ID with its family, its
+wrapper component and its kernel group. Everything else — which sources are
+compiled, which object targets reach the two libraries, which test suites are
+registered, which third-party notices are installed and the generated
+`crypto_composition.h` / `crypto_composition.json` that the C code and the gates
+read — is derived from that list, so no algorithm set is written down twice. An
+unknown `CRYPTO_ENABLE_*` name, an unknown or duplicated ID in
+`CRYPTO_MINIMAL_BUILD`, a knob that contradicts the minimal list or a family
+that is off while one of its algorithms is explicitly forced on is a CMake error,
+never a silent narrowing. So is the retired monolithic `CRYPTO_FOUNDATION` switch:
+it no longer exists, and ignoring one on the command line would give a build that
+does not match the intent behind it (`cmake -U CRYPTO_FOUNDATION -B <build-dir>`
+clears it out of a cache written before the change). The configure status line
+labels the result `full`, `partial` or `minimal`.
+
+What a configuration change never affects: the public header, the descriptor
+layout, the ABI, and the two exported symbols. A disabled entry is absent from
+`crypto_get_algorithms()` and `crypto_get_alg()` returns NULL for it.
+`src/random.c` — the entropy bridge the kernels and adapters call — is compiled
+in every configuration, including one with no `system-rng` entry, so switching
+the public RNG off cannot break internal entropy acquisition.
 
 `CMAKE_BUILD_TYPE` is left empty by default, which keeps the audited flag set
 (`-O0` for own code, `-O3`/`-O2` for the kernel targets) exactly as in the
@@ -284,9 +384,15 @@ bridge, the Foundation common/wrapper code and the test harness — is Apache-2.
 `THIRD_PARTY_NOTICES.md` lists, for each of them, the upstream project, the
 pinned revision, the license, the files taken and the local patches, and the
 original notices ship inside `src/kernels/*/LICENSE` and, for the Foundation
-layer, `src/foundation/upstream/*/`. A component that is planned but not yet
-imported is marked as such there, so the license position is settled before
-code lands.
+layer, `src/foundation/upstream/*/`. Where a conservative reading of an
+upstream grant requires more than the bundled file — dual-license texts, a
+record of a choice exercised, or a manifest of what an upstream license file
+says about files this repository does not ship — the additional text lives in
+CryptoLab's own `licenses/` addenda directory (see `licenses/README.md`), and
+only for the components the build actually links; imported trees are never
+edited to carry them. A component that is planned
+but not yet imported is marked as such in the notices, so the license
+position is settled before code lands.
 
 ## Architecture
 
@@ -347,11 +453,37 @@ re-run plan for the Debian harness); the re-audit itself is pending.
 
 Actually exercised in this environment; nothing else is claimed:
 
+Counts recorded before 2026-12-07 were measured with `CRYPTO_FOUNDATION=ON` /
+`OFF`, the monolithic switch the registry composition replaced. They are kept as
+the evidence they are; the composition matrix below re-measures the same trees
+under the family, algorithm and minimal-build options.
+
+- Registry composition and the installed CMake package (re-measured 2026-12-08):
+  36 freshly configured trees — the full 62-entry registry, each of the 12
+  families disabled in turn, each family alone, six single-algorithm `OFF`s and
+  five `CRYPTO_MINIMAL_BUILD` shapes — built and passed their suites with the
+  registry count read from each tree's own `crypto_composition.json`; 15
+  impossible configurations are refused at configure time by
+  `cmake/CryptoComposition.cmake`, and that catalogue now replays inside
+  `scripts/verify_matrix.sh`. The final matrix run is `MATRIX_OK`: eight
+  configurations green (`gcc-debug`, `clang-debug`, `gcc-release`,
+  `clang-release`, `clang-ubsan`, `clang-asan` at 51/51, `gcc-stack` 52/52,
+  `gcc-testrng` 53/53), the 15 refusals, and both ABI rows exporting exactly
+  `crypto_get_alg` and `crypto_get_algorithms`. The installed package resolves
+  from a consumer project in both flavours and reports the same registry as the
+  build (`check_package_config`, plus its fail-closed
+  `check_package_config_selftest`); the consumer is built with the compiler,
+  generator and C flags recorded in the tested tree's own cache, which is what
+  makes the clang and sanitizer configurations meaningful rather than accidental.
+  Evidence, limits and the owner decisions still open:
+  `audits/API-SDK-FINALIZATION-2026-12-08.md`.
+
 - GCC 16.2.0, default and Release builds (all three algorithms): 9/9
   (functional, threads, KAT/ACVP, provenance, no-alloc/globals/exports,
   infra negative controls). Those 9/9 counts are the PQ-only configurations;
-  with `-DCRYPTO_FOUNDATION=ON` the same builds run 23 tests (see the
-  Foundation matrix below).
+  with the Foundation-bearing composition the same builds run 23 tests (see
+  the Foundation matrix below; measured then with the switch the composition
+  replaced).
 - GCC 16.2.0, `CRYPTO_TEST_RNG=ON`: differential equivalence vs the P1
   FINAL-built objects, 65/65 digests (re-verified after the P5.1 scrub
   patch); RNG fault injection incl. every
@@ -378,7 +510,8 @@ Actually exercised in this environment; nothing else is claimed:
   LeakSanitizer does not exist on Windows. GCC ASan remains NOT verified —
   this MinGW build ships no ASan runtime.
 - Current state (re-measured 2026-12-06 after the D-5/D-8 refinement):
-  `build-found` (GCC, `CRYPTO_FOUNDATION=ON`, `CRYPTO_BUILD_TESTS=ON`) registers
+  `build-found` (GCC, full composition, `CRYPTO_BUILD_TESTS=ON`, configured
+  then with `CRYPTO_FOUNDATION=ON`) registers
   41 tests and all 41 pass. `check_portability` now reports 0 findings and
   `200 permitted kernel assembler region(s) across 8 kernel file(s)` over 139
   translation units, 32 permitted optimizer barriers and 109 library objects;
@@ -387,7 +520,7 @@ Actually exercised in this environment; nothing else is claimed:
   `build-m-clang-rel`, `build-m-ubsan` and `build-m-asan`; `build-off`
   (Foundation OFF) is 16/16; a fresh `CRYPTO_STACK_USAGE=ON` tree
   (`build-m-su2`) is 42/42 with `stack_analysis` passing. A fresh configure with
-  `CRYPTO_FOUNDATION=ON` yields `CRYPTO_TEST_ORACLE_MONOCYPHER:BOOL=ON`, so
+  the full composition yields `CRYPTO_TEST_ORACLE_MONOCYPHER:BOOL=ON`, so
   `test_oracle_monocypher` and `test_oracle_libsodium_xchacha` belong to the
   default suite; trees configured before the change keep their cached `OFF`
   until they are reconfigured. Full per-gate readings:
@@ -519,9 +652,11 @@ Actually exercised in this environment; nothing else is claimed:
   RFC 9106 reference vectors; the excluded rows and their reasons are in the
   header of `tests/foundation/test_oracle_monocypher.c` and in the manifest.
   Since 2026-12-06 (owner decision 2) the oracle is built by default whenever
-  `CRYPTO_FOUNDATION=ON`; `-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF` opts out, and a
-  Foundation-OFF configuration prints that the option has no effect and registers
-  no oracle test. A differential oracle for the remaining Foundation rows has not
+  the registry composition links the code it compares; since 2026-12-07 that is
+  the composition itself rather than a switch.
+  `-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF` opts out, and a composition without
+  those components prints that the option has no effect and registers no oracle
+  test. A differential oracle for the remaining Foundation rows has not
   been run.
   Re-verified 2026-12-05 with full configure→build→ctest cycles for the three
   configurations whose earlier records were contradictory or unattested: Clang
@@ -552,9 +687,9 @@ Actually exercised in this environment; nothing else is claimed:
   shipped words against upstream's word for word. The comparison is 130 checks:
   32 one-shot lengths, 18 streaming cut points on a 1 023-byte buffer, a
   byte-wise chain against one call, and the catalogue vectors. Enable with
-  `-DCRYPTO_FOUNDATION=ON -DCRYPTO_TEST_ORACLE_XZ_CRC64=ON`; with
-  `CRYPTO_FOUNDATION=OFF` the option has no subject, so CMake says so and turns
-  it off rather than failing the configure. No upstream XZ build system, header
+  `-DCRYPTO_TEST_ORACLE_XZ_CRC64=ON` in a composition that includes the
+  CHECKSUM family; in one that does not, the option has no subject, so CMake
+  says so and turns it off rather than failing the configure. No upstream XZ build system, header
   tree or infrastructure is imported: the single CryptoLab-authored shim
   `check.h` in that directory supplies the macros `crc64_small.c` expands, and
   `test_oracle_xz_crc64.c` declares the `lzma_crc64` prototype itself.

@@ -13,9 +13,12 @@
  * never keeps a pointer to them. Use-before-init and double-finalize return
  * CRYPTO_ERR_CONTEXT (detected through an in-band magic and a finalized
  * flag). Because BLAKE2 mixes the digest length into the IV, a shorter
- * digest must be requested at ctx init time (cf_blake2*_ctx_init_len);
- * the plain ctx_init uses the default length and ctx_finalize then requires
- * out_len to equal it. One-shot calls accept any length in [1, max].
+ * digest must be requested at ctx init time (cf_blake2*_ctx_init_len, or
+ * cf_blake2*_ctx_init_ex with the OUTPUT_SIZE parameter the registry table
+ * carries at AT_INIT); the plain ctx_init is that call with no values and
+ * ctx_finalize then requires out_len to equal it. One-shot calls accept any
+ * length in [1, max]. The keyed MAC has no parameterised init: its key is an
+ * argument of ctx_init, which ctx_init_ex cannot take.
  *
  * The keyed MAC treats the key as a secret: the wrapper drives the upstream
  * through a context it owns on its own stack and scrubs that context (and
@@ -28,6 +31,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#include "crypto.h"
 
 #define CF_BLAKE2B_OUT_MAX 64u   /* BLAKE2B_OUTBYTES  */
 #define CF_BLAKE2S_OUT_MAX 32u   /* BLAKE2S_OUTBYTES  */
@@ -48,6 +53,8 @@ int cf_blake2b_hash(uint8_t *out, size_t out_len,
 int cf_blake2b_ctx_init(void *ctx);
 /* Streaming with a digest shorter than 64 bytes; 1 <= out_len <= 64. */
 int cf_blake2b_ctx_init_len(void *ctx, size_t out_len);
+int cf_blake2b_ctx_init_ex(void *ctx, const crypto_param_value *vals,
+                           size_t count);
 int cf_blake2b_ctx_update(void *ctx, const uint8_t *in, size_t in_len);
 int cf_blake2b_ctx_finalize(void *ctx, uint8_t *out, size_t out_len);
 int cf_blake2b_ctx_reset(void *ctx);
@@ -60,6 +67,8 @@ int cf_blake2s_hash(uint8_t *out, size_t out_len,
                     const uint8_t *in, size_t in_len);
 int cf_blake2s_ctx_init(void *ctx);
 int cf_blake2s_ctx_init_len(void *ctx, size_t out_len);
+int cf_blake2s_ctx_init_ex(void *ctx, const crypto_param_value *vals,
+                           size_t count);
 int cf_blake2s_ctx_update(void *ctx, const uint8_t *in, size_t in_len);
 int cf_blake2s_ctx_finalize(void *ctx, uint8_t *out, size_t out_len);
 int cf_blake2s_ctx_reset(void *ctx);

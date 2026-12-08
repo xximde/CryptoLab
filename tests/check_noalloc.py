@@ -200,7 +200,7 @@ def elf_sections(data):
 def elf_undefined_symbols(data):
     """Return ("elf", set) of undefined GLOBAL/WEAK symbol names, or
     (None, None) for unrecognized/truncated data."""
-    _end, secs = elf_sections(data)
+    end, secs = elf_sections(data)
     if secs is None:
         return None, None
     ei_class = data[4]
@@ -221,12 +221,12 @@ def elf_undefined_symbols(data):
                 if sym_off + 24 > len(data):
                     return None, None
                 (st_name, st_info, _st_other, st_shndx, _st_value,
-                 _st_size) = struct.unpack_from("<IBBHQQ", data, sym_off)
+                 _st_size) = struct.unpack_from(end + "IBBHQQ", data, sym_off)
             else:
                 if sym_off + 16 > len(data):
                     return None, None
                 (st_name, _st_value, _st_size, st_info, _st_other,
-                 st_shndx) = struct.unpack_from("<IIIBBH", data, sym_off)
+                 st_shndx) = struct.unpack_from(end + "IIIBBH", data, sym_off)
             stt = st_info & 0xF
             if stt in (STT_SECTION, STT_FILE):
                 continue

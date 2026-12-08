@@ -1,0 +1,46 @@
+{
+  "config": "Clang ASan + trap UBSan, library freshly compiled, leak detection unsupported on Windows; production RNG",
+  "runtime": "F:\\System\\LLVM\\lib\\clang\\23\\lib\\windows\\clang_rt.asan_dynamic-x86_64.dll",
+  "results": [
+    {
+      "name": "main-san-configure",
+      "rc": 0,
+      "elapsed_seconds": 2.349
+    },
+    {
+      "name": "main-san-build",
+      "rc": 0,
+      "elapsed_seconds": 10.393
+    },
+    {
+      "name": "main_boundary_probe-san-compile",
+      "rc": 0,
+      "elapsed_seconds": 0.735
+    },
+    {
+      "name": "main_boundary_probe-san-run",
+      "rc": 0,
+      "elapsed_seconds": 0.542
+    },
+    {
+      "name": "main_kdf_block_probe-san-compile",
+      "rc": 0,
+      "elapsed_seconds": 0.85
+    },
+    {
+      "name": "main_kdf_block_probe-san-run",
+      "rc": 0,
+      "elapsed_seconds": 0.389
+    },
+    {
+      "name": "main_failure_alias-san-compile",
+      "rc": 0,
+      "elapsed_seconds": 0.5
+    },
+    {
+      "name": "main_failure_alias-san-run",
+      "rc": 0,
+      "elapsed_seconds": 0.166
+    }
+  ]
+}
