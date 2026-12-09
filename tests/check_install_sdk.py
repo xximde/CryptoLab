@@ -246,9 +246,11 @@ def main():
             checks += 1
             ok("doc dir: %s" % docdir)
 
-        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        for name, src_name in (("LICENSE", "LICENSE"),
+                               ("THIRD_PARTY_NOTICES.md",
+                                "licenses/THIRD_PARTY_NOTICES.md")):
             rel = "%s/%s" % (docdir, name)
-            src = os.path.join(ROOT, name)
+            src = os.path.join(ROOT, src_name)
             dst = os.path.join(prefix, rel)
             checks += 1
             if rel not in after:

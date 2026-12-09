@@ -1,7 +1,0 @@
-NOTE closure: src/foundation/upstream/libsodium/src/libsodium/crypto_onetimeauth/poly1305/onetimeauth_poly1305.c references sse2/poly1305_sse2.h, which is not in the imported tree; that branch cannot run - an active configuration would stop on the missing include, not select a vector path
-NOTE closure: src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/stream_chacha20.c references dolbeau/chacha20_dolbeau-avx2.h, which is not in the imported tree; that branch cannot run - an active configuration would stop on the missing include, not select a vector path
-NOTE closure: src/foundation/upstream/libsodium/src/libsodium/crypto_stream/chacha20/stream_chacha20.c references dolbeau/chacha20_dolbeau-ssse3.h, which is not in the imported tree; that branch cannot run - an active configuration would stop on the missing include, not select a vector path
-CLOSURE 3 hardware-named include(s) in imported sources: 3 absent from the tree (unreachable), 0 present
-NOTE 3 imported source(s) not part of this configuration (first: src/foundation/upstream/libcrc/crc32_table.c)
-NOTE 6 imported header(s) not reached by this configuration (first: src/foundation/upstream/hacl/Hacl_Spec.h)
-checked 114 translation unit(s) in the active configuration (382 project source file(s) reached), 32 permitted assembler barrier(s), 200 permitted kernel assembler region(s) across 8 kernel file(s), 114 library object(s), problems: 0

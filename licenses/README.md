@@ -13,8 +13,8 @@ Rules of this directory:
 - every text file is a verbatim license text; commentary lives in the
   `README.md` of the same subdirectory;
 - a subdirectory is added only when a conservative reading of an upstream
-  grant (owner decision D4, `audits/OWNER-DECISIONS-FINAL-2026-12-08.md`)
-  requires shipping more than the bundled file, or when the choice exercised
+  grant (owner decision D4) requires shipping more than the bundled file,
+  or when the choice exercised
   by CryptoLab must be recorded;
 - a record that describes a kernel or a component is shipped only when the
   build actually links it — the install rules and `tests/check_install_sdk.py`

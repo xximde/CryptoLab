@@ -51,6 +51,8 @@ and against the whole tree:
     done
     ctest --test-dir <build> -R check_kernel_integrity   # PASS = the notice is intact
 
-Related: `THIRD_PARTY_NOTICES.md` (sntrup1277 row),
-`audits/SNTRUP1277-PORTABILITY-FINDINGS-2026-12-06.md`,
-`audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md`.
+Related: `licenses/THIRD_PARTY_NOTICES.md` (sntrup1277 row). The sntrup1277
+portability findings (2026-12-06) and the kernel-provenance closure review
+(2026-12-08) are internal working records of this project and are not
+distributed with the repository; the reproducible evidence is the commands
+above and the gates they invoke.

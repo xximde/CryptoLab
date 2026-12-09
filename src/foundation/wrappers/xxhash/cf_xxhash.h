@@ -15,7 +15,7 @@
  * for integrity, and must not be trusted with secret inputs (a seed is a
  * public parameter, not a key). Their inputs are public by contract, so they
  * sit outside the constant-time rules -- see the class-N justification in
- * README.md and audits/FOUNDATION-GROUPS-2026-12-05.md.
+ * README.md and the Foundation grouping review of 2026-12-05 (internal working record).
  *
  * Seed widths: the API carries a uint64_t seed for every variant. XXH32's
  * own seed is 32 bits (PRIME32-based avalanche), so a seeded XXH32 call whose

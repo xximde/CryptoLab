@@ -162,16 +162,26 @@ def exe_of(build_dir):
 
 
 def links_shared(objdump, exe):
-    """True if the binary imports a cryptolab shared object."""
+    """True if the binary imports a cryptolab shared object.
+
+    ELF (GNU objdump): NEEDED libcryptolab.so.X
+    PE (MinGW/LLVM objdump): "dll" or "Name: ...cryptolab..."
+    """
     p = run([objdump, "-p", exe])
     if p.returncode != 0:
         fail("objdump -p on %s failed: %s" % (exe, p.stderr.strip()[:200]))
         return None
     for line in (p.stdout or "").splitlines():
         low = line.lower()
-        if "dll" in low and "cryptolab" in low:
+        if "cryptolab" not in low:
+            continue
+        if "needed" in low:
             return True
-        if "shared library" in low and "cryptolab" in low:
+        if "dll" in low:
+            return True
+        if "shared library" in low:
+            return True
+        if "name:" in low and ".dll" in low:
             return True
     return False
 

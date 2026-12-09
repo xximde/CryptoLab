@@ -145,7 +145,7 @@
       "evidence": [
         {
           "kind": "disassembly",
-          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "ref": "archived:remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
           "section": "2.1",
           "note": "lea 0x21(%r10/%r11) = info_len + 33 (tlen=32 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
         },
@@ -209,7 +209,7 @@
       "evidence": [
         {
           "kind": "disassembly",
-          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "ref": "archived:remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
           "section": "2.1",
           "note": "lea 0x31(%r10/%r11) = info_len + 49 (tlen=48 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
         },
@@ -273,7 +273,7 @@
       "evidence": [
         {
           "kind": "disassembly",
-          "ref": "audits/remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
+          "ref": "archived:remediation-2026-12-06/HKDF-STACK-INVESTIGATION.md",
           "section": "2.1",
           "note": "lea 0x41(%r10/%r11) = info_len + 65 (tlen=64 + 1), align 16, sub %rax,%rsp in Hacl_HKDF.c.obj (build-m-su, -O2); re-verified by objdump -dr 2026-12-08"
         },

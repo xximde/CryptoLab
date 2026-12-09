@@ -333,6 +333,11 @@ run_config() {
     PATH=$saved_path
     passed=$(grep -cE '^[[:space:]]*[0-9]+/[0-9]+[[:space:]]+Test.*Passed' "$cfglog/ctest.log")
     total=$(grep -cE '^[[:space:]]*[0-9]+/[0-9]+[[:space:]]+Test' "$cfglog/ctest.log")
+    if [ "$total" -eq 0 ]; then
+        log "$cfg: FAIL (CTest registered no tests: the composition or the build is broken)"
+        printf '%s\tFAIL\tzero-tests-registered\n' "$cfg" >>"$SUMMARY"
+        return 1
+    fi
     # ctest's own "The following tests FAILED:" block is the authoritative list,
     # and it is the only shape that also covers loader crashes: a test that dies
     # with an exit code rather than an assertion is reported there as
@@ -704,7 +709,8 @@ say ""
 if [ $overall -ne 0 ]; then
     say "MATRIX_FAIL  (see the rows above; failing tests are listed with their names)"
 elif [ -z "$(printf '%s' "$CONFIGS" | tr -d '[:space:]')" ]; then
-    say "MATRIX_OK  (no configuration selected: only the ABI/API pass ran)"
+    say "MATRIX_FAIL  (no configuration selected -- nothing was tested)"
+    overall=1
 else
     say "MATRIX_OK  (every selected configuration built, passed preflight and passed CTest)"
 fi

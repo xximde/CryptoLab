@@ -1,3 +1,0 @@
-public_equals_internal=0 public_equals_pure_empty_context=1
-public_self_verify=0 pure_self_verify=1 pure_verify_public_signature=1 public_verify_pure_signature=0
-public_verify_pure_signature_on_prefixed_message=-3

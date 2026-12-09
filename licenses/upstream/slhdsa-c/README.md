@@ -10,8 +10,8 @@ source/header files, the identifier:
 i.e. a triple license with the choice left to the recipient. The upstream
 bundle inside the kernel tree reproduces only the ISC text
 (`slhdsa-c/LICENSE`). The mismatch — tri-grant SPDX versus ISC-only bundled
-text — is recorded in
-`audits/remediation-2026-12-06/COMPONENT-LICENSE-MATRIX.md` §9.
+text — is recorded in the project's component license matrix §9 (internal review
+material, 2026-12-06).
 
 ## Position taken (owner decisions D4 and D5 discipline, 2026-12-08)
 

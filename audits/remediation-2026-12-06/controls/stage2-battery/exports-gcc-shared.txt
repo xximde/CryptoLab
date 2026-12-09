@@ -1,2 +1,0 @@
-crypto_get_alg
-crypto_get_algorithms

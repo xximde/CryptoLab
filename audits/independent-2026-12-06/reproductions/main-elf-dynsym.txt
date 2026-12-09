@@ -1,7 +1,0 @@
-
-Symbol table '.dynsym' contains 4 entries:
-   Num:    Value          Size Type    Bind   Vis      Ndx Name
-     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND 
-     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND malloc
-     2: 0000000000001370    16 FUNC    GLOBAL DEFAULT    7 crypto_get_alg
-     3: 0000000000001380    11 FUNC    GLOBAL DEFAULT    7 crypto_get_algorithms

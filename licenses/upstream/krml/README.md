@@ -8,8 +8,8 @@ and `krml/lowstar_endianness.h`) carries the two-line notice:
 
 The word "and" does not state whether this is a dual license (recipient
 choice) or a cumulative requirement; the HACL* repository does not resolve
-the reading in the files we import. The ambiguity is recorded in
-`audits/remediation-2026-12-06/COMPONENT-LICENSE-MATRIX.md` §9.
+the reading in the files we import. The ambiguity is recorded in the project's
+component license matrix §9 (internal review material, 2026-12-06).
 
 ## Position taken (owner decision D4, 2026-12-08)
 

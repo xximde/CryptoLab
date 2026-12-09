@@ -1,8 +1,0 @@
-IA-018 license-claim re-derivation from live files
-
-FOUNDATION_MANIFEST.json license: "MIT (the KaRaMeL-generated Hacl_*.c and Hacl_*.h carry the full MIT grant in their own header) AND Apache-2.0/MIT (the krml/internal runtime headers state 'Licensed under the Apache 2.0 and MIT Licenses'). LICENSE in this directory is the upstream Apache-2.0 text and grants no LLVM exception; nothing imported here carries an LLVM exception of any kind, so this import offers no exception-extended grant. Re-derived from the header bytes of every file in the files list on 2026-12-06 (remediation IA-018); the upstream headers were not edited."
-THIRD_PARTY_NOTICES.md: | HACL* | https://github.com/hacl-star/hacl-star | `f557259007db9933442dde10aa995c1b00bd3446` | MIT for the imported KaRaMeL C output (each `Hacl_*.c`
-Hacl_HKDF.c:1-3: /* MIT License / * / * Copyright (c) 2016-2022 INRIA, CMU and Microsoft Corporation
-LICENSE:1-3:                                  Apache License /                            Version 2.0, January 2004 /                         http://www.apache.org/licenses/
-
-stale 'LLVM-exception' claim still present in live metadata: no

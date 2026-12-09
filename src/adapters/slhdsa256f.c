@@ -16,8 +16,8 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
+#include "adapter_util.h"
 #include "adapters.h"
 #include "crypto.h"
 #include "sizes.h"
@@ -33,32 +33,15 @@ static int crypto_slh256f_rbg(uint8_t *out, size_t n) {
     return crypto_randombytes(out, n);
 }
 
-static int spans_overlap(const uint8_t *a, size_t alen, const uint8_t *b,
-                         size_t blen) {
-    /* Same uintptr_t form as the other adapters: pointer relational
-     * comparison across unrelated objects is undefined (C17 6.5.8p5). */
-    uintptr_t x, y;
-    if (a == NULL || b == NULL) return 0;
-    x = (uintptr_t) a;
-    y = (uintptr_t) b;
-    return x < y ? (y - x) < alen : (x - y) < blen;
-}
-
-static void zero_all(uint8_t *p, size_t n) {
-    volatile uint8_t *v = (volatile uint8_t *)p;
-    size_t i;
-    for (i = 0; i < n; i++) v[i] = 0;
-}
-
 int crypto_slh256f_keygen(uint8_t *pk, uint8_t *sk) {
     if (pk == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(pk, CRYPTO_SLH256F_PK, sk, CRYPTO_SLH256F_SK))
+    if (ad_spans_overlap(pk, CRYPTO_SLH256F_PK, sk, CRYPTO_SLH256F_SK))
         return CRYPTO_ERR_INVALID_ARG;
     /* Failure is an RNG failure only: the kernel returns -1 when the RBG
      * reports an error, and zeroizes sk itself before returning. */
     if (slh_keygen(sk, pk, crypto_slh256f_rbg, crypto_slh256f_prm) != 0) {
-        zero_all(pk, CRYPTO_SLH256F_PK);
-        zero_all(sk, CRYPTO_SLH256F_SK);
+        ad_zero_all(pk, CRYPTO_SLH256F_PK);
+        ad_zero_all(sk, CRYPTO_SLH256F_SK);
         return CRYPTO_ERR_RANDOM;
     }
     return CRYPTO_OK;
@@ -69,9 +52,9 @@ int crypto_slh256f_sign(uint8_t *sig, const uint8_t *msg,
     size_t written;
     if (sig == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (msg == NULL && msglen != 0) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(sig, CRYPTO_SLH256F_SIG, msg, msglen))
+    if (ad_spans_overlap(sig, CRYPTO_SLH256F_SIG, msg, msglen))
         return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(sig, CRYPTO_SLH256F_SIG, sk, CRYPTO_SLH256F_SK))
+    if (ad_spans_overlap(sig, CRYPTO_SLH256F_SIG, sk, CRYPTO_SLH256F_SK))
         return CRYPTO_ERR_INVALID_ARG;
     /* Pure FIPS 205 signing with an empty context (OQ-1): the kernel applies
      * the 0x00 domain separator and derives R from SK.prf (deterministic), so
@@ -81,7 +64,7 @@ int crypto_slh256f_sign(uint8_t *sig, const uint8_t *msg,
      * owns the zeroization of any partially written output. */
     written = slh_sign(sig, msg, msglen, NULL, 0, sk, NULL, crypto_slh256f_prm);
     if (written != CRYPTO_SLH256F_SIG) {
-        zero_all(sig, CRYPTO_SLH256F_SIG);
+        ad_zero_all(sig, CRYPTO_SLH256F_SIG);
         return CRYPTO_ERR_INTERNAL;
     }
     return CRYPTO_OK;

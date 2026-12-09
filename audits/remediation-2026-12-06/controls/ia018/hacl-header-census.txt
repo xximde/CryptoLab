@@ -1,7 +1,0 @@
-# IA-018 census of the 37 files recorded by src/foundation/upstream/hacl/FOUNDATION_MANIFEST.json
-# (derived by reading the header block of each file, no upstream byte changed):
-#   25 files: Hacl_*.c/.h, Hacl_Spec.h, Hacl_Streaming_Types.h etc. - full MIT grant text
-#   10 files: krml/internal/*.h - 'Licensed under the Apache 2.0 and MIT Licenses'
-#    1 file: LICENSE - Apache-2.0 text, no LLVM exception anywhere in the component
-# 'grep -rli llvm src/foundation/upstream/hacl' before the fix matched only
-# FOUNDATION_MANIFEST.json, i.e. the claim itself.

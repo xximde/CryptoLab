@@ -648,7 +648,7 @@ static const crypto_algorithm crypto_registry[] = {
 #if CRYPTO_ENABLE_ALG_SLH_DSA_SHA2_256F
     {
         /* Owner decision RD-10 of 2026-12-06: integrated, and the constant-time
-         * audit stays conditional (audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md),
+         * audit stays conditional (the SLH-DSA-SHA2-256f integration review of 2026-12-06, an internal working record),
          * so this entry is INTEGRATED and not VERIFIED. */
         .name = "slh-dsa-sha2-256f",
         .type = CRYPTO_ALG_SIGN,

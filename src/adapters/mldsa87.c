@@ -10,8 +10,8 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
+#include "adapter_util.h"
 #include "adapters.h"
 #include "crypto.h"
 #include "sizes.h"
@@ -32,36 +32,15 @@ static crypto_status map_mldsa(int rc, int verify_context) {
     return CRYPTO_ERR_INTERNAL;
 }
 
-static int spans_overlap(const uint8_t *a, size_t alen, const uint8_t *b,
-                         size_t blen) {
-    /* Pointer relational comparison and pointer subtraction are formally
-     * undefined in C for objects this comparison does not stay within
-     * (C17 6.5.8p5, 6.5.6p7); compare integer addresses instead. The
-     * uintptr_t difference of two valid object addresses cannot overflow.
-     * A zero-length span never overlaps anything (msg == NULL && msglen == 0
-     * is the documented empty-message form). */
-    uintptr_t x, y;
-    if (a == NULL || b == NULL) return 0;
-    x = (uintptr_t) a;
-    y = (uintptr_t) b;
-    return x < y ? (y - x) < alen : (x - y) < blen;
-}
-
-static void zero_all(uint8_t *p, size_t n) {
-    volatile uint8_t *v = (volatile uint8_t *)p;
-    size_t i;
-    for (i = 0; i < n; i++) v[i] = 0;
-}
-
 int crypto_mldsa87_keygen(uint8_t *pk, uint8_t *sk) {
     crypto_status st;
     if (pk == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(pk, CRYPTO_ML87_PK, sk, CRYPTO_ML87_SK))
+    if (ad_spans_overlap(pk, CRYPTO_ML87_PK, sk, CRYPTO_ML87_SK))
         return CRYPTO_ERR_INVALID_ARG;
     st = map_mldsa(mld_keypair(pk, sk), 0);
     if (st != CRYPTO_OK) {
-        zero_all(pk, CRYPTO_ML87_PK);
-        zero_all(sk, CRYPTO_ML87_SK);
+        ad_zero_all(pk, CRYPTO_ML87_PK);
+        ad_zero_all(sk, CRYPTO_ML87_SK);
     }
     return st;
 }
@@ -71,15 +50,15 @@ int crypto_mldsa87_sign(uint8_t *sig, const uint8_t *msg,
     crypto_status st;
     if (sig == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
     if (msg == NULL && msglen != 0) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(sig, CRYPTO_ML87_SIG, msg, msglen))
+    if (ad_spans_overlap(sig, CRYPTO_ML87_SIG, msg, msglen))
         return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(sig, CRYPTO_ML87_SIG, sk, CRYPTO_ML87_SK))
+    if (ad_spans_overlap(sig, CRYPTO_ML87_SIG, sk, CRYPTO_ML87_SK))
         return CRYPTO_ERR_INVALID_ARG;
     /* msg == NULL && msglen == 0 is the documented empty-message form. The
      * kernel never dereferences the message pointer when mlen == 0, so the
      * NULL passes straight through. */
     st = map_mldsa(mld_signature(sig, msg, msglen, NULL, 0, sk), 0);
-    if (st != CRYPTO_OK) zero_all(sig, CRYPTO_ML87_SIG);
+    if (st != CRYPTO_OK) ad_zero_all(sig, CRYPTO_ML87_SIG);
     return st;
 }
 

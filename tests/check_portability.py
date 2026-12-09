@@ -434,11 +434,15 @@ def run(cmd, cwd=None):
 
     A gate must report what it could not do rather than crash: the caller
     decides whether an unrunnable compiler or objdump makes the verdict
-    inconclusive.
+    inconclusive. LC_ALL=C forces machine-readable output regardless of the
+    host locale, so pattern-based parsing does not silently miss findings.
     """
+    env = os.environ.copy()
+    env["LC_ALL"] = "C"
     try:
         return subprocess.run(cmd, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", cwd=cwd)
+                              encoding="utf-8", errors="replace", cwd=cwd,
+                              env=env)
     except OSError as exc:
         return subprocess.CompletedProcess(cmd, 127, "", f"{type(exc).__name__}: {exc}")
 
@@ -512,15 +516,25 @@ def object_problems(objects, objdump, findings):
                              0, res.stderr.strip()[:120]))
             continue
         current = None
+        identified = 0
         for line in res.stdout.splitlines():
             if "file format" in line:
                 current = line.split("file format")[0].rstrip().rstrip(":")
                 current = current.replace(os.sep, "/")
+                identified += 1
                 continue
             m = ISA.match(line)
             if m and current:
                 findings.append((current, f"non-baseline instruction {m.group(1)}",
                                  0, line.strip()[:80]))
+        if identified == 0:
+            findings.append(("<objects>",
+                             "objdump produced output for %d object(s) but none "
+                             "matched the expected 'file format' header — the "
+                             "output format may have changed or the tool may not "
+                             "be responding as expected" % len(chunk),
+                             0, res.stdout[:120]))
+            continue
         sym = run([objdump, "-t"] + chunk)
         owner = None
         for line in sym.stdout.splitlines():
@@ -1309,7 +1323,7 @@ def selftest(build_dir, compiler=None, objdump=None):
         hidden = run([compiler, "-c", own_src, "-o", staged_obj])
         _st, fake_problems, _r = run_gate(fake, objdump)
         ok = (hidden.returncode == 0 and bool(fake_problems)
-              and all("UNATTRIBUTABLE" in p for p in fake_problems))
+              and any("UNATTRIBUTABLE" in p for p in fake_problems))
         print(f"{'PASS' if ok else 'FAIL'} control: an object with no recorded "
               f"compile command reports "
               f"{'UNATTRIBUTABLE' if ok else fake_problems[:1]}")

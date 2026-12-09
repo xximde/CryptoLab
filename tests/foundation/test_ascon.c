@@ -285,12 +285,24 @@ static void test_args(void) {
                                            16, kAd, 0, kKey, 16);
     CHECK(rc == CRYPTO_ERR_OUTPUT_TOO_SMALL, "decrypt too small rejected");
 
-    /* length arithmetic: pt_len + tag must not wrap into a valid request */
+    /* length arithmetic: pt_len + tag must not wrap into a valid request.
+     * written is NULL here because SIZE_MAX makes the input span overlap the
+     * counter's own address, which the alias guard catches before the overflow
+     * check (correct per contract: the pointer is left untouched). Passing NULL
+     * isolates the pure overflow arithmetic. */
+    rc = cf_ascon_aead128_encrypt_combined(out, sizeof out, NULL, kPt,
+                                           SIZE_MAX, kNonce, 16, kAd, 0, kKey, 16);
+    CHECK(rc == CRYPTO_ERR_INVALID_ARG,
+          "encrypt length overflow rejected");
+
+    /* counter alias: a span that overlaps written must refuse without
+     * zeroing the caller's counter (the contract promises the pointer is left
+     * untouched for an aliased counter). */
     written = 0xDEAD;
     rc = cf_ascon_aead128_encrypt_combined(out, sizeof out, &written, kPt,
                                            SIZE_MAX, kNonce, 16, kAd, 0, kKey, 16);
-    CHECK(rc == CRYPTO_ERR_INVALID_ARG && written == 0,
-          "encrypt length overflow rejected");
+    CHECK(rc == CRYPTO_ERR_INVALID_ARG && written == 0xDEAD,
+          "encrypt counter alias preserved");
 }
 
 /*

@@ -2,16 +2,17 @@
  * crypto -- thin production wrapper over audited cryptographic kernels.
  *
  * The library is a general-purpose minimalist cryptographic library. It
- * integrates three post-quantum kernels plus the Foundation layer (hashes,
+ * integrates four post-quantum kernels plus the Foundation layer (hashes,
  * XOFs, MACs, KDFs, symmetric ciphers, AEAD, non-cryptographic hashes,
  * checksums and the system RNG) in one static registry.
  *
- * Algorithms (fixed set, no configurability):
+ * Algorithms (configurable via CRYPTO_MINIMAL_BUILD; the full set):
  *   - ML-KEM-1024        (mlkem-native portable reference)
  *   - sntrup1277         (libntruprime portable reference; P2.1
  *                         RNG-error-propagation kernel patch, see
  *                         src/kernels/sntrup1277/RNG_ERROR_PATCH.json)
  *   - ML-DSA-87          (mldsa-native portable reference; APPROVED_WITH_LIMITATIONS)
+ *   - SLH-DSA-SHA2-256f  (slhdsa-c portable reference, pure FIPS 205)
  *
  * Guarantees:
  *   - C17, no threads, no mutable global state, no hidden contexts, no

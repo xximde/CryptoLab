@@ -1,3 +1,0 @@
-# verify_foundation.py после добавления правила, до правки метаданных (rc=1)
-FOUNDATION_PROBLEM hacl: LICENSE CLAIM UNSUPPORTED: the license field asserts 'WITH LLVM-exception' but the imported bytes never state llvm, exception; the grant is described, not evidenced
-checked 13 foundation components, 170 pinned files (24 locally patched), problems: 1, d-8 text notes: 17

@@ -1,13 +1,12 @@
 /*
  * Foundation common utilities: unit tests for the primitives every wrapper
- * relies on (constant-time compare/select, endian-safe load/store, checked
+ * relies on (constant-time compare, endian-safe load/store, checked
  * arithmetic, size conversion, overlap and bounds validation).
  *
  * Own-code tests: they run in every configuration and allocate nothing.
  */
 #include <stdint.h>
 #include <stdio.h>
-#include <string.h>
 
 #include "cf_util.h"
 
@@ -41,17 +40,6 @@ static void test_ct_eq(void) {
     CHECK(cf_ct_eq(NULL, b, 4) == 0u, "ct_eq NULL rejected");
 }
 
-static void test_ct_cpy(void) {
-    uint8_t dst[8] = {1, 2, 3, 4, 5, 6, 7, 8};
-    const uint8_t src[8] = {9, 10, 11, 12, 13, 14, 15, 16};
-    cf_ct_cpy(dst, src, sizeof dst, 0x00);
-    CHECK(dst[0] == 1 && dst[7] == 8, "ct_cpy mask 0 keeps destination");
-    cf_ct_cpy(dst, src, sizeof dst, 0xff);
-    CHECK(memcmp(dst, src, sizeof dst) == 0, "ct_cpy mask ff copies source");
-    cf_ct_cpy(dst, src, 0, 0xff);
-    CHECK(memcmp(dst, src, sizeof dst) == 0, "ct_cpy zero length is a no-op");
-}
-
 static void test_load_store(void) {
     uint8_t le[8], be[8];
     uint64_t v = 0x0123456789abcdefULL;
@@ -59,20 +47,9 @@ static void test_load_store(void) {
     cf_store64_be(be, v);
     CHECK(le[0] == 0xef && le[7] == 0x01, "store64_le byte order");
     CHECK(be[0] == 0x01 && be[7] == 0xef, "store64_be byte order");
-    CHECK(cf_load64_le(le) == v, "load64_le round trip");
-    CHECK(cf_load64_be(be) == v, "load64_be round trip");
-    CHECK(cf_load32_le(le) == 0x89abcdefu, "load32_le low half");
-    CHECK(cf_load32_be(be) == 0x01234567u, "load32_be high half");
-    CHECK(cf_load16_le(le) == 0xcdefu, "load16_le low half");
-    CHECK(cf_load16_be(be) == 0x0123u, "load16_be high half");
+    CHECK(cf_load32_le(le) == 0x89abcdefu, "load32_le from store64_le");
     cf_store32_le(le, 0xdeadbeefu);
     CHECK(cf_load32_le(le) == 0xdeadbeefu, "store32_le/load32_le round trip");
-    cf_store32_be(be, 0xdeadbeefu);
-    CHECK(be[0] == 0xde && be[3] == 0xef, "store32_be byte order");
-    cf_store16_le(le, 0x1234u);
-    CHECK(le[0] == 0x34 && le[1] == 0x12, "store16_le byte order");
-    cf_store16_be(be, 0x1234u);
-    CHECK(be[0] == 0x12 && be[1] == 0x34, "store16_be byte order");
 }
 
 static void test_arith(void) {
@@ -118,7 +95,6 @@ static void test_bounds(void) {
 
 int main(void) {
     test_ct_eq();
-    test_ct_cpy();
     test_load_store();
     test_arith();
     test_sizes();

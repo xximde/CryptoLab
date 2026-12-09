@@ -1677,10 +1677,10 @@
       "commit_verification": "git ls-remote --tags on 2026-12-07T18:12Z resolves refs/tags/v2.0.0 to this commit",
       "license": "recipient's choice MIT OR ISC OR Apache-2.0; per-file SPDX Apache-2.0 OR ISC OR MIT",
       "local_modifications": "none",
-      "line_endings": "CRLF in all 35 shipped files where upstream v2.0.0 stores LF; content identical, no cryptographic byte differs. Inherited from this manifest's own source tree (FINAL/ml-kem-1024 is CRLF too), so sha256_final and sha256_production both describe the CRLF bytes. Owner decision 2026-12-08 (option B): bytes kept, claim qualified -- content-identical to upstream v2.0.0, not byte-identical in end-of-line representation. See audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md section 4.",
+      "line_endings": "CRLF in all 35 shipped files where upstream v2.0.0 stores LF; content identical, no cryptographic byte differs. Inherited from this manifest's own source tree (FINAL/ml-kem-1024 is CRLF too), so sha256_final and sha256_production both describe the CRLF bytes. Owner decision 2026-12-08 (option B): bytes kept, claim qualified -- content-identical to upstream v2.0.0, not byte-identical in end-of-line representation. See the kernel-provenance closure review of 2026-12-08 §4 (internal working record, not distributed with this repository).",
       "excluded_upstream_paths": "mlkem/README.md, mlkem/mlkem_native_asm.S, mlkem/src/native/, mlkem/src/fips202/native/ -- excluded by the official monolithic-example composition; no native backend is enabled",
       "verified_utc": "2026-12-07T18:12:00Z",
-      "verification": "audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md section 3; reproducible with audits/kernel-provenance-2026-12-08/verify_provenance.py: 0 exact, 35 content-identical after CRLF->LF, 0 unaccounted"
+      "verification": "the kernel-provenance closure review of 2026-12-08 §3 (internal working record, not distributed with this repository); reproducible with that review's provenance verification script: 0 exact, 35 content-identical after CRLF->LF, 0 unaccounted"
     },
     "mldsa87": {
       "upstream": "https://github.com/pq-code-package/mldsa-native",
@@ -1692,7 +1692,7 @@
       "local_modifications": "none",
       "composition": "upstream examples/basic/mldsa_native layout, as recorded in the source tree's UPSTREAM.md; SECURITY_CLASSIFICATION.md in this directory is CryptoLab's own classification document, not an upstream file",
       "verified_utc": "2026-12-07T18:12:00Z",
-      "verification": "audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md section 3; verify_provenance.py: 35 exact of 36 shipped, 0 eol-only, 1 own document, 0 unaccounted"
+      "verification": "the kernel-provenance closure review of 2026-12-08 §3 (internal working record, not distributed with this repository); that review's provenance script reports: 35 exact of 36 shipped, 0 eol-only, 1 own document, 0 unaccounted"
     },
     "sntrup1277": {
       "upstream": "https://libntruprime.cr.yp.to/libntruprime-20260717.tar.gz",
@@ -1707,19 +1707,19 @@
       "local_modifications": "9 files, each named by RNG_ERROR_PATCH.json, SECRET_SCRUB_PATCH.json or EXTENDED_SCRUB_PATCH.json; no other file differs from upstream without a manifest entry",
       "generated_upstream_files": "26 headers under src-libntruprime/c0/, produced by upstream's own autogen tooling on the extraction host; the archive contains no C0/ files, so these bytes have no upstream twin",
       "verified_utc": "2026-12-07T18:12:00Z",
-      "verification": "audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md section 3; verify_provenance.py: 37 exact, 0 eol-only, 67 recorded derived/patched, 0 unaccounted"
+      "verification": "the kernel-provenance closure review of 2026-12-08 §3 (internal working record, not distributed with this repository); that review's provenance script reports: 37 exact, 0 eol-only, 67 recorded derived/patched, 0 unaccounted"
     },
     "slh-dsa-sha2-256f": {
       "upstream": "https://github.com/pq-code-package/slhdsa-c",
       "commit": "dbfe42e6b0268ba31d568166550ee5bffa3be67d",
       "license": "Apache-2.0 OR ISC OR MIT",
       "local_modifications": "none",
-      "audited": "constant-time campaign run-20261204-194050; see audits/SLH-DSA-SHA2-256F-INTEGRATION-2026-12-06.md for the verdict and its limits",
+      "audited": "constant-time campaign run-20261204-194050; see the SLH-DSA-SHA2-256f integration review of 2026-12-06 for the verdict and its limits",
       "recorded_utc": "2026-12-06T00:00:00Z",
       "verified_utc": "2026-12-07T18:40:00Z",
-      "verification": "re-checked as the control of audits/kernel-provenance-2026-12-08/verify_provenance.py: 13 exact of 13 shipped, 0 eol-only, 0 unaccounted; the commit is on no ref and was fetched by id"
+      "verification": "re-checked as the control of the kernel-provenance closure review's provenance script (internal working record, 2026-12-08): 13 exact of 13 shipped, 0 eol-only, 0 unaccounted; the commit is on no ref and was fetched by id"
     }
   },
   "updated_utc": "2026-12-07T19:55:00Z",
-  "provenance_note": "Upstream provenance is recorded for all four PQ kernels. Before 2026-12-08 only slh-dsa-sha2-256f carried a pin and the byte-identity of the other three rested on the extraction chain; that claim is now checked against the upstream trees themselves. The one deviation it found -- ML-KEM storing CRLF where upstream v2.0.0 stores LF -- is closed by owner decision 2026-12-08 (option B): the shipped bytes are left exactly as they are and the wording is qualified instead, so mlkem1024 is recorded as content-identical to upstream v2.0.0 with a line-ending deviation, while 'byte-identical to upstream' stands unqualified for mldsa87, sntrup1277 and slh-dsa-sha2-256f. No manifest schema change, no gate change and no integrity-baseline move follow from this. Evidence: audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md."
+  "provenance_note": "Upstream provenance is recorded for all four PQ kernels. Before 2026-12-08 only slh-dsa-sha2-256f carried a pin and the byte-identity of the other three rested on the extraction chain; that claim is now checked against the upstream trees themselves. The one deviation it found -- ML-KEM storing CRLF where upstream v2.0.0 stores LF -- is closed by owner decision 2026-12-08 (option B): the shipped bytes are left exactly as they are and the wording is qualified instead, so mlkem1024 is recorded as content-identical to upstream v2.0.0 with a line-ending deviation, while 'byte-identical to upstream' stands unqualified for mldsa87, sntrup1277 and slh-dsa-sha2-256f. No manifest schema change, no gate change and no integrity-baseline move follow from this. Evidence: the kernel-provenance closure review of 2026-12-08 (internal working record, not distributed with this repository)."
 }

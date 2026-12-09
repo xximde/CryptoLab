@@ -1,8 +1,0 @@
-CMake Error at CMakeLists.txt:47 (message):
-  CRYPTO_TEST_RNG=ON requires CRYPTO_BUILD_TESTS=ON: the test hooks make the
-  RNG stream deterministic, so an archive built without the test suite cannot
-  be distinguished from a production library by name.  Turn CRYPTO_TEST_RNG
-  off, or build the tests that use it.
-
-
--- Configuring incomplete, errors occurred!

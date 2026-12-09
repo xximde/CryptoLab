@@ -15,8 +15,8 @@
  */
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
 
+#include "adapter_util.h"
 #include "adapters.h"
 #include "crypto.h"
 #include "sizes.h"
@@ -28,34 +28,15 @@ int crypto_sntrup_randombytes(unsigned char *out, unsigned long long n) {
     return 0;
 }
 
-static int spans_overlap(const uint8_t *a, size_t alen, const uint8_t *b,
-                         size_t blen) {
-    /* Pointer relational comparison and pointer subtraction are formally
-     * undefined in C for objects this comparison does not stay within
-     * (C17 6.5.8p5, 6.5.6p7); compare integer addresses instead. The
-     * uintptr_t difference of two valid object addresses cannot overflow. */
-    uintptr_t x, y;
-    if (a == NULL || b == NULL) return 0;
-    x = (uintptr_t) a;
-    y = (uintptr_t) b;
-    return x < y ? (y - x) < alen : (x - y) < blen;
-}
-
-static void zero_all(uint8_t *p, size_t n) {
-    volatile uint8_t *v = (volatile uint8_t *)p;
-    size_t i;
-    for (i = 0; i < n; i++) v[i] = 0;
-}
-
 int crypto_sntrup1277_keygen(uint8_t *pk, uint8_t *sk) {
     int rc;
     if (pk == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(pk, CRYPTO_SNTRUP_PK, sk, CRYPTO_SNTRUP_SK))
+    if (ad_spans_overlap(pk, CRYPTO_SNTRUP_PK, sk, CRYPTO_SNTRUP_SK))
         return CRYPTO_ERR_INVALID_ARG;
     rc = crypto_kem_sntrup1277_ref_keypair(pk, sk);
     if (rc != 0) {
-        zero_all(pk, CRYPTO_SNTRUP_PK);
-        zero_all(sk, CRYPTO_SNTRUP_SK);
+        ad_zero_all(pk, CRYPTO_SNTRUP_PK);
+        ad_zero_all(sk, CRYPTO_SNTRUP_SK);
         return CRYPTO_ERR_RANDOM;
     }
     return CRYPTO_OK;
@@ -65,14 +46,14 @@ int crypto_sntrup1277_encaps(uint8_t *ct, uint8_t *ss,
                              const uint8_t *pk) {
     int rc;
     if (ct == NULL || ss == NULL || pk == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(ct, CRYPTO_SNTRUP_CT, ss, CRYPTO_SNTRUP_SS) ||
-        spans_overlap(ct, CRYPTO_SNTRUP_CT, pk, CRYPTO_SNTRUP_PK) ||
-        spans_overlap(ss, CRYPTO_SNTRUP_SS, pk, CRYPTO_SNTRUP_PK))
+    if (ad_spans_overlap(ct, CRYPTO_SNTRUP_CT, ss, CRYPTO_SNTRUP_SS) ||
+        ad_spans_overlap(ct, CRYPTO_SNTRUP_CT, pk, CRYPTO_SNTRUP_PK) ||
+        ad_spans_overlap(ss, CRYPTO_SNTRUP_SS, pk, CRYPTO_SNTRUP_PK))
         return CRYPTO_ERR_INVALID_ARG;
     rc = crypto_kem_sntrup1277_ref_enc(ct, ss, pk);
     if (rc != 0) {
-        zero_all(ct, CRYPTO_SNTRUP_CT);
-        zero_all(ss, CRYPTO_SNTRUP_SS);
+        ad_zero_all(ct, CRYPTO_SNTRUP_CT);
+        ad_zero_all(ss, CRYPTO_SNTRUP_SS);
         return CRYPTO_ERR_RANDOM;
     }
     return CRYPTO_OK;
@@ -81,8 +62,8 @@ int crypto_sntrup1277_encaps(uint8_t *ct, uint8_t *ss,
 int crypto_sntrup1277_decaps(uint8_t *ss, const uint8_t *ct,
                              const uint8_t *sk) {
     if (ss == NULL || ct == NULL || sk == NULL) return CRYPTO_ERR_INVALID_ARG;
-    if (spans_overlap(ss, CRYPTO_SNTRUP_SS, ct, CRYPTO_SNTRUP_CT) ||
-        spans_overlap(ss, CRYPTO_SNTRUP_SS, sk, CRYPTO_SNTRUP_SK))
+    if (ad_spans_overlap(ss, CRYPTO_SNTRUP_SS, ct, CRYPTO_SNTRUP_CT) ||
+        ad_spans_overlap(ss, CRYPTO_SNTRUP_SS, sk, CRYPTO_SNTRUP_SK))
         return CRYPTO_ERR_INVALID_ARG;
     /* Deterministic; implicit rejection inside crypto_core_wforce/hash path. */
     crypto_kem_sntrup1277_ref_dec(ss, ct, sk);

@@ -1,4 +1,0 @@
-sizeof(size_t)=8 SIZE_MAX=18446744073709551615
-total_before(huge)=7 (wrapped below the real total: 1)
-total_after(huge,&got)=1 (refused: 1)
-.scratch/c9/probe32.obj:     file format pe-i386

@@ -1,4 +1,0 @@
-COMMAND git -C H:\code\Projects\CryptoLab status --short
-?? audits/independent-2026-12-06/
-
-EXIT 0 ELAPSED 0.049s

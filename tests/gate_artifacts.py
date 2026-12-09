@@ -206,6 +206,16 @@ def preflight(directory):
     return build_dir, problems, notes
 
 
+_MAKEFILE_BOOKKEEPING = re.compile(
+    r"^(?:"
+    r"(?:/.*?/)?cmake\s"
+    r"|(?:/.*?/)?g?make\s"
+    r"|cd\s+.*&&\s+(?:/.*?/)?cmake\s"
+    r"|:\s*&&\s*$"
+    r")"
+)
+
+
 def _pending_work(build_dir, generator, tool):
     """Ask the recorded build tool whether the tree is up to date.
 
@@ -218,25 +228,34 @@ def _pending_work(build_dir, generator, tool):
                            "available" % tool)
     if "Ninja" in generator:
         cmd = [tool, "-C", build_dir, "-n"]
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return ("unknown", "the dry run could not be executed (%s)" % e)
+        lines = [ln for ln in (res.stdout or "").splitlines() if ln.strip()
+                 and not ln.startswith("ninja: Entering directory")]
+        if res.returncode == 0 and not lines:
+            return ("clean", None)
+        if res.returncode == 0 and all("no work to do" in ln for ln in lines):
+            return ("clean", None)
+        if res.returncode != 0 and not lines:
+            return ("pending", "dry run exited %d without output" % res.returncode)
+        return ("pending", "; ".join(lines[:2]))
     elif "Makefiles" in generator:
-        cmd = [tool, "-C", build_dir, "-q"]
+        cmd = [tool, "-C", build_dir, "-n", "--no-print-directory"]
+        try:
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return ("unknown", "the dry run could not be executed (%s)" % e)
+        if res.returncode != 0 and not (res.stdout or "").strip():
+            return ("unknown", "make -n exited %d without output" % res.returncode)
+        work = [ln for ln in (res.stdout or "").splitlines()
+                if ln.strip() and not _MAKEFILE_BOOKKEEPING.match(ln.strip())]
+        if not work:
+            return ("clean", None)
+        return ("pending", "; ".join(work[:2]))
     else:
         return ("unknown", "generator %r has no dry-run form here" % generator)
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return ("unknown", "the dry run could not be executed (%s)" % e)
-    lines = [ln for ln in (res.stdout or "").splitlines() if ln.strip()
-             and not ln.startswith("ninja: Entering directory")]
-    if res.returncode == 0 and not lines:
-        return ("clean", None)
-    if res.returncode == 0 and all("no work to do" in ln for ln in lines):
-        return ("clean", None)
-    if res.returncode != 0 and not lines:
-        # GNU make -q is silent when the tree is up to date and prints nothing
-        # on failure either; re-run it without -q to get something to report.
-        return ("pending", "dry run exited %d without output" % res.returncode)
-    return ("pending", "; ".join(lines[:2]))
 
 
 def preflight_all(args):

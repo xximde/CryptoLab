@@ -1,6 +1,0 @@
-head  test + clean lib : rc=0  total failures: 0
-fixed test + clean lib : rc=0  total failures: 0
-head  test + mut   lib : rc=0  total failures: 0
-fixed test + mut   lib : rc=1  total failures: 2
-      FAIL registry descriptors match the aes mirror field by field
-      FAIL aead descriptors: 96-bit nonce, 128-bit tag only

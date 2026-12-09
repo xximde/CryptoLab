@@ -14,7 +14,7 @@ structure, and it uses Python's arbitrary-precision integers for the
 The generated table is compared against the C header compiled three ways
 (GCC with __int128, GCC with the 32-bit fallback, clang with __int128) by
 tests/foundation/test_rapidhash.c's provenance comment and by the probe run
-documented in audits/FOUNDATION-INTEGRATION-REPORT-2026-12-05.md.
+documented in the Foundation integration review of 2026-12-05 (internal working record).
 
 Run:  python tests/foundation/data/rapidhash/gen_rapidhash_vectors.py
 Rewrites cf_rapidhash_vectors.h next to this file. Output is byte-stable: no

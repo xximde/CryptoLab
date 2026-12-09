@@ -1,7 +1,0 @@
-NOTE H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc\CMakeFiles\crypto_foundation_argon2_up.dir\src\foundation\upstream\argon2\src\argon2.c.obj [upstream]: allocation permitted by contract: free, malloc
-NOTE H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc\CMakeFiles\crypto_foundation_argon2_up.dir\src\foundation\upstream\argon2\src\core.c.obj [upstream]: allocation permitted by contract: free, malloc
-NOTE H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc\CMakeFiles\crypto_foundation_hacl_up.dir\src\foundation\upstream\hacl\Hacl_Hash_SHA2.c.obj [upstream]: allocation permitted by contract: calloc, free, malloc
-NOTE H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc\CMakeFiles\crypto_foundation_hacl_up.dir\src\foundation\upstream\hacl\Hacl_Hash_SHA3.c.obj [upstream]: allocation permitted by contract: calloc, free, malloc
-NOTE H:\code\Projects\CryptoLab\audits\independent-2026-12-06\reproductions\main-build-gcc\CMakeFiles\crypto_foundation_hacl_up.dir\src\foundation\upstream\hacl\Hacl_MAC_Poly1305.c.obj [upstream]: allocation permitted by contract: calloc, free, malloc
-checked 114 objects (coff 114, elf 0): kernel 86, own 28
-CHECK_NOALLOC_OK

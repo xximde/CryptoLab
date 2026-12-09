@@ -22,10 +22,11 @@ import exist and the distinction is deliberate:
 
 Provenance: `src/kernels/EXTRACTION_MANIFEST.json` pins the SHA-256 of all 184
 imported files and records that they are byte-identical to the extraction
-source; the source tree itself is pinned by the FINAL tree manifest. That list
-grew when RD-10 imported SLH-DSA, so two digests are in play and the difference
+source; the extraction source tree is pinned by its own `SHA256SUMS` digest
+list. That list
+grew when the SLH-DSA kernel was imported, so two digests are in play and the difference
 is deliberate rather than a drift: the three P1 kernels were verified against
-`FINAL/SHA256SUMS` at 559 files (list digest
+the extraction source's `SHA256SUMS` at 559 files (list digest
 `c27bb9afef9257578dfa5c078ddc9ec3dec3a574318e54ac02abd5437ace5164`), and the
 SLH-DSA files against the same list as it stands now, 640 files (list digest
 `30f4cd681ecd317824a1505dc3296448407268fbd3c22bc48869f7fa3bfe189d`). Upstream
@@ -34,8 +35,9 @@ revisions are now recorded for **all four** kernels: `EXTRACTION_MANIFEST.json`
 file was re-checked against the upstream tree itself rather than only against the
 extraction chain. The protocol, the per-file result and the one deviation it found
 (ML-KEM stores CRLF where upstream v2.0.0 stores LF, inherited from the pinned
-extraction tree, content otherwise identical) are recorded in
-`audits/KERNEL-PROVENANCE-CLOSURE-2026-12-08.md`. The owner closed that deviation on
+extraction tree, content otherwise identical) are recorded in the
+kernel-provenance closure review of 2026-12-08, an internal working record that
+is not distributed with this repository. The owner closed that deviation on
 2026-12-08 by option B: the shipped ML-KEM bytes stay exactly as they are and the
 claim is qualified — `mlkem1024` is **content-identical** to mlkem-native v2.0.0 with
 a line-ending deviation, while "byte-identical to upstream" stands unqualified for
@@ -165,8 +167,9 @@ the manifest.
 ### 2.1 How these pins were verified (2026-12-05)
 
 GitHub's commits API resolved the short revisions in the table above to full
-40-character commit IDs; the values and the caveats are recorded in
-`audits/PREFLIGHT-FOUNDATION-2026-12-05.md` §7.1. After 60 anonymous API calls
+40-character commit IDs; the values and the caveats are recorded in the
+Foundation preflight review of 2026-12-05 §7.1, an internal working record that
+is not distributed with this repository. After 60 anonymous API calls
 the rate limit was exhausted, so the remaining rows were confirmed
 differently: `LoupVaillant/Monocypher@ab2b16dd619a` and
 `ascon/ascon-c@main` were confirmed by a successful archive fetch of exactly

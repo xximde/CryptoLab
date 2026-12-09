@@ -114,17 +114,13 @@ if(CRYPTO_SANITIZE_ADDRESS OR CRYPTO_SANITIZE_UNDEFINED)
             # BearSSL installs its class vtables by casting an implementation
             # pointer to the class function type (see
             # src/symcipher/aes_ct64_ctr.c:111), the usual C "objects by common
-            # prefix" idiom. On Windows, -fsanitize=undefined also switches on
-            # the machine-CFI based function check, which traps on exactly that
-            # indirect call: the call site in gcm.c expects
-            # uint32_t (*run)(const br_block_ctr_class *const *, ...) while the
-            # function is declared over br_aes_ct64_ctr_keys *. Both spellings
-            # have the same representation, so this is upstream style rather
-            # than an integration defect, and patching every BearSSL signature
-            # would break byte-identity (D-7) for no security gain. The check is
-            # scoped off for the BearSSL translation units only; all other
-            # UBSan checks stay active everywhere, including in BearSSL itself.
-            set(CRYPTO_BEARSSL_UPSTREAM_FLAGS -fno-sanitize=function)
+            # prefix" idiom. On Windows, Clang's -fsanitize=undefined also
+            # switches on the machine-CFI based function check, which traps on
+            # exactly that indirect call. GCC does not enable function in
+            # -fsanitize=undefined, so this exception is Clang-only.
+            if(CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_C_COMPILER_ID STREQUAL "AppleClang")
+                set(CRYPTO_BEARSSL_UPSTREAM_FLAGS -fno-sanitize=function)
+            endif()
         endif()
     else()
         message(WARNING "Sanitizer options require GNU/Clang; ignored for ${CMAKE_C_COMPILER_ID}")
@@ -285,10 +281,11 @@ if(CRYPTO_TEST_ORACLE_MONOCYPHER)
             "pinned by tests/oracle/monocypher/ORACLE_MANIFEST.json. Use "
             "-DCRYPTO_TEST_ORACLE_MONOCYPHER=OFF to build without it.")
     endif()
-    if(NOT CRYPTO_SUITE_test_oracle_monocypher)
-        # The oracle has no subject: its suite drives registry entries this
-        # composition does not contain. Reported, not fatal, so every
-        # composition configures. Same treatment as the crc64 and AEGIS cases.
+    if(NOT CRYPTO_SUITE_test_oracle_monocypher AND NOT CRYPTO_SUITE_test_oracle_libsodium_xchacha)
+        # The oracle has no subject: neither its own suite nor the XChaCha
+        # differential can run in this composition. Reported, not fatal, so
+        # every composition configures. Same treatment as the crc64 and AEGIS
+        # cases.
         message(STATUS
             "CRYPTO_TEST_ORACLE_MONOCYPHER=ON has no effect in this registry "
             "composition; the oracle is not built.")
@@ -591,7 +588,7 @@ if(CRYPTO_HAS_FOUNDATION)
             src/foundation/wrappers/hacl/cf_hacl_kdf.c
             src/foundation/wrappers/hacl/cf_hacl_stream.c
             src/foundation/wrappers/hacl/cf_hacl_aead.c
-        UPSTREAM_FLAGS -include cf_hacl_namespace.h)
+        UPSTREAM_FLAGS -D_DEFAULT_SOURCE -include cf_hacl_namespace.h)
 
     # Group H (owner decision RD-2): xxHash v0.8.4 for the four registered
     # fast hashes. The upstream ships no separate XXH3 unit at this revision
@@ -894,7 +891,7 @@ install(FILES
 # install(), so no test or test-RNG artifact can enter the SDK; the
 # completeness gate (tests/check_install_sdk.py) asserts the exact file set.
 # ---------------------------------------------------------------------------
-install(FILES LICENSE THIRD_PARTY_NOTICES.md
+install(FILES LICENSE licenses/THIRD_PARTY_NOTICES.md
     DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(DIRECTORY src/kernels/
     DESTINATION ${CMAKE_INSTALL_DOCDIR}/third-party/kernels
@@ -933,6 +930,14 @@ endif()
 if(CRYPTO_BUILD_TESTS)
     find_package(Threads)
     find_package(Python3 COMPONENTS Interpreter)
+    if(NOT Python3_Interpreter_FOUND)
+        message(FATAL_ERROR
+            "CRYPTO_BUILD_TESTS=ON requires a Python 3 interpreter: the "
+            "property gates (allocation, globals, exports, portability, "
+            "provenance, static-link, install-SDK) are implemented in Python "
+            "and cannot run without it. Install Python 3, or set "
+            "CRYPTO_BUILD_TESTS=OFF for a build-only configuration.")
+    endif()
 
     enable_testing()
 
